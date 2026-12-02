@@ -217,13 +217,22 @@ enum CyclingPeople {
         "Alpecin–Deceuninck": "Alpecin–Premier Tech", "Alpecin–Premier Tech": "Alpecin–Premier Tech", "Groupama–FDJ": "Groupama–FDJ United",
         "Groupama–FDJ United": "Groupama–FDJ United", "Intermarché–Wanty": "Intermarché–Wanty", "XDS Astana Team": "XDS Astana Team",
         "Astana Qazaqstan Team": "XDS Astana Team", "Astana": "XDS Astana Team", "Picnic PostNL": "Team Picnic PostNL",
-        "Team Picnic PostNL": "Team Picnic PostNL", "Jayco–AlUla": "Team Jayco–AlUla", "Jayco AlUla": "Team Jayco–AlUla",
+        "Team Picnic PostNL": "Team Picnic PostNL", "Team Picnic–PostNL": "Team Picnic PostNL", "Jayco–AlUla": "Team Jayco–AlUla", "Jayco AlUla": "Team Jayco–AlUla",
         "Arkéa–B&B Hotels": "Arkéa–B&B Hotels", "Arkea–B&B Hotels": "Arkéa–B&B Hotels", "Team Jayco–AlUla": "Team Jayco–AlUla",
         "Cofidis": "Cofidis (cycling team)", "Uno-X Mobility": "Uno-X Mobility", "Tudor Pro Cycling Team": "Tudor Pro Cycling Team",
     ]
 
     /// Other article names to try (the team was renamed or the article has a suffix).
     static let teamAlternatives: [String: [String]] = [
+        "Alpecin-Premier Tech": ["Alpecin–Premier Tech", "Alpecin–Deceuninck"],
+        "Alpecin–Premier Tech": ["Alpecin–Premier Tech", "Alpecin–Deceuninck"],
+        "Arkéa–B&B Hotels": ["Arkéa–B&B Hotels", "Arkéa–Samsic"],
+        "Cofidis": ["Cofidis (cycling team)", "Cofidis"],
+        "Decathlon–AG2R La Mondiale": ["Decathlon CMA CGM Team", "Decathlon–AG2R La Mondiale", "AG2R Citroën Team"],
+        "Soudal Quick-Step": ["Soudal–Quick-Step", "Soudal Quick-Step"],
+        "Team Picnic–PostNL": ["Team Picnic PostNL", "Team dsm–firmenich PostNL"],
+        "Team Jayco–AlUla": ["Team Jayco–AlUla (men's team)", "Team Jayco–AlUla"],
+        "XDS Astana Team": ["XDS Astana Team", "Astana Qazaqstan Team"],
         "Visma–Lease a Bike": ["Team Visma–Lease a Bike (men's team)", "Team Visma–Lease a Bike"],
         "Team Visma–Lease a Bike": ["Team Visma–Lease a Bike (men's team)", "Team Visma–Lease a Bike"],
         "Lidl–Trek": ["Lidl–Trek"], "Lidl-Trek": ["Lidl–Trek"],
@@ -308,8 +317,9 @@ enum CyclingPeople {
                 break search
             }
         }
-        // Wikidata's "logo image" is the team's current official logo: preferred.
-        if let wd = await WikiLogo.wikidataLogo(enwikiTitle: title) {
+        // Wikidata's "logo image" only as a fallback: it is often an old sponsor's logo
+        // (Team Sky for Ineos), so the article's own logo comes first.
+        if logo == nil, let wd = await WikiLogo.wikidataLogo(enwikiTitle: title) {
             trace.append("wikidata \(wd.lastPathComponent)")
             logo = wd
         }

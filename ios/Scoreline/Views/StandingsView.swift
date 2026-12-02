@@ -66,6 +66,11 @@ private func details(_ league: League) -> [Col] {
 /// Shorter forms for names that don't fit the table on a 390-pt-wide phone.
 /// Short form for names that don't fit: the first word as an initial ("D. Zagreb").
 func shortForm(_ name: String) -> String {
+    // Club short forms people actually use, before the initial rule.
+    let known = ["Bayern München": "Bayern", "Mönchengladbach": "M'gladbach", "Borussia Mönchengladbach": "M'gladbach",
+                 "Hapoel Be'er Sheva": "Hapoel B. Sheva", "Slovan Bratislava": "Slovan", "Dynamo Dresden": "Dynamo Dresden",
+                 "Inter D'Escaldes": "Inter Escaldes"]
+    if let k = known[name] { return k }
     let words = name.split(separator: " ").map(String.init)
     guard words.count > 1, let first = words.first?.first else { return name }
     return "\(first). " + words.dropFirst().joined(separator: " ")
