@@ -120,7 +120,7 @@ struct LiveActivityButton: View {
                         await AlertEngine.shared.stopActivity(gameId: game.id)
                         running = false
                     } else {
-                        running = AlertEngine.shared.startActivity(for: game)
+                        running = await AlertEngine.shared.startActivity(for: game)
                     }
                 }
             } label: {

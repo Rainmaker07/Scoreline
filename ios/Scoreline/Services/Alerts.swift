@@ -1,6 +1,7 @@
 import ActivityKit
 import BackgroundTasks
 import Foundation
+import UIKit
 import UserNotifications
 
 // MARK: - Preferences
@@ -101,6 +102,8 @@ final class AlertEngine: ObservableObject {
     /// Checks followed games, posts notifications for changes, keeps Live Activities current
     /// and schedules start reminders.
     func refresh() async {
+        // Every running Live Activity is kept current, also for games you don't follow.
+        await refreshRunningActivities()
         let subs = subscriptions
         await backend.sync(subs)
         guard !subs.isEmpty else { return }
@@ -210,17 +213,50 @@ final class AlertEngine: ObservableObject {
 
     // MARK: Live Activities
 
-    static func attributes(for g: Game) -> ScoreActivityAttributes {
-        ScoreActivityAttributes(gameId: g.id, leagueId: g.leagueId, leagueName: g.league.name,
-                                homeName: g.home.short, homeAbbr: g.home.abbr, homeColor: g.home.tintHex ?? "444444",
-                                awayName: g.away.short, awayAbbr: g.away.abbr, awayColor: g.away.tintHex ?? "444444",
-                                start: g.date, homeFirst: g.league.family == .soccer || g.league.family == .rugby)
+    static func attributes(for g: Game) async -> ScoreActivityAttributes {
+        var a = ScoreActivityAttributes(gameId: g.id, leagueId: g.leagueId, leagueName: g.league.name,
+                                        homeName: g.home.short, homeAbbr: g.home.abbr, homeColor: g.home.tintHex ?? "444444",
+                                        awayName: g.away.short, awayAbbr: g.away.abbr, awayColor: g.away.tintHex ?? "444444",
+                                        start: g.date, homeFirst: g.league.family == .soccer || g.league.family == .rugby)
+        // The Live Activity can't download images: small PNGs travel with it.
+        a.homeLogo = await logoData(g.home.logo)
+        a.awayLogo = await logoData(g.away.logo)
+        a.countsUp = g.league.family == .soccer
+        return a
+    }
+
+    /// A logo shrunk to a small PNG (under ~1.2 KB, so the activity stays within its size limit).
+    static func logoData(_ url: URL?) async -> Data? {
+        let candidates = LogoURL.candidates(url)
+        var image: UIImage?
+        for u in candidates { if let i = await ImageStore.shared.image(u) { image = i; break } }
+        guard let image else { return nil }
+        for side in [44.0, 36.0, 28.0] {
+            let r = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: {
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false; return f
+            }())
+            let png = r.pngData { _ in
+                let s = image.size
+                let k = min(side / max(s.width, 1), side / max(s.height, 1))
+                let w = s.width * k, h = s.height * k
+                image.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+            }
+            if png.count <= 1_200 { return png }
+        }
+        return nil
     }
 
     static func content(for g: Game) -> ScoreActivityAttributes.ContentState {
         let last = g.scorers.last.map { "⚽ \($0.text)" } ?? g.events.last.map { "\($0.kind): \($0.player) \($0.minute)" }
+        var clockStart: Date?
+        // Football: "67'" -> the clock keeps counting from 67:00 between updates.
+        if g.league.family == .soccer, g.state == .live,
+           let m = Int(g.statusText.prefix { $0.isNumber }), !g.statusText.lowercased().contains("ht") {
+            clockStart = Date().addingTimeInterval(-Double(m) * 60)
+        }
         return .init(homeScore: g.home.score ?? "0", awayScore: g.away.score ?? "0",
-                     status: g.state == .post ? "Final" : g.statusText, state: g.state.rawValue, lastEvent: last)
+                     status: g.state == .post ? "Final" : g.statusText, state: g.state.rawValue, lastEvent: last,
+                     updatedAt: Date(), clockStart: clockStart)
     }
 
     func activity(for gameId: String) -> Activity<ScoreActivityAttributes>? {
@@ -234,20 +270,21 @@ final class AlertEngine: ObservableObject {
             if g.state == .post {
                 await a.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
             } else {
-                await a.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(30 * 60)))
+                await a.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(10 * 60)))
             }
             return
         }
         guard autoStart, g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 15 * 60) else { return }
-        _ = startActivity(for: g)
+        _ = await startActivity(for: g)
     }
 
     @discardableResult
-    func startActivity(for g: Game) -> Bool {
+    func startActivity(for g: Game) async -> Bool {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, activity(for: g.id) == nil, g.state != .post else { return false }
+        let attrs = await Self.attributes(for: g)
         do {
-            let a = try Activity.request(attributes: Self.attributes(for: g),
-                                         content: ActivityContent(state: Self.content(for: g), staleDate: Date().addingTimeInterval(30 * 60)),
+            let a = try Activity.request(attributes: attrs,
+                                         content: ActivityContent(state: Self.content(for: g), staleDate: Date().addingTimeInterval(10 * 60)),
                                          pushType: backend.deliversRemotely ? .token : nil)
             if backend.deliversRemotely {
                 Task {
@@ -264,6 +301,27 @@ final class AlertEngine: ObservableObject {
         await activity(for: gameId)?.end(nil, dismissalPolicy: .immediate)
     }
 
+    /// Re-reads the games of all running Live Activities and updates them.
+    func refreshRunningActivities() async {
+        let running = Activity<ScoreActivityAttributes>.activities
+        guard !running.isEmpty else { return }
+        let cal = Calendar.current
+        for a in running {
+            guard let league = League.byId(a.attributes.leagueId) else { continue }
+            let games: [Game]
+            if league.provider == .bbl {
+                games = (try? await BBL.games()) ?? []
+            } else {
+                let day = cal.startOfDay(for: a.attributes.start)
+                let days = [-1, 0, 1].compactMap { cal.date(byAdding: .day, value: $0, to: day) }
+                games = (try? await GameFeed.days(league, days)) ?? []
+            }
+            if let g = games.first(where: { $0.id == a.attributes.gameId }) {
+                await updateLiveActivity(for: g, autoStart: false)
+            }
+        }
+    }
+
     private func endFinishedActivities() async {
         for a in Activity<ScoreActivityAttributes>.activities where a.content.state.state == "post" || a.attributes.start < Date().addingTimeInterval(-6 * 3600) {
             await a.end(nil, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
@@ -275,7 +333,9 @@ final class AlertEngine: ObservableObject {
     /// iOS decides when this actually runs (typically every 15–60 minutes).
     nonisolated static func scheduleBackgroundRefresh() {
         let req = BGAppRefreshTaskRequest(identifier: refreshTaskId)
-        req.earliestBeginDate = Date().addingTimeInterval(15 * 60)
+        // Sooner while a Live Activity is running (iOS still decides the real time).
+        let live = !Activity<ScoreActivityAttributes>.activities.isEmpty
+        req.earliestBeginDate = Date().addingTimeInterval(live ? 4 * 60 : 15 * 60)
         try? BGTaskScheduler.shared.submit(req)
     }
 }

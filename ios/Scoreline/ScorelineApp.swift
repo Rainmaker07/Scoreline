@@ -40,7 +40,11 @@ struct ScorelineApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { AlertEngine.scheduleBackgroundRefresh() }
+            if phase == .background {
+                AlertEngine.scheduleBackgroundRefresh()
+                // One last update on the way out, so the Live Activity starts current.
+                Task { await AlertEngine.shared.refreshRunningActivities() }
+            }
         }
         .backgroundTask(.appRefresh(AlertEngine.refreshTaskId)) {
             AlertEngine.scheduleBackgroundRefresh()

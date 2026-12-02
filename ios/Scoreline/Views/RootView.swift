@@ -53,6 +53,13 @@ struct RootView: View {
             .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
         .environment(\.pageColor, league?.color ?? "1c2a4a")
+        // Live Activity tap: scoreline://game/<league>/<game id>
+        .onOpenURL { url in
+            let parts = url.pathComponents.filter { $0 != "/" }
+            guard url.host == "game", parts.count == 2, League.byId(parts[0]) != nil else { return }
+            CrashLog.crumb("Open link \(url.absoluteString)")
+            openGame = stubGame(id: parts[1], leagueId: parts[0], date: Date())
+        }
         .onChange(of: selected) { _, id in CrashLog.crumb("League menu → \(id)") }
         .onChange(of: openGame?.id) { _, id in if let id, let g = openGame { CrashLog.crumb("Game sheet \(g.leagueId)/\(id)") } }
         .onChange(of: menuOpen) { _, open in CrashLog.crumb(open ? "League menu opened" : "League menu closed") }
