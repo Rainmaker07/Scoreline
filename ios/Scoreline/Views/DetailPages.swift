@@ -224,6 +224,7 @@ struct TeamView: View {
                             if let c = competition.flatMap(League.byId) {
                                 CompetitionRecord(team: t, league: c, games: games)
                             } else {
+                                TeamLeadersCard(league: league, teamId: t.id, teamName: t.name)
                                 InfoList(title: "Season", rows: t.stats)
                                 ForEach(Array(t.statSections.enumerated()), id: \.offset) { _, sec in
                                     InfoList(title: sec.title, rows: sec.rows)
@@ -305,6 +306,46 @@ struct CompetitionSwitcher: View {
 }
 
 /// Played / won / drawn / lost and goals in one competition, from the team's games.
+/// The team's own stat leaders, in the style of the game leaders card.
+private struct TeamLeadersCard: View {
+    let league: League
+    let teamId: String
+    let teamName: String
+
+    var body: some View {
+        Loader(id: "team-leaders-\(league.id)-\(teamId)", load: { await TeamLeaders.load(league, teamId: teamId, teamName: teamName) }) { list in
+            if !list.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Team Leaders")
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, l in
+                        if i > 0 { Divider().overlay(Theme.separator) }
+                        NavigationLink(value: Route.player(leagueId: league.id, playerId: l.playerId)) {
+                            HStack(spacing: 12) {
+                                PlayerPhoto(headshot: l.headshot, name: l.name, isFootball: league.family == .soccer,
+                                            teamLogo: nil, team: teamName, size: 38)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(l.category).font(.caption).foregroundStyle(Theme.secondary)
+                                    HStack(spacing: 4) {
+                                        Text(l.name).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                                        if let p = l.position { Text(p).font(.caption2).foregroundStyle(Theme.secondary) }
+                                    }
+                                }
+                                Spacer(minLength: 6)
+                                Text(l.value).font(.title3.weight(.heavy)).monospacedDigit()
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(l.playerId.isEmpty)
+                    }
+                }
+                .card()
+            }
+        }
+    }
+}
+
 private struct CompetitionRecord: View {
     let team: TeamPage
     let league: League

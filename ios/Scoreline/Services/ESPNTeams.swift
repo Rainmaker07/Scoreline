@@ -331,10 +331,11 @@ extension ESPN {
             }
         }
 
+        let clubName = ClubNames.fix(name: info["displayName"].str, short: info["shortDisplayName"].str, abbr: info["abbreviation"].str)
         var page = TeamPage(
             league: league, id: id,
-            name: info["displayName"].str,
-            abbr: info["abbreviation"].str,
+            name: clubName.name,
+            abbr: clubName.abbr,
             logo: info["logos"][0]["href"].url,
             color: info["color"].string,
             record: recordItem["summary"].string,
@@ -384,7 +385,7 @@ extension ESPN {
         func espnLogo(_ id: Int) -> URL? { URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500/\(id).png") }
         if lower.contains("women") { return (n, nil, nil) }
         // Competitions the app covers: name, logo and a link.
-        let map: [(String, String)] = [("premier league", "epl"), ("2. bundesliga", "bl2"), ("bundesliga", "bl1"),
+        let map: [(String, String)] = [("premier league", "epl"), ("2. bundesliga", "bl2"), ("bundesliga 2", "bl2"), ("bundesliga", "bl1"),
                                        ("champions league", "ucl"), ("europa conference", "uecl"), ("conference league", "uecl"),
                                        ("europa league", "uel"), ("dfb", "dfb"), ("german cup", "dfb"), ("fa cup", "fac")]
         if let hit = map.first(where: { lower.contains($0.0) }), let l = League.byId(hit.1) {
@@ -447,14 +448,24 @@ extension ESPN {
 
         var season: [InfoRow] = a["statsSummary"]["statistics"].array.map { s in
             let rank = s["rankDisplayValue"].string.map { " (\($0))" } ?? ""
-            return InfoRow(label: s["displayName"].str, value: s["displayValue"].str + rank)
+            let l = s["displayName"].str
+            return InfoRow(label: l.hasPrefix("Starts-Substitute") || l.hasPrefix("Starts - Substitute") ? "Appearances (sub)" : l,
+                           value: s["displayValue"].str + rank)
         }
 
         var tables: [StatTable] = []
         let ovs = ov["statistics"]
         let statNames = ovs["displayNames"].array.map(\.str)
+        // Chips use the same competition names as the table ("2. Bundesliga", "DFB-Pokal").
+        func label(_ l: String) -> String {
+            switch l {
+            case "Starts-Substitute Appearances", "Starts - Substitute Appearances": return "Appearances (sub)"
+            default: return l
+            }
+        }
         let competitionStats: [(name: String, rows: [InfoRow])] = ovs["splits"].array.map { sp in
-            (sp["displayName"].str, zip(statNames, sp["stats"].array.map(\.str)).map { InfoRow(label: $0, value: $1) })
+            let name = league.family == .soccer ? competitionLabel(sp["displayName"].str, homeLeague: league).name : sp["displayName"].str
+            return (name, zip(statNames, sp["stats"].array.map(\.str)).map { InfoRow(label: label($0), value: $1) })
         }
         if !ovs["labels"].array.isEmpty {
             let splits = ovs["splits"].array
@@ -484,7 +495,7 @@ extension ESPN {
             tables.append(table)
             if season.isEmpty, let first = ovs["splits"].array.first {
                 let labels = ovs["displayNames"].array.map(\.str)
-                season = zip(labels, first["stats"].array.map(\.str)).map { InfoRow(label: $0, value: $1) }
+                season = zip(labels, first["stats"].array.map(\.str)).map { InfoRow(label: label($0), value: $1) }
             }
         }
         // Career: "2026-27 · OKC" with the team logo; a season split between teams gets a "Total" row.

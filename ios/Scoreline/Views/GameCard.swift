@@ -8,15 +8,16 @@ struct TeamColumn: View {
     var body: some View {
         VStack(spacing: 5) {
             LogoView(url: side.logo, fallback: side.abbr.isEmpty ? side.short : side.abbr, size: logoSize)
-            // Short club names ("Leicester", not "Leicester Ti…"); wrap rather than cut off.
-            // Two lines only for names with spaces; single words ("Timberwolves") shrink instead of breaking.
+            // One line, never cut: the name shrinks a little, else a short form
+            // ("Slavia Praha" -> "S. Praha").
             let name = tableName(side.short)
-            Text(name)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .lineLimit(name.contains(" ") ? 2 : 1)
-                .minimumScaleFactor(0.65)
+            ViewThatFits(in: .horizontal) {
+                Text(name).lineLimit(1)
+                Text(name).lineLimit(1).font(.system(size: 12, weight: .semibold))
+                Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.85))
             if showRecord, let r = side.record, !r.isEmpty {
                 Text(r).font(.caption).foregroundStyle(Theme.secondary)
             }

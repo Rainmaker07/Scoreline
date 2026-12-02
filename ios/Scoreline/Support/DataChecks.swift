@@ -162,6 +162,15 @@ enum DataChecks {
             try dcExpect(!t.games.isEmpty, "no schedule")
             return "\(t.name): \(t.games.count) games"
         }
+        add("ESPN", "Team leaders") {
+            var out: [String] = []
+            for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {
+                let l = await TeamLeaders.load(dcLeague(id), teamId: team, teamName: name)
+                out.append("\(id): \(l.count) (\(l.first.map { "\($0.category) \($0.name) \($0.value)" } ?? "-"))")
+            }
+            try dcExpect(out.allSatisfy { !$0.contains(": 0 ") }, out.joined(separator: " · "))
+            return out.joined(separator: " · ")
+        }
         add("ESPN", "Player page") {
             let l = dcLeague("nba")
             guard let id = try await ESPN.leaders(l).first?.leaders.first?.athleteId else {

@@ -154,12 +154,15 @@ enum ESPN {
 
     static func side(_ c: J) -> Side {
         let t = c["team"]
+        let fixed = ClubNames.fix(name: t["displayName"].string ?? t["name"].str,
+                                  short: displayShort(t["shortDisplayName"].string ?? t["name"].string ?? t["displayName"].str,
+                                                      full: t["displayName"].string ?? t["name"].str),
+                                  abbr: t["abbreviation"].str)
         return Side(
             id: t["id"].string ?? c["id"].str,
-            name: t["displayName"].string ?? t["name"].str,
-            short: displayShort(t["shortDisplayName"].string ?? t["name"].string ?? t["displayName"].str,
-                                full: t["displayName"].string ?? t["name"].str),
-            abbr: t["abbreviation"].str,
+            name: fixed.name,
+            short: fixed.short,
+            abbr: fixed.abbr,
             logo: teamLogo(t),
             color: t["color"].string,
             altColor: t["alternateColor"].string,
@@ -239,11 +242,14 @@ enum ESPN {
                     if let t = s["type"].string { stats[t] = v }
                 }
                 let t = en["team"]
+                let fixed = ClubNames.fix(name: t["displayName"].str,
+                                          short: displayShort(t["shortDisplayName"].string ?? t["name"].str, full: t["displayName"].string ?? t["name"].str),
+                                          abbr: t["abbreviation"].str)
                 return StandingRow(
                     id: t["id"].str,
-                    name: t["displayName"].str,
-                    short: displayShort(t["shortDisplayName"].string ?? t["name"].str, full: t["displayName"].string ?? t["name"].str),
-                    abbr: t["abbreviation"].str,
+                    name: fixed.name,
+                    short: fixed.short,
+                    abbr: fixed.abbr,
                     logo: teamLogo(t),
                     stats: stats,
                     noteColor: en["note"]["color"].string,

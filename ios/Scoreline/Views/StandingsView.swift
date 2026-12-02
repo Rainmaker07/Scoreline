@@ -74,8 +74,9 @@ func shortForm(_ name: String) -> String {
 func tableName(_ name: String) -> String {
     let map: [String: String] = [
         "Wolverhampton": "Wolves", "Wolverhampton Wanderers": "Wolves", "Nottingham Forest": "Forest", "Nott'm Forest": "Forest",
-        "Kaiserslautern": "K'lautern", "Mönchengladbach": "Gladbach", "Bor. Mönchengladbach": "Gladbach",
-        "Greuther Furth": "Fürth", "Greuther Fürth": "Fürth", "E Braunschweig": "Braunschweig", "Eintracht Braunschweig": "Braunschweig", "TSV Eintracht Braunschweig": "Braunschweig",
+        "Kaiserslautern": "Kaiserslautern", "Mönchengladbach": "Mönchengladbach", "Bor. Mönchengladbach": "Mönchengladbach",
+        "Gladbach": "Mönchengladbach", "Greuther Furth": "Greuther Fürth",
+        "E Braunschweig": "Braunschweig", "Eintracht Braunschweig": "Braunschweig", "TSV Eintracht Braunschweig": "Braunschweig",
         "Leicester Tigers": "Leicester", "Gloucester Rugby": "Gloucester", "Harlequins": "Quins", "Northampton Saints": "Northampton",
         "Sale Sharks": "Sale", "Exeter Chiefs": "Exeter", "Newcastle Red Bulls": "Newcastle", "Newcastle Falcons": "Newcastle",
         "Bristol Bears": "Bristol", "Bath Rugby": "Bath", "Bristol Rugby": "Bristol", "Saracens": "Saracens",
@@ -192,7 +193,9 @@ func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], li
         s["pointDifferential"] = gd > 0 ? "+\(gd)" : "\(gd)"
         // "0–0 @ GAL · 34'": opponent as a 3-letter code so the team's own name fits.
         let code = other.abbr.isEmpty ? other.short : other.abbr
-        info[row.id] = ("\(gf)–\(ga) \(g.home.id == row.id ? "vs" : "@") \(code) · \(g.statusText)", gf - ga)
+        // Short status: "HT", "67'", "90'+3'" (no long words).
+        let status = g.statusText.lowercased().contains("half") ? "HT" : g.statusText.replacingOccurrences(of: " ", with: "")
+        info[row.id] = ("\(gf)–\(ga) \(g.home.id == row.id ? "vs" : "@") \(String(code.prefix(3))) · \(status)", gf - ga)
         return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
                            stats: s, noteColor: row.noteColor, noteText: row.noteText)
     }
@@ -383,7 +386,8 @@ struct StandingsTable: View {
                             if let t = live?.text, !t.isEmpty {
                                 // The rank change moves to the score line, leaving room for the name.
                                 HStack(spacing: 4) {
-                                    Text(t).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                                    Text(t).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .foregroundStyle((live?.margin ?? 0) > 0 ? Theme.win : (live?.margin ?? 0) < 0 ? Theme.live : Theme.secondary)
                                     movement(live?.movement)
                                 }
