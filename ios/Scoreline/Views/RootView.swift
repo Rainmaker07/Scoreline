@@ -228,6 +228,7 @@ struct LeagueMenu: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 4)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     item(icon: AnyView(Image(systemName: "magnifyingglass").font(.body)), title: "Search", subtitle: nil, on: false) { onSheet(.search) }
@@ -236,12 +237,14 @@ struct LeagueMenu: View {
                     ForEach(sportGroups) { g in
                         if g.leagues.count == 1, let l = g.leagues.first {
                             item(icon: AnyView(LeagueIcon(league: l, size: 22)), title: l.name, subtitle: l, on: selected == l.id) { onSelect(l.id) }
+                                .id(l.id)
                         } else {
                             sportHeader(g)
                             if isExpanded(g) {
                                 ForEach(g.leagues) { l in
                                     item(icon: AnyView(LeagueIcon(league: l, size: 20)), title: l.name, subtitle: l, on: selected == l.id) { onSelect(l.id) }
                                         .padding(.leading, 18)
+                                        .id(l.id)
                                         .transition(.opacity.combined(with: .move(edge: .top)))
                                 }
                             }
@@ -252,6 +255,15 @@ struct LeagueMenu: View {
                 .padding(.bottom, 10)
             }
             .frame(maxHeight: UIScreen.main.bounds.height * 0.6)
+            .onAppear {
+                // Open on the current league: its sport group expanded, the row in the middle.
+                guard selected != "home", let l = League.byId(selected) else { return }
+                let f = l.family.rawValue
+                var closed = Set(collapsedRaw.split(separator: ",").map(String.init))
+                if closed.remove(f) != nil { collapsedRaw = closed.sorted().joined(separator: ",") }
+                DispatchQueue.main.async { proxy.scrollTo(selected, anchor: .center) }
+            }
+            }
         }
         .frame(width: 250)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))

@@ -73,7 +73,7 @@ struct StatTableView: View {
                         }
                     }
                 }
-                .frame(width: table.rowLogos.isEmpty && routes.isEmpty && table.rowRoutes.isEmpty ? 104 : 138, alignment: .leading)
+                .frame(width: nameWidth, alignment: .leading)
                 ScrollView(.horizontal, showsIndicators: false) {
                     VStack(alignment: .trailing, spacing: 0) {
                         HStack(spacing: 0) {
@@ -94,10 +94,31 @@ struct StatTableView: View {
                     }
                     .monospacedDigit()
                 }
+                // Only whole columns in view; the names get any space left over.
+                .frame(width: viewport)
+                .scrollTargetBehavior(.viewAligned)
+                .overlay(alignment: .topTrailing) {
+                    if shown < widths.count {
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Theme.tertiary).frame(height: 22).offset(x: 8)
+                    }
+                }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
         }
         .card()
     }
+
+    @State private var available: CGFloat = 0
+    private var minNameWidth: CGFloat { table.rowLogos.isEmpty && routes.isEmpty && table.rowRoutes.isEmpty ? 104 : 138 }
+    private var space: CGFloat { (available > 0 ? available : UIScreen.main.bounds.width - 64) - minNameWidth }
+    private var shown: Int {
+        var sum: CGFloat = 0, n = 0
+        for w in widths { if sum + w > space { break }; sum += w; n += 1 }
+        return max(1, n)
+    }
+    private var viewport: CGFloat { widths.prefix(shown).reduce(0, +) }
+    private var nameWidth: CGFloat { max(minNameWidth, (available > 0 ? available : UIScreen.main.bounds.width - 64) - viewport) }
 
     /// Every row uses the same width per column, so values line up ("235-365" no longer shifts).
     private var widths: [CGFloat] {

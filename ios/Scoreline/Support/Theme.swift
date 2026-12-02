@@ -45,6 +45,36 @@ extension Color {
         return Color(hue: hue, saturation: sat * 0.82, brightness: max(bri, 0.62))
     }
 
+    /// Team colour that stays readable on the page: tries the main colour, then the
+    /// alternate one; too dark is lightened, too close to the page hue falls back to the
+    /// other colour or white. Same result everywhere for the same team and page.
+    static func teamColor(_ hex: String?, alt: String? = nil, page: String) -> Color {
+        func rgb(_ h: String) -> (Double, Double, Double)? {
+            let t = h.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+            guard t.count == 6 else { return nil }
+            var v: UInt64 = 0
+            Scanner(string: t).scanHexInt64(&v)
+            return (Double((v >> 16) & 0xff) / 255, Double((v >> 8) & 0xff) / 255, Double(v & 0xff) / 255)
+        }
+        func hsb(_ c: (Double, Double, Double)) -> (CGFloat, CGFloat, CGFloat) {
+            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+            return (h, s, b)
+        }
+        let pageHSB = rgb(page).map(hsb) ?? (0, 0, 0.2)
+        func usable(_ h: String?) -> Color? {
+            guard let h, let c = rgb(h) else { return nil }
+            let (hue, sat, bri) = hsb(c)
+            if sat < 0.15 && bri < 0.35 { return nil }            // near-black
+            if sat < 0.12 && bri > 0.9 { return Color.white.opacity(0.92) }
+            // Same hue family as a saturated page (red team on the red Bundesliga page): not readable.
+            let dh = min(abs(hue - pageHSB.0), 1 - abs(hue - pageHSB.0))
+            if sat > 0.35 && pageHSB.1 > 0.35 && dh < 0.06 { return nil }
+            return Color(hue: hue, saturation: min(sat, 0.85) * 0.85, brightness: max(bri, 0.78))
+        }
+        return usable(hex) ?? usable(alt) ?? Color.white.opacity(0.92)
+    }
+
     /// The page colour darkened (bottom of the page gradient).
     static func deep(_ hex: String, _ factor: Double = 0.38) -> Color {
         let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))

@@ -104,8 +104,15 @@ struct GameHero: View {
         .padding(.horizontal, 16)
         .padding(.top, embedded ? 8 : 30)
         .padding(.bottom, 22)
-        // Team colours fade into the page colour (no hard black in the middle).
-        .background(LinearGradient(colors: [lc.opacity(0.75), .clear, rc.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        // Team colours fade into the page colour, with soft top and bottom edges.
+        .background(
+            LinearGradient(colors: [lc.opacity(0.6), .clear, rc.opacity(0.6)], startPoint: .leading, endPoint: .trailing)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
+                                             .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .padding(.top, -60)
+                .ignoresSafeArea(edges: .top)
+        )
     }
 
     private func heroTeam(_ s: Side) -> some View {
@@ -242,7 +249,8 @@ private struct GameDetailContent: View {
                 case .stats:
                     // Football: FotMob's xG, momentum and shot map first, then ESPN's team stats.
                     if soccer {
-                        FotMobStatsSection(game: g, homeColor: g.home.color, awayColor: g.away.color)
+                        FotMobStatsSection(game: g, homeColor: g.home.color, awayColor: g.away.color,
+                                           homeAlt: g.home.altColor, awayAlt: g.away.altColor)
                     }
                     TeamStatsCard(league: league, summary: summary, left: left, right: right)
                     if summary["boxscore"]["teams"].array.allSatisfy({ !$0["statistics"].exists || $0["statistics"].array.isEmpty }) {
@@ -724,24 +732,27 @@ struct BoxTable: View {
     }
 
     private var hasPhotos: Bool { rows.contains { $0.headshot != nil } }
-    private var nameWidth: CGFloat { hasPhotos ? 140 : 118 }
-    /// Space for stats next to the names (page and card padding taken off the screen width).
-    private var statsWidth: CGFloat { max(120, UIScreen.main.bounds.width - 64 - nameWidth) }
+    private var minNameWidth: CGFloat { hasPhotos ? 140 : 118 }
+    /// Measured width of the table (inside the card).
+    @State private var available: CGFloat = 0
+    @State private var firstColumn: Int? = 0
 
-    /// How many leading columns fit completely.
+    /// How many leading columns fit completely next to the names.
     private func shownColumns(_ widths: [CGFloat]) -> Int {
+        let space = (available > 0 ? available : UIScreen.main.bounds.width - 64) - minNameWidth
         var sum: CGFloat = 0, n = 0
-        for w in widths { if sum + w > statsWidth { break }; sum += w; n += 1 }
+        for w in widths { if sum + w > space { break }; sum += w; n += 1 }
         return max(1, n)
     }
 
-    /// Column widths with the first screenful stretched to fill the space exactly.
-    private func fittedWidths(_ widths: [CGFloat]) -> [CGFloat] {
-        let n = shownColumns(widths)
-        let used = widths.prefix(n).reduce(0, +)
-        let extra = max(0, statsWidth - used) / CGFloat(n)
-        return widths.enumerated().map { $0.offset < n ? $0.element + extra : $0.element }
+    /// The stats viewport is exactly as wide as the whole columns it shows; the names get the rest.
+    private func statsWidth(_ widths: [CGFloat]) -> CGFloat {
+        widths.prefix(shownColumns(widths)).reduce(0, +)
     }
+    private func nameWidth(_ widths: [CGFloat]) -> CGFloat {
+        max(minNameWidth, (available > 0 ? available : UIScreen.main.bounds.width - 64) - statsWidth(widths))
+    }
+    private func fittedWidths(_ widths: [CGFloat]) -> [CGFloat] { widths }
 
     var body: some View {
         let lines = self.lines
@@ -770,7 +781,7 @@ struct BoxTable: View {
                             .frame(height: rowHeight, alignment: .leading)
                     }
                 }
-                .frame(width: nameWidth, alignment: .leading)
+                .frame(width: nameWidth(widths), alignment: .leading)
                 // Stats: one column per stat, snapping column by column. The first view shows only
                 // whole columns, stretched to fill the space exactly.
                 let fitted = fittedWidths(widths)
@@ -800,14 +811,15 @@ struct BoxTable: View {
                                         .frame(height: rowHeight)
                                 }
                             }
+                            .id(i)
                         }
                     }
                     .scrollTargetLayout()
                     .monospacedDigit()
                 }
                 .scrollTargetBehavior(.viewAligned)
-                .defaultScrollAnchor(.leading)
-                .frame(width: statsWidth)
+                .scrollPosition(id: $firstColumn, anchor: .leading)
+                .frame(width: statsWidth(widths))
                 .overlay(alignment: .topTrailing) {
                     if fitted.count > shownColumns(widths) {
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
@@ -831,6 +843,7 @@ struct BoxTable: View {
                 }
                 .padding(.horizontal, -6)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
             if let pct = shootingLine {
                 Text(pct).font(.caption).foregroundStyle(Theme.secondary).monospacedDigit()
             }

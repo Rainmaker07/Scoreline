@@ -33,6 +33,7 @@ private struct PredictorCard: View {
     let summary: J
     let left: Side
     let right: Side
+    @Environment(\.pageColor) private var pageColor
 
     var body: some View {
         let p = summary["predictor"]
@@ -52,9 +53,9 @@ private struct PredictorCard: View {
                 }
                 GeometryReader { geo in
                     HStack(spacing: 2) {
-                        Rectangle().fill(Color.visibleTint(left.color) ?? .blue)
+                        Rectangle().fill(Color.teamColor(left.color, alt: left.altColor, page: pageColor))
                             .frame(width: max(4, geo.size.width * l / max(l + r, 1) - 1))
-                        Rectangle().fill(Color.visibleTint(right.color) ?? .red)
+                        Rectangle().fill(Color.teamColor(right.color, alt: right.altColor, page: pageColor))
                     }
                     .clipShape(Capsule())
                 }
@@ -314,6 +315,9 @@ struct FotMobStatsSection: View {
     let game: Game
     let homeColor: String?
     let awayColor: String?
+    var homeAlt: String? = nil
+    var awayAlt: String? = nil
+    @Environment(\.pageColor) private var pageColor
 
     @State private var data: FotMobMatch.Data?
     @State private var loading = true
@@ -322,12 +326,12 @@ struct FotMobStatsSection: View {
         Group {
             if let data {
                 VStack(spacing: 14) {
-                    if let xg = data.xg { XGCard(data: data, xg: xg, homeColor: homeColor, awayColor: awayColor) }
-                    if data.momentum.count > 5 { MomentumCard(data: data, homeColor: homeColor, awayColor: awayColor) }
-                    if !data.shots.isEmpty { ShotMapCard(data: data, homeColor: homeColor, awayColor: awayColor) }
+                    if let xg = data.xg { XGCard(data: data, xg: xg, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
+                    if data.momentum.count > 5 { MomentumCard(data: data, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
+                    if !data.shots.isEmpty { ShotMapCard(data: data, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
                     if !data.ratings.isEmpty { RatingsCard(data: data) }
                     ForEach(Array(data.groups.dropFirst().enumerated()), id: \.offset) { _, g in
-                        StatGroupCard(title: g.title, rows: g.rows, homeColor: homeColor, awayColor: awayColor)
+                        StatGroupCard(title: g.title, rows: g.rows, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt)
                     }
                     Text("Advanced stats: FotMob").font(.caption2).foregroundStyle(Theme.tertiary)
                 }
@@ -356,15 +360,18 @@ private struct XGCard: View {
     let xg: (home: Double, away: Double)
     let homeColor: String?
     let awayColor: String?
+    var homeAlt: String? = nil
+    var awayAlt: String? = nil
+    @Environment(\.pageColor) private var pageColor
     var body: some View {
         VStack(spacing: 8) {
             CardTitle("Expected goals (xG)")
             HStack {
                 Text(String(format: "%.2f", xg.home)).font(.system(size: 30, weight: .heavy)).monospacedDigit()
-                    .foregroundStyle(Color.visibleTint(homeColor) ?? .white)
+                    .foregroundStyle(Color.teamColor(homeColor, alt: homeAlt, page: pageColor))
                 Spacer()
                 Text(String(format: "%.2f", xg.away)).font(.system(size: 30, weight: .heavy)).monospacedDigit()
-                    .foregroundStyle(Color.visibleTint(awayColor) ?? .white)
+                    .foregroundStyle(Color.teamColor(awayColor, alt: awayAlt, page: pageColor))
             }
             HStack { Text(data.homeName); Spacer(); Text(data.awayName) }
                 .font(.caption).foregroundStyle(Theme.secondary)
@@ -384,6 +391,9 @@ private struct MomentumCard: View {
     let data: FotMobMatch.Data
     let homeColor: String?
     let awayColor: String?
+    var homeAlt: String? = nil
+    var awayAlt: String? = nil
+    @Environment(\.pageColor) private var pageColor
     @State private var minute: Double?
 
     private var keyEvents: [FotMobMatch.Event] { data.events.filter { $0.kind != .yellow } }
@@ -417,18 +427,34 @@ private struct MomentumCard: View {
         }
     }
 
+    private func iconLanes(maxMinute: Double, hc: Color, ac: Color) -> some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ForEach(Array(keyEvents.enumerated()), id: \.offset) { _, e in
+                let x = min(max(11, w * Double(e.minute) / maxMinute), w - 11)
+                Text(symbol(e.kind)).font(.system(size: 12))
+                    .frame(width: 20, height: 20)
+                    .background((e.home ? hc : ac).opacity(0.35), in: Circle())
+                    .position(x: x, y: e.home ? 10 : geo.size.height - 10)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
     var body: some View {
-        let hc = Color.visibleTint(homeColor) ?? .blue
-        let ac = Color.visibleTint(awayColor) ?? .red
+        let hc = Color.teamColor(homeColor, alt: homeAlt, page: pageColor)
+        let ac = Color.teamColor(awayColor, alt: awayAlt, page: pageColor)
         let last = data.momentum.last?.minute ?? 90
+        let lastEvent = Double(data.events.map(\.minute).max() ?? 0)
         let shownMinute = minute ?? last
         let point = data.momentum.min { abs($0.minute - shownMinute) < abs($1.minute - shownMinute) }
-        let sc = score(at: shownMinute)
-        let maxMinute = max(90, last)
+        // Not dragging: the final score (stoppage-time goals included).
+        let sc = minute == nil ? score(at: .infinity) : score(at: shownMinute)
+        let maxMinute = max(90, last, lastEvent)
         VStack(alignment: .leading, spacing: 8) {
             CardTitle("Momentum")
             HStack {
-                Text("\(Int(shownMinute))'").font(.subheadline.weight(.bold)).monospacedDigit()
+                Text(minute == nil ? "FT" : "\(Int(shownMinute))'").font(.subheadline.weight(.bold)).monospacedDigit()
                 Text("\(sc.0)–\(sc.1)").font(.subheadline.weight(.bold)).monospacedDigit()
                 Spacer()
                 if let v = point?.value, abs(v) >= 5 {
@@ -444,21 +470,11 @@ private struct MomentumCard: View {
                         .foregroundStyle(p.value >= 0 ? hc : ac)
                 }
                 RuleMark(x: .value("Half", 45.0)).foregroundStyle(Theme.tertiary)
-                ForEach(Array(keyEvents.enumerated()), id: \.offset) { _, e in
-                    PointMark(x: .value("Minute", Double(e.minute)), y: .value("Pressure", e.home ? 122.0 : -122.0))
-                        .symbol {
-                            Text(symbol(e.kind)).font(.system(size: 13))
-                                .padding(2)
-                                .background(Color.black.opacity(0.35), in: Circle())
-                        }
-                }
                 if let m = minute {
                     RuleMark(x: .value("Selected", m)).foregroundStyle(Color.white.opacity(0.7))
                 }
             }
-            // Bars stay within ±100; the outer lanes hold the event icons.
-            .chartYScale(domain: -145...145)
-            .chartPlotStyle { $0.padding(.vertical, 4) }
+            .chartYScale(domain: -105...105)
             .chartXScale(domain: 0...maxMinute)
             .chartYAxis(.hidden)
             .chartXAxis {
@@ -482,7 +498,11 @@ private struct MomentumCard: View {
                         )
                 }
             }
-            .frame(height: 140)
+            .frame(height: 110)
+            // Event icons in their own lanes above (home) and below (away) the chart, so the
+            // chart never clips them; late events are kept inside the edges.
+            .padding(.vertical, 20)
+            .overlay { iconLanes(maxMinute: maxMinute, hc: hc, ac: ac) }
             HStack { Text(data.homeName).foregroundStyle(hc); Spacer(); Text(data.awayName).foregroundStyle(ac) }
                 .font(.caption.weight(.semibold))
             if !keyEvents.isEmpty {
@@ -523,10 +543,13 @@ private struct ShotMapCard: View {
     let data: FotMobMatch.Data
     let homeColor: String?
     let awayColor: String?
+    var homeAlt: String? = nil
+    var awayAlt: String? = nil
+    @Environment(\.pageColor) private var pageColor
 
     var body: some View {
-        let hc = Color.visibleTint(homeColor) ?? .blue
-        let ac = Color.visibleTint(awayColor) ?? .red
+        let hc = Color.teamColor(homeColor, alt: homeAlt, page: pageColor)
+        let ac = Color.teamColor(awayColor, alt: awayAlt, page: pageColor)
         VStack(alignment: .leading, spacing: 8) {
             CardTitle("Shot map")
             GeometryReader { geo in
@@ -612,10 +635,13 @@ private struct StatGroupCard: View {
     let rows: [FotMobMatch.StatRow]
     let homeColor: String?
     let awayColor: String?
+    var homeAlt: String? = nil
+    var awayAlt: String? = nil
+    @Environment(\.pageColor) private var pageColor
 
     var body: some View {
-        let hc = Color.visibleTint(homeColor) ?? .blue
-        let ac = Color.visibleTint(awayColor) ?? .red
+        let hc = Color.teamColor(homeColor, alt: homeAlt, page: pageColor)
+        let ac = Color.teamColor(awayColor, alt: awayAlt, page: pageColor)
         VStack(alignment: .leading, spacing: 10) {
             CardTitle(title)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
