@@ -183,8 +183,14 @@ private struct TieRow: View {
         HStack(spacing: 8) {
             if alignment == .trailing { Spacer(minLength: 0) }
             if alignment == .leading, let f = DavisCup.flag(name) { flagImage(f) }
-            Text(name).font(.headline.weight(dim ? .regular : .bold)).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(name == "TBD" || dim ? Theme.secondary : .white)
+            // Never cut: full name, smaller, then the 3-letter code.
+            ViewThatFits(in: .horizontal) {
+                Text(name).lineLimit(1)
+                Text(name).lineLimit(1).font(.subheadline.weight(dim ? .regular : .bold))
+                Text(DavisCup.codes[name.lowercased()]?.uppercased() ?? name).lineLimit(1)
+            }
+            .font(.headline.weight(dim ? .regular : .bold))
+            .foregroundStyle(name == "TBD" || dim ? Theme.secondary : .white)
             if alignment == .trailing, let f = DavisCup.flag(name) { flagImage(f) }
             if alignment == .leading { Spacer(minLength: 0) }
         }
