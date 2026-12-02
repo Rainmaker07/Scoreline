@@ -2,9 +2,14 @@ import Foundation
 
 /// Football player headshots from FotMob (ESPN has none).
 enum FotMob {
+    /// FotMob now rejects requests from other apps (HTTP 401 since December 2026), so all
+    /// FotMob features are switched off. Turn back on only with permitted access.
+    static let enabled = false
+
     private static let cache = LockedCache<String, URL?>()
 
     static func photo(name: String, team: String) async -> URL? {
+        guard enabled else { return nil }
         let key = "\(name)|\(team)"
         if let hit = cache[key] { return hit }
         let teamWords = Set(normalize(team).split(separator: " ").map(String.init).filter { $0.count > 2 && !["fc", "afc", "sc", "the", "club"].contains($0) })

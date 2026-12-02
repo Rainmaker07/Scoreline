@@ -335,11 +335,8 @@ struct FotMobStatsSection: View {
                     }
                     Text("Advanced stats: FotMob").font(.caption2).foregroundStyle(Theme.tertiary)
                 }
-            } else if loading {
+            } else if loading && FotMob.enabled {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(20)
-            } else {
-                Text("Expected goals and shot map aren’t available for this match.")
-                    .font(.caption).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
             }
         }
         .task(id: game.id) {

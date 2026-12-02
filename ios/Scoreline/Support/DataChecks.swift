@@ -126,6 +126,7 @@ enum DataChecks {
             return "predictor \(s["predictor"].exists ? "yes" : "no"), odds \(s["pickcenter"].array.isEmpty ? "no" : "yes"), injuries \(s["injuries"].array.count)"
         }
         add("FotMob", "Champions League match data") {
+            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
             guard let g = try await GameFeed.days(dcLeague("ucl"), dcDaysBack(14)).last(where: { $0.state == .post }) else {
                 return "no finished CL game in 2 weeks"
             }
@@ -134,6 +135,7 @@ enum DataChecks {
             return "\(g.home.abbr) v \(g.away.abbr): xG \(String(format: "%.2f-%.2f", d.xg!.home, d.xg!.away)), \(d.events.count) events"
         }
         add("FotMob", "Match data (xG, shots, ratings)") {
+            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
             guard let g = try await GameFeed.days(dcLeague("epl"), dcDaysBack(9)).last(where: { $0.state == .post }) else {
                 throw DataCheckFailure(message: "no finished game")
             }
@@ -451,6 +453,7 @@ enum DataChecks {
 
         // MARK: Photos and logos
         add("Images", "FotMob player photo") {
+            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
             let url = await FotMob.photo(name: "Erling Haaland", team: "Manchester City")
             guard let url else { throw DataCheckFailure(message: "player not found") }
             let img = await ImageStore.shared.image(url)
