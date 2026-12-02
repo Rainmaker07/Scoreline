@@ -110,7 +110,12 @@ struct DavisTie: Identifiable, Hashable {
     let venue: String
     let rubbers: [[String]]
     /// Tie score as Wikipedia writes it next to the names ("Italy 2 – 1 South Korea").
-    var listedScore: (a: Int, b: Int)? = nil
+    var listedA: Int? = nil
+    var listedB: Int? = nil
+    var listedScore: (a: Int, b: Int)? {
+        if let a = listedA, let b = listedB { return (a, b) }
+        return nil
+    }
 
     var decided: Bool { teamA != "TBD" && teamB != "TBD" }
 
@@ -211,7 +216,8 @@ enum DavisCup {
                 func flush() {
                     if let c = current {
                         var tie = DavisTie(id: ties.count, round: round, teamA: c.a, teamB: c.b, venue: c.venue, rubbers: rubbers)
-                        tie.listedScore = score
+                        tie.listedA = score?.0
+                        tie.listedB = score?.1
                         ties.append(tie)
                     }
                     current = nil; rubbers = []; score = nil
