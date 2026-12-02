@@ -101,10 +101,13 @@ private struct DavisBracket: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .center, spacing: 12) {
                 ForEach(rounds, id: \.self) { round in
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(round.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(Theme.secondary)
+                            .padding(.bottom, 8)
                         ForEach(ties.filter { $0.round == round }) { tie in
+                            Spacer(minLength: 4)
                             cell(tie)
+                            Spacer(minLength: 4)
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -118,8 +121,8 @@ private struct DavisBracket: View {
     private func cell(_ tie: DavisTie) -> some View {
         let s = tie.score
         return VStack(alignment: .leading, spacing: 4) {
-            line(tie.teamA, code: tie.codeA, score: tie.parsed.isEmpty ? nil : s.a, won: tie.winner == 0, lost: tie.winner == 1)
-            line(tie.teamB, code: tie.codeB, score: tie.parsed.isEmpty ? nil : s.b, won: tie.winner == 1, lost: tie.winner == 0)
+            line(tie.teamA, code: tie.codeA, score: tie.hasScore ? s.a : nil, won: tie.winner == 0, lost: tie.winner == 1)
+            line(tie.teamB, code: tie.codeB, score: tie.hasScore ? s.b : nil, won: tie.winner == 1, lost: tie.winner == 0)
         }
         .padding(8)
         .frame(width: 112, alignment: .leading)
@@ -148,7 +151,7 @@ private struct TieRow: View {
 
     var body: some View {
         let s = tie.score
-        let started = !tie.parsed.filter { !$0.sets.isEmpty }.isEmpty
+        let started = tie.hasScore
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 nation(tie.teamA, alignment: .leading, dim: tie.winner == 1)
@@ -206,14 +209,14 @@ struct DavisTieView: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     side(tie.teamA)
-                    Text(tie.parsed.isEmpty ? "vs" : "\(s.a)–\(s.b)").font(.system(size: 40, weight: .heavy)).monospacedDigit()
+                    Text(tie.hasScore ? "\(s.a)–\(s.b)" : "vs").font(.system(size: 40, weight: .heavy)).monospacedDigit()
                     side(tie.teamB)
                 }
                 .padding(.top, 12)
                 Text("\(tie.round) · \(Fmt.venueAndDate(tie.venue))").font(.footnote).foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
                 if tie.parsed.isEmpty {
-                    MessageCard(text: "The rubbers appear once the nominations are announced.")
+                    MessageCard(text: tie.hasScore ? "Wikipedia doesn't list the individual rubbers for this tie yet." : "The rubbers appear once the nominations are announced.")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(tie.parsed.enumerated()), id: \.offset) { i, r in

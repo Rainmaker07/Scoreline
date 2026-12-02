@@ -547,7 +547,9 @@ enum ATPRace {
             guard r.count > max(nameCol, ptsCol) else { return nil }
             let (name, country) = CyclingService.splitRider(r[nameCol])
             // "Alexander Zverev (GER) ✓" -> "Alexander Zverev"; ✓ marks a qualified player.
+            // ... and footnote letters ("Jannik Sinner N").
             let clean = name.replacingOccurrences(of: #"[\*†‡✓✔]|\(Q\)|\([A-Z]{3}\)|\[.*?\]"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"(\s+[A-Z])+$"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
             guard !clean.isEmpty else { return nil }
             let rank = Int(r.first?.filter(\.isNumber) ?? "") ?? i + 1

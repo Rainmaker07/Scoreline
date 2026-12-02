@@ -276,7 +276,16 @@ enum DataChecks {
             let y = dcYear - 1   // last finished Finals
             let ties = try await DavisCup.load("\(y) Davis Cup Finals", finished: true)
             try dcExpect(!ties.isEmpty, "no ties")
-            return "\(y): \(ties.count) ties"
+            let withRubbers = ties.filter { !$0.parsed.isEmpty }
+            let names = ties.prefix(3).map { "\($0.teamA) \($0.score.a)-\($0.score.b) \($0.teamB) [\($0.parsed.count) rubbers]" }
+            if withRubbers.isEmpty {
+                // Show what follows the first tie header, to fix the rubber parser.
+                let html = try await WikiEvents.page("\(y) Davis Cup Finals", finished: true)
+                let samples = WikiHTML.tables(in: html).filter { t in t.rows.count >= 3 && t.rows.joined().joined().contains("–") }.prefix(3)
+                    .map { "[" + $0.rows.prefix(4).map { $0.joined(separator: "/") }.joined(separator: " | ") + "]" }
+                throw DataCheckFailure(message: "no rubbers: " + names.joined(separator: "; ") + " || tables: " + samples.joined(separator: " "))
+            }
+            return "\(y): \(ties.count) ties, \(withRubbers.count) with rubbers · " + names.joined(separator: "; ")
         }
 
         // MARK: Cycling (Wikipedia)
@@ -396,7 +405,8 @@ enum DataChecks {
             let y = CyclingService.isFinished(tour, dcYear) ? dcYear : dcYear - 1
             let e = try await CyclingService.load(tour, year: y)
             var out: [String] = []
-            var names = e.teams.prefix(24).map(\.name)
+            var names = ((try? await CyclingTeams.worldTeams()) ?? []).map(\.name)
+            if names.isEmpty { names = e.teams.prefix(24).map(\.name) }
             if !names.contains(where: { $0.contains("Movistar") }) { names.append("Movistar Team") }
             var bad = 0
             for n in names {
@@ -404,7 +414,7 @@ enum DataChecks {
                 let p = try? await CyclingPeople.team(n)
                 let ok = s != nil && p?.image != nil && p?.roster != nil && p?.wins != nil
                 if !ok { bad += 1 }
-                out.append("\(ok ? "OK" : "MISSING") \(n) -> '\(title)' logo=\(p?.image?.lastPathComponent ?? "-") roster=\(p?.roster != nil) wins=\(p?.wins != nil)" + (ok ? "" : " [\(p?.trace ?? "")]"))
+                out.append("\(ok ? "OK" : "MISSING") \(n) -> '\(title)' logo=\(p?.image?.absoluteString.removingPercentEncoding?.components(separatedBy: "/").last ?? "-") roster=\(p?.roster != nil) wins=\(p?.wins != nil)" + (ok ? "" : " [\(p?.trace ?? "")]"))
             }
             out.insert("\(names.count - bad) of \(names.count) complete", at: 0)
             return out.joined(separator: " || ")

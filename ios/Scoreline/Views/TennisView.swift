@@ -184,8 +184,21 @@ private struct RaceList: View {
             let race = try await ATPRace.load(year: year)
             // ESPN ids and headshots from the 52-week ranking, matched by name.
             let ranks = (try? await Tennis.rankings()) ?? []
+            // Matched without accents ("Jódar" = "Jodar"), with the surname as a fallback.
+            func key(_ n: String) -> String { n.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .init(identifier: "en")) }
             var ids: [String: String] = [:], photos: [String: URL] = [:]
-            for r in ranks { ids[r.name.lowercased()] = r.playerId; if let h = r.headshot { photos[r.name.lowercased()] = h } }
+            var bySurname: [String: [RankingEntry]] = [:]
+            for r in ranks {
+                ids[key(r.name)] = r.playerId
+                if let h = r.headshot { photos[key(r.name)] = h }
+                if let last = r.name.split(separator: " ").last { bySurname[key(String(last)), default: []].append(r) }
+            }
+            for e in race.entries where ids[key(e.name)] == nil {
+                if let last = e.name.split(separator: " ").last, let only = bySurname[key(String(last))], only.count == 1 {
+                    ids[key(e.name)] = only[0].playerId
+                    if let h = only[0].headshot { photos[key(e.name)] = h }
+                }
+            }
             return (race.title, race.entries, ids, photos)
         }) { race in
             if race.entries.isEmpty {
@@ -205,10 +218,11 @@ private struct RaceList: View {
                         } else if i > 0 {
                             Divider().overlay(Theme.separator)
                         }
-                        NavigationLink(value: Route.tennisPlayer(id: race.ids[e.name.lowercased()] ?? "", name: e.name)) {
+                        let k = e.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .init(identifier: "en"))
+                        NavigationLink(value: Route.tennisPlayer(id: race.ids[k] ?? "", name: e.name)) {
                             HStack(spacing: 10) {
                                 Text("\(e.rank)").font(.subheadline.weight(.bold)).monospacedDigit().frame(width: 30, alignment: .leading)
-                                TennisPhoto(name: e.name, espn: race.photos[e.name.lowercased()], size: 30)
+                                TennisPhoto(name: e.name, espn: race.photos[k], size: 30)
                                 Text(e.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                                 if e.qualified {
                                     Text("Q").font(.system(size: 10, weight: .heavy)).foregroundStyle(.black)

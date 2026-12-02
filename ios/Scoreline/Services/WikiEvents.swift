@@ -109,6 +109,8 @@ struct DavisTie: Identifiable, Hashable {
     let teamB: String
     let venue: String
     let rubbers: [[String]]
+    /// Tie score as Wikipedia writes it next to the names ("Italy 2 – 1 South Korea").
+    var listedScore: (a: Int, b: Int)? = nil
 
     var decided: Bool { teamA != "TBD" && teamB != "TBD" }
 
@@ -116,14 +118,16 @@ struct DavisTie: Identifiable, Hashable {
     var parsed: [DavisRubber] { rubbers.compactMap(DavisRubber.init) }
     /// Rubbers won by each team.
     var score: (a: Int, b: Int) {
-        parsed.reduce(into: (0, 0)) { acc, r in
+        let counted = parsed.reduce(into: (0, 0)) { acc, r in
             if r.winner == 0 { acc.0 += 1 } else if r.winner == 1 { acc.1 += 1 }
         }
+        if let l = listedScore, l.a + l.b >= counted.0 + counted.1 { return l }
+        return counted
     }
+    var hasScore: Bool { listedScore != nil || parsed.contains { !$0.sets.isEmpty } }
     var winner: Int? {
         let s = score
-        let needed = max(2, parsed.count / 2 + 1)
-        return s.a >= needed ? 0 : s.b >= needed ? 1 : nil
+        return s.a >= 2 ? 0 : s.b >= 2 ? 1 : nil
     }
     /// Short codes ("ITA") for compact bracket cells.
     var codeA: String { DavisCup.codes[teamA.lowercased()]?.uppercased() ?? String(teamA.prefix(3)).uppercased() }
@@ -203,22 +207,42 @@ enum DavisCup {
                       !lower.contains("nomination") else { continue }
                 var current: (a: String, b: String, venue: String)?
                 var rubbers: [[String]] = []
+                var score: (Int, Int)?
                 func flush() {
-                    if let c = current { ties.append(DavisTie(id: ties.count, round: round, teamA: c.a, teamB: c.b, venue: c.venue, rubbers: rubbers)) }
-                    current = nil; rubbers = []
+                    if let c = current {
+                        var tie = DavisTie(id: ties.count, round: round, teamA: c.a, teamB: c.b, venue: c.venue, rubbers: rubbers)
+                        tie.listedScore = score
+                        ties.append(tie)
+                    }
+                    current = nil; rubbers = []; score = nil
+                }
+                /// "Italy 2" -> ("Italy", 2)
+                func split(_ s: String) -> (String, Int?) {
+                    let t = s.trimmingCharacters(in: .whitespaces)
+                    if s.contains("[[") || t.isEmpty { return ("TBD", nil) }
+                    if let r = t.range(of: #"\s+(\d)$"#, options: .regularExpression) {
+                        return (String(t[..<r.lowerBound]), Int(t[r].trimmingCharacters(in: .whitespaces)))
+                    }
+                    return (t, nil)
+                }
+                func addRubbers(_ rows: ArraySlice<[String]>) {
+                    for r in rows {
+                        let cells = r.map { $0.trimmingCharacters(in: .whitespaces) }
+                        // Keep rubbers that have players (text beyond the rubber number and set scores).
+                        if cells.dropFirst().contains(where: { !$0.isEmpty && Int($0) == nil }) { rubbers.append(cells.filter { !$0.isEmpty }) }
+                    }
                 }
                 for t in WikiHTML.tables(in: chunk.html) {
                     guard let h = t.rows.first else { continue }
                     if h.count == 4, h[1] == h[2], !h[0].isEmpty {
                         flush()
-                        func team(_ s: String) -> String { s.contains("[[") || s.isEmpty ? "TBD" : s }
-                        current = (team(h[0]), team(h[3]), h[1])
+                        let a = split(h[0]), b = split(h[3])
+                        current = (a.0, b.0, h[1])
+                        if let sa = a.1, let sb = b.1 { score = (sa, sb) }
+                        // Rubbers can follow in the same table.
+                        addRubbers(t.rows.dropFirst())
                     } else if current != nil {
-                        for r in t.rows.dropFirst() {
-                            let cells = r.map { $0.trimmingCharacters(in: .whitespaces) }
-                            // Keep rubbers that have players (text beyond the rubber number and set scores).
-                            if cells.dropFirst().contains(where: { !$0.isEmpty && Int($0) == nil }) { rubbers.append(cells.filter { !$0.isEmpty }) }
-                        }
+                        addRubbers(t.rows.dropFirst())
                     }
                 }
                 flush()

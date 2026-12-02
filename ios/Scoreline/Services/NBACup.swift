@@ -95,7 +95,12 @@ enum NBACup {
             for game in all where members.contains(game.home.id) && members.contains(game.away.id) {
                 let pair = [game.home.id, game.away.id].sorted().joined(separator: "-")
                 if seenPairs.contains(pair) { continue }
-                if game.state == .post, !wikiResults.isEmpty {
+                // ESPN labels Cup group games ("NBA Cup - Group Play"): that settles it. Only
+                // unlabelled games are checked against Wikipedia's results.
+                let note = (game.note ?? "").lowercased()
+                let labelled = note.contains("nba cup") || note.contains("emirates nba cup")
+                if labelled && !note.contains("group") { continue }
+                if !labelled, game.state == .post, !wikiResults.isEmpty {
                     let hs = Int(game.home.score ?? "") ?? -1, as_ = Int(game.away.score ?? "") ?? -1
                     let matches = wikiResults.contains { r in
                         let a = ref(r.a)?.id, b = ref(r.b)?.id

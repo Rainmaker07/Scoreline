@@ -252,15 +252,35 @@ enum GameFeed {
 
     /// Single-day requests in parallel (ESPN refuses date ranges for team sports).
     static func days(_ league: League, _ dates: [Date]) async throws -> [Game] {
-        try await withThrowingTaskGroup(of: [Game].self) { group in
-            for d in dates { group.addTask { try await ESPN.scoreboard(league, date: d) } }
+        // One failing day no longer loses every day: each day is retried once, then skipped.
+        // At most eight requests run at a time.
+        var failures = 0
+        let result = await withTaskGroup(of: [Game]?.self) { group -> [Game] in
             var all: [Game] = []
             var seen = Set<String>()
-            for try await games in group {
-                for g in games where seen.insert(g.id).inserted { all.append(g) }
+            var next = 0
+            let fetch: @Sendable (Date) async -> [Game]? = { d in
+                if let g = try? await ESPN.scoreboard(league, date: d) { return g }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                return try? await ESPN.scoreboard(league, date: d)
+            }
+            while next < min(8, dates.count) {
+                let d = dates[next]
+                group.addTask { await fetch(d) }
+                next += 1
+            }
+            for await games in group {
+                if let games { for g in games where seen.insert(g.id).inserted { all.append(g) } } else { failures += 1 }
+                if next < dates.count {
+                    let d = dates[next]
+                    group.addTask { await fetch(d) }
+                    next += 1
+                }
             }
             return all.sorted { $0.date < $1.date }
         }
+        if result.isEmpty && failures == dates.count && !dates.isEmpty { throw FetchError.status(503) }
+        return result
     }
 }
 

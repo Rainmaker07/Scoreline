@@ -333,7 +333,10 @@ struct CyclingRankingsView: View {
         let thisYear = Calendar.current.component(.year, from: Date())
         VStack(alignment: .leading, spacing: 12) {
             ChipRow(items: [thisYear, thisYear - 1, thisYear - 2], selected: year, title: { String($0) }) { year = $0 }
-            TextTabs(items: [0, 1, 2], selection: $kind) { ["Riders", "Teams", "Most wins"][$0] }
+            // No team ranking: Wikipedia publishes none for the current season (team wins are
+            // in the Teams tab).
+            TextTabs(items: [0, 2], selection: $kind) { ["Riders", "Teams", "Most wins"][$0] }
+                .onAppear { if kind == 1 { kind = 0 } }
             if kind == 2 {
                 Loader(id: "wins-\(year)-\(refresh)", load: { try await CyclingRankings.winLeaders(year) }) { list in
                     if list.isEmpty {
