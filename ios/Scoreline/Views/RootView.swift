@@ -127,7 +127,7 @@ struct RootView: View {
                     .minimumScaleFactor(0.6)
             }
             Spacer(minLength: 8)
-            if let league, league.family != .tennis, league.family != .cycling {
+            if let league, league.isTeamSport {
                 AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
             }
             Button {
@@ -162,6 +162,8 @@ struct RootView: View {
                 TennisView(refresh: refresh)
             case .cycling:
                 CyclingView(refresh: refresh)
+            case .biathlon:
+                BiathlonView(refresh: refresh)
             default:
                 LeaguePage(league: league, refresh: refresh, openGame: $openGame)
                     .id(league.id)
@@ -398,6 +400,8 @@ struct LeagueStatusText: View {
             return CyclingService.statusLine()
         case .openliga:
             return await OpenLiga.status(league)
+        case .biathlon:
+            return await Biathlon.status()
         }
     }
 }

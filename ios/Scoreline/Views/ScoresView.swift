@@ -15,7 +15,7 @@ struct LeagueScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
-            if league.family != .tennis && league.family != .cycling {
+            if league.isTeamSport {
                 ToolbarItem(placement: .topBarTrailing) {
                     AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
                 }

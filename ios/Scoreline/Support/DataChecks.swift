@@ -201,6 +201,27 @@ enum DataChecks {
             }
             return "no recent NBA game"
         }
+        add("IBU", "Biathlon calendar, results, standings") {
+            do {
+                let events = try await Biathlon.events()
+                var out = "\(events.count) stops (\(events.filter(\.isWorlds).count) Worlds)"
+                if let done = events.last(where: \.isFinished) ?? events.first,
+                   let race = try await Biathlon.races(done).first(where: \.hasResults) {
+                    let r = try await Biathlon.results(race)
+                    out += " · \(race.title): \(r.count) rows, winner \(r.first?.name ?? "-")"
+                }
+                let cups = try await Biathlon.cups()
+                if let total = cups.first(where: { $0.isMen && $0.isTotal }) {
+                    let s = try await Biathlon.standings(total)
+                    out += " · \(total.name): leader \(s.first?.name ?? "-")"
+                }
+                return out
+            } catch {
+                let wiki = try await Biathlon.wikiSections()
+                try dcExpect(!wiki.isEmpty, "IBU failed (\(error.localizedDescription)) and Wikipedia has no tables")
+                return "IBU unreachable (\(error.localizedDescription)); Wikipedia fallback: \(wiki.count) sections"
+            }
+        }
         add("ESPN", "Team leaders") {
             var out: [String] = []
             for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {

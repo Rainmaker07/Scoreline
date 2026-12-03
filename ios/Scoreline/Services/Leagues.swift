@@ -1,7 +1,7 @@
 import Foundation
 
 enum Family: String, CaseIterable {
-    case basketball, baseball, soccer, rugby, tennis, cycling
+    case basketball, baseball, soccer, rugby, tennis, cycling, biathlon
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum Family: String, CaseIterable {
         case .rugby: return "Rugby"
         case .tennis: return "Tennis"
         case .cycling: return "Cycling"
+        case .biathlon: return "Biathlon"
         }
     }
 
@@ -22,13 +23,14 @@ enum Family: String, CaseIterable {
         case .rugby: return "football.fill"
         case .tennis: return "tennisball.fill"
         case .cycling: return "bicycle"
+        case .biathlon: return "figure.skiing.crosscountry"
         }
     }
 }
 
 /// Where a league's data comes from.
 enum Provider: String {
-    case espn, bbl, tennis, cycling, openliga
+    case espn, bbl, tennis, cycling, openliga, biathlon
 }
 
 struct League: Identifiable, Hashable {
@@ -45,7 +47,7 @@ struct League: Identifiable, Hashable {
     /// Page background tint (hex)
     let color: String
 
-    var isTeamSport: Bool { family != .tennis && family != .cycling }
+    var isTeamSport: Bool { family != .tennis && family != .cycling && family != .biathlon }
     /// Knockout cups have rounds instead of a table.
     var isCup: Bool { id == "dfb" || id == "fac" }
     /// UEFA league-phase competitions.
@@ -124,6 +126,8 @@ struct League: Identifiable, Hashable {
                logo: LogoAssets.atp, glyph: "tennis.racket", color: "1b4d3e"),
         League(id: "cycling", name: "UCI World Tour", short: "UCI World Tour", family: .cycling, provider: .cycling, espn: nil,
                logo: LogoAssets.uciWorldTour, glyph: "bicycle", color: "5a4a00"),
+        League(id: "biathlon", name: "IBU World Cup", short: "Biathlon", family: .biathlon, provider: .biathlon, espn: nil,
+               logo: WikiLogo.url(for: "Biathlon World Cup"), glyph: "figure.skiing.crosscountry", color: "1d3a5c"),
     ]
 
     static func byId(_ id: String) -> League? { all.first { $0.id == id } }
