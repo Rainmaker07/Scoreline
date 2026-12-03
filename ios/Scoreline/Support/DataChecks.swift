@@ -44,7 +44,7 @@ enum DataChecks {
                     try dcExpect(!days.isEmpty, "round labels no longer parse into match days")
                     return "\(rounds.count) rounds"
                 }
-            } else {
+            } else if l.hasStandings {
                 add("ESPN", "\(l.short) standings") {
                     let groups = try await ESPN.standings(l, divisions: false)
                     let rows = groups.flatMap(\.rows)
