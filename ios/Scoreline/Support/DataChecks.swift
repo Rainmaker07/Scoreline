@@ -181,6 +181,26 @@ enum DataChecks {
             try dcExpect((table.first?.rows.count ?? 0) >= 18, "table rows: \(table.first?.rows.count ?? 0)")
             return "\(table.first?.rows.count ?? 0) teams, leader \(table.first?.rows.first?.name ?? "?"), \(games.count) matches"
         }
+        add("ESPN", "News") {
+            let league = try await News.articles(dcLeague("bl1"))
+            let team = try await News.articles(dcLeague("nba"), teamId: "8")
+            try dcExpect(!league.isEmpty, "no league news")
+            return "Bundesliga \(league.count) (\(league.first?.headline.prefix(40) ?? "")) · Pistons \(team.count)"
+        }
+        add("ESPN", "Highlights") {
+            let l = dcLeague("nba")
+            guard let path = l.espn else { throw DataCheckFailure(message: "no path") }
+            var day = Date().addingTimeInterval(-86_400)
+            for _ in 0..<5 {
+                if let g = try await ESPN.scoreboard(l, date: day).first(where: { $0.state == .post }) {
+                    let s = try await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 600)
+                    let v = News.videos(s)
+                    return "\(g.away.abbr) @ \(g.home.abbr): \(v.count) clips"
+                }
+                day = day.addingTimeInterval(-86_400)
+            }
+            return "no recent NBA game"
+        }
         add("ESPN", "Team leaders") {
             var out: [String] = []
             for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {

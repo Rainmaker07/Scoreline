@@ -234,6 +234,7 @@ private struct GameDetailContent: View {
                 case .lineups where rugby:
                     RugbyLineupsCard(summary: summary, left: left, right: right)
                 case .events:
+                    HighlightsCard(videos: News.videos(summary))
                     TimelineCard(league: league, summary: summary, homeId: g.home.id)
                     if summary["keyEvents"].array.isEmpty && g.state == .pre {
                         MessageCard(text: "Goals, cards and substitutions appear here once the match starts.")
@@ -242,6 +243,7 @@ private struct GameDetailContent: View {
                 case .lineups:
                     LineupsCard(league: league, summary: summary, left: left, right: right, home: g.home, away: g.away)
                 case .summary:
+                    HighlightsCard(videos: News.videos(summary))
                     LineScoreCard(league: league, left: left, right: right, comp: comp, hitsErrors: true)
                     if league.family == .baseball { MLBSummaryCards(league: league, game: g, comp: comp) }
                     if league.family == .basketball { GameLeadersCard(league: league, summary: summary, left: left, right: right) }

@@ -218,7 +218,9 @@ struct TeamView: View {
                         .pickerStyle(.segmented)
                         let games = competition.map { c in t.games.filter { $0.leagueId == c } } ?? t.games
                         switch tab {
-                        case 0: TeamGames(games: games, showCompetition: t.competitions.count > 1 && competition == nil)
+                        case 0:
+                            TeamGames(games: games, showCompetition: t.competitions.count > 1 && competition == nil)
+                            if league.provider == .espn { NewsCard(league: league, teamId: t.id, title: "\(t.name) News") }
                         case 1: TeamRoster(league: league, team: t.name, roster: t.roster)
                         default:
                             if let c = competition.flatMap(League.byId) {
