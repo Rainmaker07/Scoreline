@@ -1,0 +1,639 @@
+[
+  {
+    "detail" : "2 groups, 30 teams",
+    "group" : "ESPN",
+    "name" : "NBA standings",
+    "ok" : true,
+    "seconds" : 0.7513099908828735
+  },
+  {
+    "detail" : "22 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "NBA scoreboard",
+    "ok" : true,
+    "seconds" : 0.7934730052947998
+  },
+  {
+    "detail" : "2 groups, 30 teams",
+    "group" : "ESPN",
+    "name" : "MLB standings",
+    "ok" : true,
+    "seconds" : 0.7952060699462891
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "MLB scoreboard",
+    "ok" : true,
+    "seconds" : 0.7203829288482666
+  },
+  {
+    "detail" : "1 groups, 20 teams",
+    "group" : "ESPN",
+    "name" : "Premier League standings",
+    "ok" : true,
+    "seconds" : 0.23221397399902344
+  },
+  {
+    "detail" : "10 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Premier League scoreboard",
+    "ok" : true,
+    "seconds" : 0.17047107219696045
+  },
+  {
+    "detail" : "1 groups, 18 teams",
+    "group" : "ESPN",
+    "name" : "Bundesliga standings",
+    "ok" : true,
+    "seconds" : 0.09554600715637207
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Bundesliga scoreboard",
+    "ok" : true,
+    "seconds" : 0.12570703029632568
+  },
+  {
+    "detail" : "1 groups, 18 teams",
+    "group" : "ESPN",
+    "name" : "2. Bundesliga standings",
+    "ok" : true,
+    "seconds" : 0.7866640090942383
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "2. Bundesliga scoreboard",
+    "ok" : true,
+    "seconds" : 0.11883199214935303
+  },
+  {
+    "detail" : "1 groups, 36 teams",
+    "group" : "ESPN",
+    "name" : "Champions League standings",
+    "ok" : true,
+    "seconds" : 0.1004180908203125
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Champions League scoreboard",
+    "ok" : true,
+    "seconds" : 0.6616860628128052
+  },
+  {
+    "detail" : "1 groups, 36 teams",
+    "group" : "ESPN",
+    "name" : "Europa League standings",
+    "ok" : true,
+    "seconds" : 0.08040499687194824
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Europa League scoreboard",
+    "ok" : true,
+    "seconds" : 0.07813107967376709
+  },
+  {
+    "detail" : "1 groups, 36 teams",
+    "group" : "ESPN",
+    "name" : "Conference League standings",
+    "ok" : true,
+    "seconds" : 0.16936802864074707
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Conference League scoreboard",
+    "ok" : true,
+    "seconds" : 0.20521700382232666
+  },
+  {
+    "detail" : "1 groups, 20 teams",
+    "group" : "ESPN",
+    "name" : "Serie A standings",
+    "ok" : true,
+    "seconds" : 0.408255934715271
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Serie A scoreboard",
+    "ok" : true,
+    "seconds" : 0.33783602714538574
+  },
+  {
+    "detail" : "1 groups, 20 teams",
+    "group" : "ESPN",
+    "name" : "LALIGA standings",
+    "ok" : true,
+    "seconds" : 0.17423796653747559
+  },
+  {
+    "detail" : "2 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "LALIGA scoreboard",
+    "ok" : true,
+    "seconds" : 0.0992269515991211
+  },
+  {
+    "detail" : "1 groups, 18 teams",
+    "group" : "ESPN",
+    "name" : "Ligue 1 standings",
+    "ok" : true,
+    "seconds" : 0.17311406135559082
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Ligue 1 scoreboard",
+    "ok" : true,
+    "seconds" : 0.09940803050994873
+  },
+  {
+    "detail" : "1 groups, 24 teams",
+    "group" : "ESPN",
+    "name" : "Championship standings",
+    "ok" : true,
+    "seconds" : 0.10353994369506836
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Championship scoreboard",
+    "ok" : true,
+    "seconds" : 0.0972059965133667
+  },
+  {
+    "detail" : "6 rounds",
+    "group" : "ESPN",
+    "name" : "DFB-Pokal rounds",
+    "ok" : true,
+    "seconds" : 0.12136399745941162
+  },
+  {
+    "detail" : "8 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "DFB-Pokal scoreboard",
+    "ok" : true,
+    "seconds" : 0.28917205333709717
+  },
+  {
+    "detail" : "8 rounds",
+    "group" : "ESPN",
+    "name" : "FA Cup rounds",
+    "ok" : true,
+    "seconds" : 0.1327040195465088
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "FA Cup scoreboard",
+    "ok" : true,
+    "seconds" : 0.07670509815216064
+  },
+  {
+    "detail" : "12 groups, 48 teams",
+    "group" : "ESPN",
+    "name" : "World Cup standings",
+    "ok" : true,
+    "seconds" : 0.0872570276260376
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "World Cup scoreboard",
+    "ok" : true,
+    "seconds" : 0.05864095687866211
+  },
+  {
+    "detail" : "6 groups, 24 teams",
+    "group" : "ESPN",
+    "name" : "EURO standings",
+    "ok" : true,
+    "seconds" : 0.13130009174346924
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "EURO scoreboard",
+    "ok" : true,
+    "seconds" : 0.06879198551177979
+  },
+  {
+    "detail" : "14 groups, 54 teams",
+    "group" : "ESPN",
+    "name" : "Nations League standings",
+    "ok" : true,
+    "seconds" : 0.11768901348114014
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Nations League scoreboard",
+    "ok" : true,
+    "seconds" : 0.05932807922363281
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Friendlies scoreboard",
+    "ok" : true,
+    "seconds" : 0.11284208297729492
+  },
+  {
+    "detail" : "1 groups, 10 teams",
+    "group" : "ESPN",
+    "name" : "Premiership standings",
+    "ok" : true,
+    "seconds" : 0.11062800884246826
+  },
+  {
+    "detail" : "0 games in the last 3 days",
+    "group" : "ESPN",
+    "name" : "Premiership scoreboard",
+    "ok" : true,
+    "seconds" : 0.13341593742370605
+  },
+  {
+    "detail" : "52 finished games",
+    "group" : "ESPN",
+    "name" : "NBA results have scores",
+    "ok" : true,
+    "seconds" : 0.3777620792388916
+  },
+  {
+    "detail" : "19 finished games",
+    "group" : "ESPN",
+    "name" : "Football results have scores",
+    "ok" : true,
+    "seconds" : 0.13803493976593018
+  },
+  {
+    "detail" : "MIA @ NY: box score OK",
+    "group" : "ESPN",
+    "name" : "NBA game summary",
+    "ok" : true,
+    "seconds" : 0.38682401180267334
+  },
+  {
+    "detail" : "NFO v CHE: lineups OK",
+    "group" : "ESPN",
+    "name" : "Football match summary",
+    "ok" : true,
+    "seconds" : 0.2724580764770508
+  },
+  {
+    "detail" : "16 categories",
+    "group" : "ESPN",
+    "name" : "NBA stat leaders",
+    "ok" : true,
+    "seconds" : 0.4196009635925293
+  },
+  {
+    "detail" : "19 categories",
+    "group" : "ESPN",
+    "name" : "MLB stat leaders",
+    "ok" : true,
+    "seconds" : 0.3409830331802368
+  },
+  {
+    "detail" : "2 categories",
+    "group" : "ESPN",
+    "name" : "Premier League stat leaders",
+    "ok" : true,
+    "seconds" : 0.1202700138092041
+  },
+  {
+    "detail" : "2 categories",
+    "group" : "ESPN",
+    "name" : "Bundesliga stat leaders",
+    "ok" : true,
+    "seconds" : 0.10310506820678711
+  },
+  {
+    "detail" : "19 categories, AVG leader Yordan Alvarez",
+    "group" : "ESPN",
+    "name" : "MLB AL leaders",
+    "ok" : true,
+    "seconds" : 0.6124250888824463
+  },
+  {
+    "detail" : "19 categories, AVG leader Gabriel Moreno",
+    "group" : "ESPN",
+    "name" : "MLB NL leaders",
+    "ok" : true,
+    "seconds" : 0.48034000396728516
+  },
+  {
+    "detail" : "6 categories",
+    "group" : "ESPN",
+    "name" : "MLB fielding leaders",
+    "ok" : true,
+    "seconds" : 0.17182302474975586
+  },
+  {
+    "detail" : "496 plays",
+    "group" : "ESPN",
+    "name" : "NBA play-by-play + win probability",
+    "ok" : true,
+    "seconds" : 0.19862008094787598
+  },
+  {
+    "detail" : "predictor yes, odds yes, injuries 2",
+    "group" : "ESPN",
+    "name" : "NBA preview",
+    "ok" : true,
+    "seconds" : 0.41062402725219727
+  },
+  {
+    "detail" : "switched off (FotMob blocks other apps)",
+    "group" : "FotMob",
+    "name" : "Champions League match data",
+    "ok" : true,
+    "seconds" : 0.0007529258728027344
+  },
+  {
+    "detail" : "switched off (FotMob blocks other apps)",
+    "group" : "FotMob",
+    "name" : "Match data (xG, shots, ratings)",
+    "ok" : true,
+    "seconds" : 1.0728836059570312e-06
+  },
+  {
+    "detail" : "Milwaukee Bucks: 82 games, 18 players",
+    "group" : "ESPN",
+    "name" : "Team page",
+    "ok" : true,
+    "seconds" : 0.254397988319397
+  },
+  {
+    "detail" : "Arsenal: 46 games",
+    "group" : "ESPN",
+    "name" : "Football team across competitions",
+    "ok" : true,
+    "seconds" : 0.743494987487793
+  },
+  {
+    "detail" : "nba: 1st Round 8, Semifinals 4, Finals 2, NBA Finals 1 · mlb: NLWC 2, ALWC 2, ALDS 2, NLDS 2, NLCS 1, ALCS 1, World Series 1 · wc: Round of 32 17, Round of 16 9, Quarterfinals 3, Semifinals 2, Final 1 · ucl:  · dfb: Round of 16 8, Quarterfinals 0, Semifinals 0",
+    "group" : "ESPN",
+    "name" : "Brackets",
+    "ok" : true,
+    "seconds" : 11.279708981513977
+  },
+  {
+    "detail" : "20 teams, leader Viktoria Köln, 380 matches",
+    "group" : "OpenLigaDB",
+    "name" : "3. Liga",
+    "ok" : true,
+    "seconds" : 0.2897510528564453
+  },
+  {
+    "detail" : "Bundesliga 12 (Dortmund legend Owomoyela: Matter of tim) · Pistons 12",
+    "group" : "ESPN",
+    "name" : "News",
+    "ok" : true,
+    "seconds" : 0.24125707149505615
+  },
+  {
+    "detail" : "MEM @ DET: 5 clips",
+    "group" : "ESPN",
+    "name" : "Highlights",
+    "ok" : true,
+    "seconds" : 0.18801593780517578
+  },
+  {
+    "detail" : "IBU unreachable (Server returned 401); Wikipedia fallback: 14 sections",
+    "group" : "IBU",
+    "name" : "Biathlon calendar, results, standings",
+    "ok" : true,
+    "seconds" : 1.3766770362854004
+  },
+  {
+    "detail" : "no key on this device (cards hidden)",
+    "group" : "API-Football",
+    "name" : "Key and quota",
+    "ok" : true,
+    "seconds" : 0.0004919767379760742
+  },
+  {
+    "detail" : "nba: 3 (Points Cade Cunningham 24.2) · mlb: 5 (Batting avg Jackson Chourio .291) · bl1: 2 (Goals Michael Olise 6)",
+    "group" : "ESPN",
+    "name" : "Team leaders",
+    "ok" : true,
+    "seconds" : 0.47690093517303467
+  },
+  {
+    "detail" : "Luka Doncic",
+    "group" : "ESPN",
+    "name" : "Player page",
+    "ok" : true,
+    "seconds" : 0.16024291515350342
+  },
+  {
+    "detail" : "1 results",
+    "group" : "ESPN",
+    "name" : "Search",
+    "ok" : true,
+    "seconds" : 0.05947291851043701
+  },
+  {
+    "detail" : "6 groups",
+    "group" : "ESPN",
+    "name" : "NBA Cup",
+    "ok" : true,
+    "seconds" : 2.171486020088196
+  },
+  {
+    "detail" : "18 teams",
+    "group" : "BBL",
+    "name" : "Standings",
+    "ok" : true,
+    "seconds" : 0.4173719882965088
+  },
+  {
+    "detail" : "18 games",
+    "group" : "BBL",
+    "name" : "Games",
+    "ok" : true,
+    "seconds" : 0.02673506736755371
+  },
+  {
+    "detail" : "10 categories, top scorer Spencer Reaves",
+    "group" : "BBL",
+    "name" : "Stat leaders",
+    "ok" : true,
+    "seconds" : 1.045522928237915
+  },
+  {
+    "detail" : "BON v ULM",
+    "group" : "BBL",
+    "name" : "Game detail",
+    "ok" : true,
+    "seconds" : 0.39594197273254395
+  },
+  {
+    "detail" : "62 tournaments",
+    "group" : "Tennis",
+    "name" : "ATP season",
+    "ok" : true,
+    "seconds" : 0.9611929655075073
+  },
+  {
+    "detail" : "US Open: 127 matches",
+    "group" : "Tennis",
+    "name" : "Tournament draw",
+    "ok" : true,
+    "seconds" : 1.1067280769348145
+  },
+  {
+    "detail" : "Race to Turin: 20 players, leader Alexander Zverev 9,350, 8 marked Q",
+    "group" : "Tennis",
+    "name" : "Race to the Finals",
+    "ok" : true,
+    "seconds" : 3.121340036392212
+  },
+  {
+    "detail" : "150 players",
+    "group" : "Tennis",
+    "name" : "Rankings",
+    "ok" : true,
+    "seconds" : 0.11326301097869873
+  },
+  {
+    "detail" : "39 of 100 have photos: ESPN 39, ATP Tour 0, SofaScore 0 || none: Ben Shelton, Arthur Fils, Flavio Cobolli, Rafael Jodar, Jiri Lehecka, Jakub Mensik, Francisco Cerundolo, Luciano Darderi, Learner Tien, Valentin Vacherot, Alexander Blockx, Tomas Martin Etcheverry, Alejandro Tabilo, Ignacio Buse, Luca Van Assche, Arthur Fery, Alex Michelsen, Matteo Arnaldi, Nuno Borges, Daniel Merida, Zizou Bergs, Quentin Halys, Joao Fonseca, Thiago Agustin Tirante, Arthur Gea, Mariano Navone, Juan Manuel Cerundolo, Raphael Collignon, Jaime Faria, Tomas Machac",
+    "group" : "Diagnostics",
+    "name" : "Tennis headshots",
+    "ok" : true,
+    "seconds" : 38.22488605976105
+  },
+  {
+    "detail" : "2026: Europe 13 – World 5",
+    "group" : "Tennis",
+    "name" : "Laver Cup",
+    "ok" : true,
+    "seconds" : 0.54954993724823
+  },
+  {
+    "detail" : "2025: 7 ties, 4 with rubbers · Italy 2-0 Austria [1 rubbers]; France 0-2 Belgium [1 rubbers]; Spain 2-1 Czech Republic [0 rubbers]",
+    "group" : "Tennis",
+    "name" : "Davis Cup",
+    "ok" : true,
+    "seconds" : 0.7565900087356567
+  },
+  {
+    "detail" : "Giro 21, Tour 21, Vuelta 21",
+    "group" : "Cycling",
+    "name" : "Grand Tours",
+    "ok" : true,
+    "seconds" : 10.742902994155884
+  },
+  {
+    "detail" : "36 races",
+    "group" : "Cycling",
+    "name" : "WorldTour calendar",
+    "ok" : true,
+    "seconds" : 0.596534013748169
+  },
+  {
+    "detail" : "Il Lombardia: winner Paul Seixas",
+    "group" : "Cycling",
+    "name" : "One-day race",
+    "ok" : true,
+    "seconds" : 0.6210970878601074
+  },
+  {
+    "detail" : "2 teams, 4 win categories",
+    "group" : "Cycling",
+    "name" : "Rider page",
+    "ok" : true,
+    "seconds" : 2.023277997970581
+  },
+  {
+    "detail" : "UAE Team Emirates XRG",
+    "group" : "Cycling",
+    "name" : "Team page",
+    "ok" : true,
+    "seconds" : 2.219706892967224
+  },
+  {
+    "detail" : "7 shortened, 7 in smaller text || shortened: Bayern München → Bayern, Dynamo Dresden → Dynamo Dresden, Hapoel Be'er Sheva → Hapoel B. Sheva, Inter D'Escaldes → Inter Escaldes, Mönchengladbach → M'gladbach, Slovan Bratislava → Slovan || smaller: 1. FC Nürnberg, Ararat-Armenia, Crvena zvezda, Dinamo Zagreb, Greuther Fürth, Hamburger SV, Sint-Truidense",
+    "group" : "Diagnostics",
+    "name" : "Standings names",
+    "ok" : true,
+    "seconds" : 0.0706629753112793
+  },
+  {
+    "detail" : "top tries Christian Wade 6, top points Finn Russell 45",
+    "group" : "Rugby",
+    "name" : "Season stats",
+    "ok" : true,
+    "seconds" : 2.2020809650421143
+  },
+  {
+    "detail" : "Leicester Tigers: 39 || Gloucester Rugby: 37 || Northampton Saints: 40 || Saracens: 42 || Bath Rugby: 50 || Bristol Rugby: 39 || Harlequins: 44 || Sale Sharks: 36 || Exeter Chiefs: 41 || Newcastle Falcons: 43",
+    "group" : "Diagnostics",
+    "name" : "Rugby squads",
+    "ok" : true,
+    "seconds" : 8.978482007980347
+  },
+  {
+    "detail" : "45 of 60 have logos || ASB Classic: en ok, images [] {1 img (1 in lead), box 0 chars: <img resource=\".\/File:Disambig_gray.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/5\/5f\/Disambig_gray.svg\/40px-Disambig_gray.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding}; de 'ATP Auckland' box true, images []; de 'ASB Classic 2020\/Herren' box true, images []; de 'ASB Classic 2025\/Herren' box true, images [] || Nexo Dallas Open: en ok, images [] {1 img (0 in lead), box 0 chars: <img resource=\".\/File:Disambig_gray.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/5\/5f\/Disambig_gray.svg\/40px-Disambig_gray.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding}; de 'ATP Dallas' box true, images [250px-Ford_Center_at_the_Star_-_May_2018_-_Exterior.jpg]; de 'Dallas Open 2026' box true, images [330px-Ford_Center_at_the_Star_-_May_2018_-_Exterior.jpg]; de 'ATP Challenger Dallas' box true, images [] || BCI Seguros Chile Open: en ok, images [] {273 img (3 in lead), box 6644 chars: <img resource=\".\/File:Flag_of_Italy.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/0\/03\/Flag_of_Italy.svg\/40px-Flag_of_Italy.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding <img resource=\".\/File:Flag_of_Brazil.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/0\/05\/Flag_of_Brazil.svg\/40px-Flag_of_Brazil.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decod}; de 'ATP Santiago de Chile' box true, images []; de 'ATP Challenger Antofagasta' box true, images []; de 'BCI Seguros Chile Open 2026\/Qualifikation' box true, images [] || missing: ASB Classic, Nexo Dallas Open, BCI Seguros Chile Open, Barcelona Open Banc Sabadell, Mutua Madrid Open, Internazionali BNL d'Italia, Gonet Geneva Open, Hamburg Open, Boss Open, Libéma Open, Terra Wortmann Open, HSBC Championships, Generali Open, Erste Bank Open, Swiss Indoors Basel",
+    "group" : "Diagnostics",
+    "name" : "Tennis logos",
+    "ok" : true,
+    "seconds" : 65.601194024086
+  },
+  {
+    "detail" : "35 of 36 have logos || Tour of Guangxi: en status(429); de search status(429) || missing: Tour of Guangxi",
+    "group" : "Diagnostics",
+    "name" : "Race logos",
+    "ok" : true,
+    "seconds" : 23.495071053504944
+  },
+  {
+    "detail" : "9 of 18 complete || OK Alpecin-Premier Tech -> 'Alpecin–Premier Tech' logo=120px-Alpecin–Deceuninck.png roster=true wins=true || MISSING Arkéa–B&B Hotels -> 'Arkéa–B&B Hotels' logo=Logo_Arkea-Samsic.jpg?width=300 roster=false wins=false [article 'Arkéa–B&B Hotels'; images 250px-Rund_um_Köln_2022_109.jpg {35 img (2 in lead), box 5812 chars: <img resource=\".\/File:Rund_um_Köln_2022_109.jpg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/f\/f0\/Rund_um_K%C3%B6ln_2022_109.jpg\/250px-Rund_um_K%C3%B6ln_2022_109.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut}; wikidata Logo_Arkea-Samsic.jpg] || MISSING Cofidis -> 'Cofidis (cycling team)' logo=Logo-Pro-Cycling-Team.jpg?width=300 roster=false wins=false [article 'Cofidis (cycling team)'; images  {60 img (1 in lead), box 3406 chars: <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut <img resource=\".\/File:David_Moncoutie_Tour_2002.jpg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/2\/21\/David_Moncoutie_Tour_2002.jpg\/250px-David_Moncoutie_Tour_2002.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=pars}; wikidata Logo-Pro-Cycling-Team.jpg] || MISSING Decathlon–AG2R La Mondiale -> 'Decathlon CMA CGM Team' logo=250px-Decathlon_CMA_CGM_logo.png roster=false wins=false [article 'Decathlon CMA CGM Team'; images 250px-Decathlon_CMA_CGM_logo.png {79 img (2 in lead), box 5760 chars: <img resource=\".\/File:Decathlon_CMA_CGM_logo.png\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/a\/a4\/Decathlon_CMA_CGM_logo.png\/250px-Decathlon_CMA_CGM_logo.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_con <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut}] || OK EF Education–EasyPost -> 'EF Education–EasyPost' logo=250px-EF_Education-EasyPost_Logo.svg.png roster=true wins=true || OK Groupama–FDJ -> 'Groupama–FDJ United' logo=FDJ_(cycling_team)_logo.png roster=true wins=true || OK Ineos Grenadiers -> 'Netcompany–Ineos' logo=250px-Netcompany_INEOS_logo.svg.png roster=true wins=true || OK Intermarché–Wanty -> 'Intermarché–Wanty' logo=250px-Lotto_Cycling_Team_Logo.png roster=true wins=true || OK Lidl–Trek -> 'Lidl–Trek (men's team)' logo=250px-Lidl–Trek_logo.png roster=true wins=true || MISSING Movistar Team -> 'Movistar Team (men's team)' logo=250px-Movistar_Team_2017_logo.svg.png roster=false wins=false [article 'Movistar Team (men's team)'; images 250px-Movistar_Team_2017_logo.svg.png {90 img (2 in lead), box 5672 chars: <img resource=\".\/File:Movistar_Team_2017_logo.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/4\/4a\/Movistar_Team_2017_logo.svg\/250px-Movistar_Team_2017_logo.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut}] || MISSING Red Bull–Bora–Hansgrohe -> 'Red Bull–Bora–Hansgrohe' logo=- roster=false wins=false [article 'Red Bull–Bora–Hansgrohe'; article not loaded] || MISSING Soudal Quick-Step -> 'Soudal Quick-Step' logo=- roster=false wins=false [article 'Soudal Quick-Step'; article not loaded] || OK Team Bahrain Victorious -> 'Team Bahrain Victorious' logo=250px-Team_Bahrain_Victorious_Logo.png roster=true wins=true || MISSING Team Picnic–PostNL -> 'Development Team Picnic–PostNL' logo=- roster=false wins=false [article 'Development Team Picnic–PostNL'; images 250px-2025_Volta_NXT_Classic_-_start_Picnic_PostNL_Dev_Team.jpg {31 img (1 in lead), box 3094 chars: <img resource=\".\/File:2025_Volta_NXT_Classic_-_start_Picnic_PostNL_Dev_Team.jpg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/3\/38\/2025_Volta_NXT_Classic_-_start_Picnic_PostNL_Dev_Team.jpg\/250px-2025_Volta_NXT_Classic_ <img resource=\".\/File:Flag_of_the_United_Kingdom.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/en\/thumb\/a\/ae\/Flag_of_the_United_Kingdom.svg\/40px-Flag_of_the_United_Kingdom.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=par}] || MISSING Team Jayco–AlUla -> 'Team Jayco–AlUla (men's team)' logo=- roster=true wins=true [article 'Team Jayco–AlUla (men's team)'; images 250px-Rund_um_Köln_2022_122.jpg {91 img (2 in lead), box 5065 chars: <img resource=\".\/File:Rund_um_Köln_2022_122.jpg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/f\/f1\/Rund_um_K%C3%B6ln_2022_122.jpg\/250px-Rund_um_K%C3%B6ln_2022_122.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut}; '2025 Team Jayco–AlUla (men's team) season': 13 tables, roster true, wins true] || OK Visma–Lease a Bike -> 'Visma–Lease a Bike (men's team)' logo=250px-Visma-Lease_a_Bike_logo.svg.png roster=true wins=true || OK UAE Team Emirates XRG -> 'UAE Team Emirates XRG' logo=UAE_Team_Emirates.png roster=true wins=true || MISSING XDS Astana Team -> 'XDS Astana Team' logo=- roster=true wins=true [article 'XDS Astana Team'; images 250px-TDLP_2021_-_étape_3_-_Izagirre,_Lutsenko_(cropped).jpg {106 img (2 in lead), box 6706 chars: <img resource=\".\/File:TDLP_2021_-_étape_3_-_Izagirre,_Lutsenko_(cropped).jpg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/7\/78\/TDLP_2021_-_%C3%A9tape_3_-_Izagirre%2C_Lutsenko_%28cropped%29.jpg\/250px-TDLP_2021_-_%C3%A9 <img resource=\".\/File:Cycling_current_event.svg\" src=\"\/\/thumb.wikimedia.org\/wikipedia\/commons\/thumb\/9\/9c\/Cycling_current_event.svg\/40px-Cycling_current_event.svg.png?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;ut}; '2025 XDS Astana Team season': 10 tables, roster true, wins true]",
+    "group" : "Diagnostics",
+    "name" : "Cycling teams",
+    "ok" : true,
+    "seconds" : 42.615455985069275
+  },
+  {
+    "detail" : "Server returned 429",
+    "group" : "Cycling",
+    "name" : "UCI World Tour ranking",
+    "ok" : false,
+    "seconds" : 0.36683106422424316
+  },
+  {
+    "detail" : "18 WorldTeams (Alpecin-Premier Tech), 0 ProTeams",
+    "group" : "Cycling",
+    "name" : "Team lists",
+    "ok" : true,
+    "seconds" : 0.3843170404434204
+  },
+  {
+    "detail" : "Tadej Pogačar 15 wins",
+    "group" : "Cycling",
+    "name" : "Win leaders",
+    "ok" : true,
+    "seconds" : 0.9725340604782104
+  },
+  {
+    "detail" : "switched off (FotMob blocks other apps)",
+    "group" : "Images",
+    "name" : "FotMob player photo",
+    "ok" : true,
+    "seconds" : 1.895427703857422e-05
+  },
+  {
+    "detail" : "10 logos",
+    "group" : "Images",
+    "name" : "Competition logos",
+    "ok" : true,
+    "seconds" : 0.9269840717315674
+  }
+]
