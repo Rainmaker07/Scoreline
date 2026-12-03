@@ -164,6 +164,23 @@ enum DataChecks {
             try dcExpect(!t.games.isEmpty, "no schedule")
             return "\(t.name): \(t.games.count) games"
         }
+        add("ESPN", "Brackets") {
+            var out: [String] = []
+            for id in ["nba", "mlb", "wc", "ucl", "dfb"] {
+                let r = (try? await Brackets.load(dcLeague(id))) ?? []
+                out.append("\(id): " + r.map { "\($0.name) \($0.ties.count)" }.joined(separator: ", "))
+            }
+            try dcExpect(out.contains { $0.hasPrefix("mlb:") && $0.contains("World Series 1") } || out.contains { $0.hasPrefix("nba:") && $0.contains("Finals 1") },
+                         out.joined(separator: " · "))
+            return out.joined(separator: " · ")
+        }
+        add("OpenLigaDB", "3. Liga") {
+            let l = dcLeague("bl3")
+            let table = try await OpenLiga.table(l)
+            let games = try await OpenLiga.games(l)
+            try dcExpect((table.first?.rows.count ?? 0) >= 18, "table rows: \(table.first?.rows.count ?? 0)")
+            return "\(table.first?.rows.count ?? 0) teams, leader \(table.first?.rows.first?.name ?? "?"), \(games.count) matches"
+        }
         add("ESPN", "Team leaders") {
             var out: [String] = []
             for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {

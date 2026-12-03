@@ -66,10 +66,11 @@ struct LeaguePage: View {
             if !league.hasStandings {
                 // Friendlies: scores only.
                 EmptyView()
-            } else if league.hasStatLeaders {
+            } else if league.hasStatLeaders || Brackets.has(league) {
                 Picker("", selection: $tab) {
                     Text(firstTitle).tag(0)
-                    Text("Stats").tag(1)
+                    if Brackets.has(league) { Text("Bracket").tag(2) }
+                    if league.hasStatLeaders { Text("Stats").tag(1) }
                 }
                 .pickerStyle(.segmented)
             } else {
@@ -77,6 +78,8 @@ struct LeaguePage: View {
             }
             if !league.hasStandings {
                 EmptyView()
+            } else if tab == 2 && Brackets.has(league) {
+                BracketSection(league: league, refresh: refresh)
             } else if league.hasStatLeaders && tab == 1 {
                 LeadersSection(league: league, refresh: refresh)
             } else if league.isCup {
