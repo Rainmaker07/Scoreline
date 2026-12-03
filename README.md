@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.7.1 (build 13)**. The installed version is shown under Settings → About.
+**Version 1.8 (build 14)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -9,6 +9,9 @@ A native SwiftUI score tracker styled after Apple Sports.
 | NBA, MLB | Live scores (Yesterday / Today / Upcoming), line score, game leaders / pitching decisions, team stats, box scores, standings with playoff zones, stat leaders. The NBA page also has the NBA Cup (groups, wild cards, knockout). |
 | easyCredit BBL | Live scores, quarter scores, box scores, team stats, standings with playoff, play-in and relegation zones. Data from easycredit-bbl.de, since ESPN doesn't cover the BBL. |
 | Premier League, Bundesliga, 2. Bundesliga | Live scores with scorers, match events, lineups on a formation pitch, team stats, live tables with labelled zones, top scorers and assists |
+| Serie A, La Liga, Ligue 1, Championship, 3. Liga | Scores, tables and top scorers (3. Liga from OpenLigaDB) |
+| World Cup, EURO, Nations League, friendlies | National Teams group with scores, groups and knockout brackets |
+| IBU Biathlon World Cup | Calendar by stop, race results with shooting, overall and discipline standings, World Championships |
 | Champions League, Europa League, Conference League | The same, with league-phase tables (Round of 16 / knockout play-offs / eliminated) |
 | DFB-Pokal, FA Cup | Results and fixtures by round, including penalties |
 | Premiership Rugby | Live scores, scoring events (tries, conversions, penalties), lineups, table with bonus points and play-off zone |
@@ -54,6 +57,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.6.2 (11) | Fixes: key moments as runs and lead changes, Plays split into Win Probability and Play-by-Play, box scores with fixed columns (team row aligned) and alternating full-row shading, game leader names fit, BBL whole minutes and Rostock, FotMob lookup for Champions League, momentum icons and 90' mark, moneyline-only decimal odds, one-line team names in standings, transparent World Cup logo, cycling ProTeams without duplicates, team logo fallback, rider photos in rankings |
 | 1.7 (12) | Apple Sports–style colours (league colour throughout, see-through cards, softer team colours), app icons (Classic, Light, Glass, Stadium Lights), Following / More to Follow with paused alerts, crash log with Copy/Share and thread-safe caches, rugby stats (leaders, player pages, team rows), Davis Cup overhaul (tie scores, bracket, tie pages), smaller tier badges with Grand Slam and Finals logos, season titles list, Race to Turin, BBL play-by-play with estimated win probability, MLB decisions/top performers/series, box score whole columns, recent form across the card, momentum icon lanes, cycling WorldTeams with logos |
 | 1.7.1 (13) | Fixes: league switcher opens on the current league, box score and stat tables show only whole columns, readable team colours on every page, momentum icons never clipped and final score at FT, clubs in their own language with proper short names, one-line names, Team Leaders on team pages, live standings codes, player-page competition names, Davis Cup bracket/scores/rubbers, Race to Turin photos, cycling team logos from Wikidata, NBA Cup group games, Live Activity logos, tap-to-open and refresh of every running activity, Stadium Lights icon fix; FotMob features switched off (FotMob now blocks other apps) |
+| 1.8 (14) | Nine more football competitions (Serie A, La Liga, Ligue 1, 3. Liga via OpenLigaDB, Championship, Nations League, World Cup, EURO, friendlies) with a National Teams group; knockout brackets for cups, UEFA, tournaments and NBA/MLB playoffs; league and team news; game highlight videos; biathlon (IBU World Cup calendar, race results, standings, World Championships); API-Football with your own key for xG, ratings, events-based momentum and head-to-head; custom photos for tennis players, riders and cycling teams |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

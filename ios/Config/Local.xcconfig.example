@@ -2,3 +2,6 @@
 // Team ID: Xcode > Settings > Accounts > select your team, or run ios/scripts/setup-mac.sh.
 DEVELOPMENT_TEAM = ABCDE12345
 PRODUCT_BUNDLE_IDENTIFIER = com.yourname.scoreline
+
+// Optional: API-Football key (dashboard.api-football.com) for xG, ratings and momentum.
+// API_FOOTBALL_KEY = your_key_here

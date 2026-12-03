@@ -222,6 +222,10 @@ enum DataChecks {
                 return "IBU unreachable (\(error.localizedDescription)); Wikipedia fallback: \(wiki.count) sections"
             }
         }
+        add("API-Football", "Key and quota") {
+            guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
+            return await APIFootball.quota()
+        }
         add("ESPN", "Team leaders") {
             var out: [String] = []
             for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {

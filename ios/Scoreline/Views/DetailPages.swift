@@ -142,6 +142,9 @@ struct DetailHeader: View {
     let title: String
     let subtitle: String?
     let color: String?
+    /// Tennis players, riders and cycling teams: the user can set their own photo.
+    var customPhoto: CustomPhotos.Kind? = nil
+    var customName: String? = nil
     var trailing: AnyView? = nil
     /// Player pages: look further (FotMob, Wikipedia) when the headshot is missing.
     var football = false
@@ -150,8 +153,29 @@ struct DetailHeader: View {
 
     var body: some View {
         let tint = Color.visibleTint(color) ?? Color.white.opacity(0.12)
-        let photo: URL? = lookUpPhoto ? (resolved ?? image) : image
         VStack(spacing: 10) {
+            if let kind = customPhoto {
+                ZStack(alignment: .bottomTrailing) {
+                    CustomPhotoOr(kind: kind, name: customName ?? title, size: isLogo ? 88 : 104) { standardImage }
+                    CustomPhotoMenu(kind: kind, name: customName ?? title).offset(x: 6, y: 4)
+                }
+            } else {
+                standardImage
+            }
+            Text(title).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
+            }
+            if let trailing { trailing }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 22)
+        .background(LinearGradient(colors: [tint.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+    }
+
+    @ViewBuilder private var standardImage: some View {
+        let photo: URL? = lookUpPhoto ? (resolved ?? image) : image
+        Group {
             if isLogo {
                 LogoView(url: image, fallback: title, size: 88)
             } else {
@@ -166,15 +190,7 @@ struct DetailHeader: View {
                     resolved = .some(await PlayerPhotos.best(primary: image, name: title, team: subtitle ?? "", football: football))
                 }
             }
-            Text(title).font(.title2.weight(.heavy)).multilineTextAlignment(.center)
-            if let subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center)
-            }
-            if let trailing { trailing }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
-        .background(LinearGradient(colors: [tint.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
     }
 }
 
@@ -681,6 +697,7 @@ struct TennisPlayerView: View {
             Loader(id: "tennis-\(id)", load: { try await TennisPlayerInfo.load(id: id, name: name) }) { info in
                 VStack(spacing: 14) {
                     DetailHeader(image: info.headshot, isLogo: false, title: info.name, subtitle: info.country, color: "1b4d3e",
+                                 customPhoto: .tennis, customName: name,
                                  trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .tennisPlayer, leagueId: "atp", entityId: id, name: info.name, abbr: "", logo: nil))))
                         .padding(.top, 6)
                     VStack(spacing: 14) {
@@ -984,6 +1001,7 @@ struct RiderView: View {
             Loader(id: "rider-\(name)", load: { await Wiki.summary(name) }) { w in
                 VStack(spacing: 14) {
                     DetailHeader(image: w?.image, isLogo: false, title: w?.title ?? name, subtitle: w?.description, color: "5a4a00",
+                                 customPhoto: .rider, customName: name,
                                  trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .rider, leagueId: "cycling", entityId: name, name: name, abbr: "", logo: nil))))
                     VStack(spacing: 14) {
                         if let e = w?.extract {

@@ -61,7 +61,7 @@ actor HTTP {
         return nil
     }
 
-    func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false) async throws -> Data {
+    func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:]) async throws -> Data {
         let k = key(url)
         if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge { return hit.data }
         let disk = diskCopy(k)
@@ -70,7 +70,9 @@ actor HTTP {
             return disk.data
         }
         do {
-            let (data, response) = try await session.data(from: url)
+            var request = URLRequest(url: url)
+            for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+            let (data, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw FetchError.status(http.statusCode)
             }
@@ -84,8 +86,8 @@ actor HTTP {
         }
     }
 
-    func json(_ url: URL, maxAge: TimeInterval) async throws -> J {
-        try J(data: await data(url, maxAge: maxAge))
+    func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:]) async throws -> J {
+        try J(data: await data(url, maxAge: maxAge, headers: headers))
     }
 
     func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false) async throws -> String {

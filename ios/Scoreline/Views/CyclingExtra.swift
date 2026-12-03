@@ -159,6 +159,7 @@ struct RiderPageView: View {
             Loader(id: "riderpage-\(name)", load: { try await CyclingPeople.rider(name) }) { p in
                 VStack(spacing: 14) {
                     DetailHeader(image: p.image, isLogo: false, title: p.name, subtitle: p.description, color: "5a4a00",
+                                 customPhoto: .rider, customName: name,
                                  trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .rider, leagueId: "cycling", entityId: name, name: name, abbr: "", logo: nil))))
                     VStack(spacing: 14) {
                         if let team = p.currentTeam {
@@ -292,7 +293,7 @@ struct CyclingTeamView: View {
         ScrollView {
             Loader(id: "cteam-\(name)", load: { try await CyclingPeople.team(name) }) { t in
                 VStack(spacing: 14) {
-                    DetailHeader(image: t.image, isLogo: true, title: t.name, subtitle: nil, color: "5a4a00")
+                    DetailHeader(image: t.image, isLogo: true, title: t.name, subtitle: nil, color: "5a4a00", customPhoto: .team, customName: name)
                     VStack(spacing: 14) {
                         InfoList(title: "Team", rows: t.info)
                         if let roster = t.roster { WikiTableCard(table: WikiTable(caption: "Roster", rows: roster.rows)) }
@@ -586,8 +587,12 @@ struct RiderPhoto: View {
     @State private var found: (name: String, url: URL?)?
 
     var body: some View {
+        CustomPhotoOr(kind: .rider, name: name, size: size) { lookedUp }
+    }
+
+    private var lookedUp: some View {
         let url = found?.name == name ? found?.url : nil
-        CachedImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
+        return CachedImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
             Image(systemName: "person.fill").font(.system(size: size * 0.45)).foregroundStyle(Theme.secondary)
         }
         .frame(width: size, height: size)

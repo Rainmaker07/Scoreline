@@ -20,7 +20,7 @@ struct PreviewSection: View {
             SeriesCard(leagueId: league.id, summary: summary)
             // FotMob's all-time head-to-head when ESPN has no recent meetings.
             if league.family == .soccer, summary["seasonseries"].array.first?["events"].array.isEmpty ?? true {
-                Loader(id: "fm-h2h-\(game.id)", load: { await FotMobMatch.load(game) }) { data in
+                Loader(id: "fm-h2h-\(game.id)", load: { FotMob.enabled ? await FotMobMatch.load(game) : await APIFootball.headToHead(game) }) { data in
                     if let data { HeadToHeadCard(data: data) }
                 }
             }
@@ -294,7 +294,7 @@ private struct HeadToHeadCard: View {
                     }
                     .font(.footnote)
                 }
-                Text("FotMob").font(.caption2).foregroundStyle(Theme.tertiary)
+                Text(FotMob.enabled ? "FotMob" : "API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
             }
             .card()
         }
@@ -333,9 +333,9 @@ struct FotMobStatsSection: View {
                     ForEach(Array(data.groups.dropFirst().enumerated()), id: \.offset) { _, g in
                         StatGroupCard(title: g.title, rows: g.rows, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt)
                     }
-                    Text("Advanced stats: FotMob").font(.caption2).foregroundStyle(Theme.tertiary)
+                    Text(FotMob.enabled ? "Advanced stats: FotMob" : "Advanced stats: API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
                 }
-            } else if loading && FotMob.enabled {
+            } else if loading && (FotMob.enabled || APIFootball.hasKey) {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(20)
             }
         }

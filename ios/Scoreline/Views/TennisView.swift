@@ -619,8 +619,12 @@ struct TennisPhoto: View {
     @State private var resolved: (name: String, url: URL?)?
 
     var body: some View {
+        CustomPhotoOr(kind: .tennis, name: name, size: size) { lookedUp }
+    }
+
+    private var lookedUp: some View {
         let url = resolved?.name == name ? resolved?.url : nil
-        CachedImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
+        return CachedImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
             Image(systemName: "person.fill").foregroundStyle(Theme.secondary)
         }
         .frame(width: size, height: size)

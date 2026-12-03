@@ -420,8 +420,12 @@ struct TeamLogoBadge: View {
     @State private var found: URL??
 
     var body: some View {
+        CustomPhotoOr(kind: .team, name: name, size: 38) { lookedUp }
+    }
+
+    private var lookedUp: some View {
         let url = logo ?? (found ?? nil)
-        LogoView(url: url, fallback: name, size: 32)
+        return LogoView(url: url, fallback: name, size: 32)
             .padding(3)
             .background(Color.white.opacity(url == nil ? 0 : 0.9), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .frame(width: 38, height: 38)

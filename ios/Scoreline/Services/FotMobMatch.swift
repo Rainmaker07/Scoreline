@@ -109,7 +109,7 @@ enum FotMobMatch {
     }
 
     static func load(_ game: Game) async -> Data? {
-        guard FotMob.enabled else { return nil }
+        guard FotMob.enabled else { return await APIFootball.load(game) }
         guard let id = await matchId(for: game),
               let url = URL(string: "https://www.fotmob.com/api/data/matchDetails?matchId=\(id)"),
               let d = try? await HTTP.shared.json(url, maxAge: game.state == .live ? 30 : game.state == .post ? 86_400 : 600)

@@ -517,6 +517,7 @@ struct AppIconPicker: View {
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var customPhotos = CustomPhotos.shared
     @State private var cleared = false
 
     var body: some View {
@@ -524,6 +525,16 @@ struct SettingsView: View {
             List {
                 NotificationSettingsSection()
                 AppIconPicker()
+                APIFootballSettings()
+                Section {
+                    NavigationLink {
+                        CustomPhotosList()
+                    } label: {
+                        LabeledContent("Custom photos", value: customPhotos.entries.isEmpty ? "None" : "\(customPhotos.entries.count)")
+                    }
+                } footer: {
+                    Text("Your own photos for tennis players, riders and cycling teams, stored on this iPhone.")
+                }
                 Section("Diagnostics") {
                     NavigationLink {
                         CrashLogView()
@@ -546,6 +557,8 @@ struct SettingsView: View {
                 }
                 Section("Sources") {
                     Text("Scores, standings and stats: ESPN")
+                    Text("Advanced football stats: API-Football (your key)")
+                    Text("3. Liga: OpenLigaDB · Biathlon: IBU")
                     Text("easyCredit BBL: easycredit-bbl.de")
                     Text("Grand Tours and logos: Wikipedia (CC BY-SA)")
                 }
@@ -560,6 +573,35 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
+}
+
+/// API-Football key and today's remaining requests.
+struct APIFootballSettings: View {
+    @State private var key = UserDefaults.standard.string(forKey: "apiFootballKey") ?? ""
+    @State private var quota: String?
+
+    var body: some View {
+        Section {
+            SecureField("API key", text: $key)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit { save() }
+            if APIFootball.hasKey {
+                LabeledContent("Today", value: quota ?? "…")
+            }
+        } header: {
+            Text("API-Football")
+        } footer: {
+            Text("xG, player ratings, momentum and head-to-head for football. Free key at dashboard.api-football.com (100 requests a day). Without a key these cards are hidden. A key in Local.xcconfig works too.")
+        }
+        .task(id: key) {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            save()
+            quota = APIFootball.hasKey ? await APIFootball.quota() : nil
+        }
+    }
+
+    private func save() { APIFootball.setKey(key) }
 }
 
 struct SearchView: View {
