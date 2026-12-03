@@ -63,7 +63,10 @@ struct LeaguePage: View {
                 }
                 .buttonStyle(.plain)
             }
-            if league.hasStatLeaders {
+            if !league.hasStandings {
+                // Friendlies: scores only.
+                EmptyView()
+            } else if league.hasStatLeaders {
                 Picker("", selection: $tab) {
                     Text(firstTitle).tag(0)
                     Text("Stats").tag(1)
@@ -72,7 +75,9 @@ struct LeaguePage: View {
             } else {
                 SectionHeader(title: firstTitle)
             }
-            if league.hasStatLeaders && tab == 1 {
+            if !league.hasStandings {
+                EmptyView()
+            } else if league.hasStatLeaders && tab == 1 {
                 LeadersSection(league: league, refresh: refresh)
             } else if league.isCup {
                 CupRoundsSection(league: league, refresh: refresh, openGame: $openGame)

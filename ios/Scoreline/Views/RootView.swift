@@ -265,7 +265,7 @@ struct LeagueMenu: View {
             .onAppear {
                 // Open on the current league: its sport group expanded, the row in the middle.
                 guard selected != "home", let l = League.byId(selected) else { return }
-                let f = l.family.rawValue
+                let f = l.isNationalTeams ? "national" : l.family.rawValue
                 var closed = Set(collapsedRaw.split(separator: ",").map(String.init))
                 if closed.remove(f) != nil { collapsedRaw = closed.sorted().joined(separator: ",") }
                 DispatchQueue.main.async { proxy.scrollTo(selected, anchor: .center) }
@@ -284,22 +284,30 @@ struct LeagueMenu: View {
     struct SportGroup: Identifiable {
         let family: Family
         let leagues: [League]
-        var id: String { family.rawValue }
+        var national = false
+        var id: String { national ? "national" : family.rawValue }
+        var title: String { national ? "National Teams" : family.title }
+        var symbol: String { national ? "flag.fill" : family.symbol }
     }
 
     private var sportGroups: [SportGroup] {
-        var order: [Family] = []
-        var map: [Family: [League]] = [:]
+        // Clubs by sport; national-team competitions in their own group.
+        var order: [String] = []
+        var map: [String: [League]] = [:]
         for l in store.visibleLeagues {
-            if map[l.family] == nil { order.append(l.family) }
-            map[l.family, default: []].append(l)
+            let key = l.isNationalTeams ? "national" : l.family.rawValue
+            if map[key] == nil { order.append(key) }
+            map[key, default: []].append(l)
         }
-        return order.map { SportGroup(family: $0, leagues: map[$0] ?? []) }
+        return order.map { key in
+            let ls = map[key] ?? []
+            return SportGroup(family: ls.first?.family ?? .soccer, leagues: ls, national: key == "national")
+        }
     }
 
     /// Open if the user opened it, or if it holds the selected league and the user hasn't closed it.
     private func isExpanded(_ g: SportGroup) -> Bool {
-        let f = Substring(g.family.rawValue)
+        let f = Substring(g.id)
         if expandedRaw.split(separator: ",").contains(f) { return true }
         return g.leagues.contains { $0.id == selected } && !collapsedRaw.split(separator: ",").contains(f)
     }
@@ -311,18 +319,18 @@ struct LeagueMenu: View {
                 var set = Set(expandedRaw.split(separator: ",").map(String.init))
                 var closed = Set(collapsedRaw.split(separator: ",").map(String.init))
                 if open {
-                    set.remove(g.family.rawValue); closed.insert(g.family.rawValue)
+                    set.remove(g.id); closed.insert(g.id)
                 } else {
-                    set.insert(g.family.rawValue); closed.remove(g.family.rawValue)
+                    set.insert(g.id); closed.remove(g.id)
                 }
                 expandedRaw = set.sorted().joined(separator: ",")
                 collapsedRaw = closed.sorted().joined(separator: ",")
             }
         } label: {
             HStack(spacing: 11) {
-                Image(systemName: g.family.symbol).font(.body).frame(width: 24)
+                Image(systemName: g.symbol).font(.body).frame(width: 24)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(g.family.title).font(.body.weight(.semibold))
+                    Text(g.title).font(.body.weight(.semibold))
                     if !open {
                         Text(g.leagues.map(\.short).joined(separator: " · "))
                             .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
@@ -388,6 +396,8 @@ struct LeagueStatusText: View {
             return Slam.statusLine()
         case .cycling:
             return CyclingService.statusLine()
+        case .openliga:
+            return await OpenLiga.status(league)
         }
     }
 }

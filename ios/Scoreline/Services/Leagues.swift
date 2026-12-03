@@ -28,7 +28,7 @@ enum Family: String, CaseIterable {
 
 /// Where a league's data comes from.
 enum Provider: String {
-    case espn, bbl, tennis, cycling
+    case espn, bbl, tennis, cycling, openliga
 }
 
 struct League: Identifiable, Hashable {
@@ -50,7 +50,11 @@ struct League: Identifiable, Hashable {
     var isCup: Bool { id == "dfb" || id == "fac" }
     /// UEFA league-phase competitions.
     var isUEFA: Bool { espn?.hasPrefix("soccer/uefa") == true }
-    var hasStatLeaders: Bool { provider == .espn || provider == .bbl }
+    var hasStatLeaders: Bool { provider == .espn || provider == .bbl || provider == .openliga }
+    /// National-team competitions (grouped separately in the league menu).
+    var isNationalTeams: Bool { ["wc", "euro", "unl", "friendly"].contains(id) }
+    /// No table: friendlies.
+    var hasStandings: Bool { id != "friendly" }
 
     /// Short form for the header pill when the full name doesn't fit.
     var pillShort: String {
@@ -62,6 +66,10 @@ struct League: Identifiable, Hashable {
         case "bl2": return "2. BL"
         case "bbl": return "BBL"
         case "prem": return "PREM"
+        case "euro": return "EURO"
+        case "unl": return "UNL"
+        case "wc": return "WC"
+        case "champ": return "CHAMP"
         default: return short
         }
     }
@@ -86,10 +94,28 @@ struct League: Identifiable, Hashable {
                logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2310.png"), glyph: nil, color: "a85b00"),
         League(id: "uecl", name: "Conference League", short: "Conference League", family: .soccer, provider: .espn, espn: "soccer/uefa.europa.conf",
                logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/20296.png"), glyph: nil, color: "1f6b3a"),
+        League(id: "seriea", name: "Serie A", short: "Serie A", family: .soccer, provider: .espn, espn: "soccer/ita.1",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/12.png"), glyph: nil, color: "0b3a6b"),
+        League(id: "laliga", name: "LALIGA", short: "LALIGA", family: .soccer, provider: .espn, espn: "soccer/esp.1",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/15.png"), glyph: nil, color: "8a1c2b"),
+        League(id: "ligue1", name: "Ligue 1", short: "Ligue 1", family: .soccer, provider: .espn, espn: "soccer/fra.1",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/9.png"), glyph: nil, color: "1a2a5c"),
+        League(id: "bl3", name: "3. Liga", short: "3. Liga", family: .soccer, provider: .openliga, espn: nil,
+               logo: WikiLogo.url(for: "3. Liga"), glyph: "soccerball", color: "5c3a12"),
+        League(id: "champ", name: "Championship", short: "Championship", family: .soccer, provider: .espn, espn: "soccer/eng.2",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/24.png"), glyph: nil, color: "1f3f5c"),
         League(id: "dfb", name: "DFB-Pokal", short: "DFB-Pokal", family: .soccer, provider: .espn, espn: "soccer/ger.dfb_pokal",
                logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2061.png"), glyph: nil, color: "2d5a27"),
         League(id: "fac", name: "FA Cup", short: "FA Cup", family: .soccer, provider: .espn, espn: "soccer/eng.fa",
                logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/40.png"), glyph: nil, color: "8a1538"),
+        League(id: "wc", name: "FIFA World Cup", short: "World Cup", family: .soccer, provider: .espn, espn: "soccer/fifa.world",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/4.png"), glyph: nil, color: "5b1a2e"),
+        League(id: "euro", name: "UEFA European Championship", short: "EURO", family: .soccer, provider: .espn, espn: "soccer/uefa.euro",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/74.png"), glyph: nil, color: "0d2f6b"),
+        League(id: "unl", name: "UEFA Nations League", short: "Nations League", family: .soccer, provider: .espn, espn: "soccer/uefa.nations",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2395.png"), glyph: nil, color: "12305e"),
+        League(id: "friendly", name: "International Friendlies", short: "Friendlies", family: .soccer, provider: .espn, espn: "soccer/fifa.friendly",
+               logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/53.png"), glyph: nil, color: "2a3a4a"),
         League(id: "prem", name: "Premiership Rugby", short: "Premiership", family: .rugby, provider: .espn, espn: "rugby/267979",
                // ESPN's only rugby logo is a near-black wordmark; use the Wikipedia crest instead.
                logo: WikiLogo.url(for: "Premiership Rugby"),

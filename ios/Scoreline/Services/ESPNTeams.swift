@@ -96,6 +96,7 @@ extension ESPN {
 
     /// "Off Season", "Live", "Regular Season" … for the league menu.
     static func status(_ league: League) async -> String? {
+        if league.provider == .openliga { return await OpenLiga.status(league) }
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard") else { return nil }
         guard let d = try? await HTTP.shared.json(url, maxAge: 300) else { return nil }
         let events = d["events"].array
@@ -196,6 +197,7 @@ extension ESPN {
     }
 
     static func team(_ league: League, id: String) async throws -> TeamPage {
+        if league.provider == .openliga { return try await OpenLiga.team(league, id: id) }
         guard let path = league.espn else { throw FetchError.parse("No ESPN path") }
         if league.family == .rugby {
             let groups = try await standings(league, divisions: false)
@@ -234,9 +236,10 @@ extension ESPN {
             // The club's other competitions: domestic cup and European cups.
             let country = league.espn?.contains("ger.") == true ? "ger" : league.espn?.contains("eng.") == true ? "eng" : ""
             let candidates = League.all.filter { other in
-                guard other.family == .soccer, other.id != league.id, let p = other.espn else { return false }
+                guard other.family == .soccer, other.id != league.id, !other.isNationalTeams, let p = other.espn else { return false }
+                // Cups only (not the other leagues of the same country).
                 return p.contains("uefa") || (!country.isEmpty && p.contains("\(country)."))
-                    && !(other.id == "bl1" || other.id == "bl2" || other.id == "epl")
+                    && !["bl1", "bl2", "bl3", "epl", "champ"].contains(other.id)
             }
             let found = await withTaskGroup(of: (League, [J]).self) { group -> [(League, [J])] in
                 for c in candidates {

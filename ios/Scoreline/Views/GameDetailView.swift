@@ -9,7 +9,13 @@ struct GameDetailView: View {
 
     var body: some View {
         ScrollView {
-            if game.league.provider == .bbl {
+            if game.league.provider == .openliga {
+                Loader(id: game.id,
+                       poll: { (g: Game) in g.state == .live ? 30 : nil },
+                       load: { OpenLiga.game(try await OpenLiga.match(game.league, id: game.id), league: game.league) }) { g in
+                    OpenLigaGameDetail(game: g, embedded: embedded, dismiss: { dismiss() })
+                }
+            } else if game.league.provider == .bbl {
                 Loader(id: game.id,
                        poll: { (d: BBL.GameDetail) in d.game.state == .live ? 20 : nil },
                        load: { try await BBL.gameDetail(game.id) }) { d in
@@ -1432,5 +1438,42 @@ private struct GameInfoCard: View {
                 .card()
             }
         }
+    }
+}
+
+
+/// 3. Liga (OpenLigaDB): header and goals; the API has no lineups or statistics.
+private struct OpenLigaGameDetail: View {
+    let game: Game
+    var embedded = false
+    let dismiss: () -> Void
+
+    var body: some View {
+        let left = game.home, right = game.away
+        VStack(spacing: 14) {
+            GameHero(game: game, left: left, right: right, note: game.note, embedded: embedded, dismiss: dismiss)
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("Goals")
+                if game.scorers.isEmpty {
+                    Text(game.state == .pre ? "Goals appear here once the match starts." : "No goals.")
+                        .font(.subheadline).foregroundStyle(Theme.secondary).padding(.vertical, 6)
+                }
+                ForEach(Array(game.scorers.enumerated()), id: \.offset) { i, sc in
+                    if i > 0 { Divider().overlay(Theme.separator) }
+                    let home = sc.teamId == left.id
+                    HStack {
+                        Text(home ? sc.text : "").frame(maxWidth: .infinity, alignment: .trailing)
+                        Image(systemName: "soccerball").font(.caption).foregroundStyle(Theme.secondary).frame(width: 28)
+                        Text(home ? "" : sc.text).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 8)
+                }
+                Text("3. Liga data: OpenLigaDB").font(.caption2).foregroundStyle(Theme.tertiary).padding(.top, 6)
+            }
+            .card()
+            .padding(.horizontal, 16)
+        }
+        .padding(.bottom, 40)
     }
 }

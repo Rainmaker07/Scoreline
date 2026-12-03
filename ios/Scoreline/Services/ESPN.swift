@@ -216,6 +216,7 @@ enum ESPN {
     }
 
     static func scoreboard(_ league: League, date: Date) async throws -> [Game] {
+        if league.provider == .openliga { return try await OpenLiga.games(league, on: date) }
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(date))") else { return [] }
         // Days before yesterday are settled: cache them for a while.
         let settled = date < Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: Date()))!
@@ -271,6 +272,7 @@ enum ESPN {
     }
 
     static func standings(_ league: League, divisions: Bool) async throws -> [StandingGroup] {
+        if league.provider == .openliga { return try await OpenLiga.table(league) }
         guard let path = league.espn, let url = URL(string: "\(core)/\(path)/standings\(divisions ? "?level=3" : "")") else { return [] }
         let d = try await HTTP.shared.json(url, maxAge: 300)
         var out: [StandingGroup] = []
@@ -324,6 +326,7 @@ enum ESPN {
     }
 
     static func leaders(_ league: League, group: Int? = nil) async throws -> [LeaderCategory] {
+        if league.provider == .openliga { return try await OpenLiga.leaders(league) }
         guard let path = league.espn else { return [] }
         if league.family == .soccer {
             guard let url = URL(string: "\(site)/\(path)/statistics") else { return [] }
