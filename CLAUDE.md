@@ -101,20 +101,20 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.8, build 14)
+## Where things stand (version 1.8.1, build 15)
 
-Shipped: 1.0 through 1.8 (see README history). 1.8 added nine football competitions with a National
-Teams group, brackets, news, highlights, biathlon, API-Football, custom photos.
-Last CI (1.8): everything built; 91/92 checks passed; the failing one ("Friendlies standings") was
-fixed in commit 1f163fe and **not yet re-verified in CI**.
+Shipped: 1.0 through 1.8.1 (see README history). 1.8.1: News tab (`NewsTab` in `NewsViews.swift`,
+bottom `TabView` in `RootView`), bracket fixes (`Brackets.football`: World Cup/EURO games assigned
+by kickoff order, TBD placeholder ties for rounds ESPN has not scheduled), biathlon Wikipedia-only.
+Last CI (1.8.1, a00d26a): build OK, 92/92 checks passed.
 
-Known issues to look at first (not yet reported to the user as fixed):
-- World Cup bracket shows 17 Round-of-32 ties and only 3 quarterfinals; DFB-Pokal shows later rounds
-  empty; UCL bracket check returned nothing. Check `Brackets.football` / `ESPN.cupRounds` /
-  `cupGames` round labelling and the `isKnockout` filter.
-- Biathlon IBU 401 (above). API-Football unverified until the user adds a key.
-- Cycling gaps: Astana, Jayco and Picnic have no logos (the user can add custom photos); Arkéa has an
-  old logo; Arkéa, Cofidis, Decathlon and Picnic have no roster/wins on Wikipedia.
+Known issues:
+- Biathlon: IBU API returns 401 with an empty body (IIS, no WWW-Authenticate), so it is switched off
+  (`Biathlon.ibuEnabled = false`); no live results. Don't bypass.
+- API-Football unverified until the user adds a key.
+- Cycling gaps (not yet addressed): Astana, Jayco and Picnic have no logos (custom photos); Arkéa has
+  an old logo; Arkéa, Cofidis, Decathlon and Picnic have no roster/wins on Wikipedia.
+- News tab covers ESPN leagues only (no tennis, cycling, biathlon, 3. Liga, BBL news).
 
 ## Roadmap (the user's order)
 
