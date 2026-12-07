@@ -63,7 +63,6 @@ struct LeaguePage: View {
                 }
                 .buttonStyle(.plain)
             }
-            if league.provider == .espn { NewsCard(league: league) }
             if !league.hasStandings {
                 // Friendlies: scores only.
                 EmptyView()

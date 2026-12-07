@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.8 (build 14)**. The installed version is shown under Settings → About.
+**Version 1.8.1 (build 15)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -58,6 +58,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.7 (12) | Apple Sports–style colours (league colour throughout, see-through cards, softer team colours), app icons (Classic, Light, Glass, Stadium Lights), Following / More to Follow with paused alerts, crash log with Copy/Share and thread-safe caches, rugby stats (leaders, player pages, team rows), Davis Cup overhaul (tie scores, bracket, tie pages), smaller tier badges with Grand Slam and Finals logos, season titles list, Race to Turin, BBL play-by-play with estimated win probability, MLB decisions/top performers/series, box score whole columns, recent form across the card, momentum icon lanes, cycling WorldTeams with logos |
 | 1.7.1 (13) | Fixes: league switcher opens on the current league, box score and stat tables show only whole columns, readable team colours on every page, momentum icons never clipped and final score at FT, clubs in their own language with proper short names, one-line names, Team Leaders on team pages, live standings codes, player-page competition names, Davis Cup bracket/scores/rubbers, Race to Turin photos, cycling team logos from Wikidata, NBA Cup group games, Live Activity logos, tap-to-open and refresh of every running activity, Stadium Lights icon fix; FotMob features switched off (FotMob now blocks other apps) |
 | 1.8 (14) | Nine more football competitions (Serie A, La Liga, Ligue 1, 3. Liga via OpenLigaDB, Championship, Nations League, World Cup, EURO, friendlies) with a National Teams group; knockout brackets for cups, UEFA, tournaments and NBA/MLB playoffs; league and team news; game highlight videos; biathlon (IBU World Cup calendar, race results, standings, World Championships); API-Football with your own key for xG, ratings, events-based momentum and head-to-head; custom photos for tennis players, riders and cycling teams |
+| 1.8.1 (15) | News moved to its own tab (all followed ESPN leagues, with a league filter); bracket fixes; biathlon source investigation (work in progress) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

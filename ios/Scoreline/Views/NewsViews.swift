@@ -52,6 +52,99 @@ struct NewsCard: View {
     }
 }
 
+/// The News tab: headlines of every league you follow, with a league filter.
+struct NewsTab: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var filter = "all"
+    @State private var refresh = 0
+    @State private var open: WebLink?
+
+    private var leagues: [League] { store.visibleLeagues.filter { $0.provider == .espn } }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("News").font(.system(size: 34, weight: .heavy)).padding(.top, 8)
+                    chips
+                    let shown = filter == "all" ? leagues : leagues.filter { $0.id == filter }
+                    Loader(id: "newstab-\(filter)-\(leagues.count)-\(refresh)", load: { await News.feed(shown, perLeague: filter == "all" ? 6 : 25) }) { list in
+                        if list.isEmpty {
+                            MessageCard(text: "No news right now.", isError: false)
+                        } else {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(list.prefix(80).enumerated()), id: \.element.id) { i, a in
+                                    if i > 0 { Divider().overlay(Theme.separator) }
+                                    Button { open = a.url.map(WebLink.init) } label: { NewsRow(article: a) }
+                                        .buttonStyle(.plain).disabled(a.url == nil)
+                                }
+                            }
+                            .card()
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { refresh += 1 }
+            .background(PageBackground(color: "1c2a4a"))
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .environment(\.pageColor, "1c2a4a")
+        .sheet(item: $open) { SafariView(url: $0.url).ignoresSafeArea() }
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("all", "All", nil)
+                ForEach(leagues) { chip($0.id, $0.short, $0) }
+            }
+        }
+    }
+
+    private func chip(_ id: String, _ title: String, _ league: League?) -> some View {
+        Button { withAnimation(.snappy) { filter = id } } label: {
+            HStack(spacing: 6) {
+                if let league { LeagueIcon(league: league, size: 18) }
+                Text(title).font(.subheadline.weight(.semibold))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(filter == id ? Color.white.opacity(0.28) : Color.white.opacity(0.08), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// One headline: league and age under the title, picture on the right.
+struct NewsRow: View {
+    let article: News.Article
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(article.headline).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
+                HStack(spacing: 4) {
+                    if let l = League.byId(article.leagueId) { Text(l.name).fontWeight(.semibold) }
+                    if let p = article.published {
+                        Text((article.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named)))
+                    }
+                }
+                .font(.caption).foregroundStyle(Theme.secondary)
+            }
+            Spacer(minLength: 6)
+            if let img = article.image {
+                CachedImage(url: img) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
+                    .frame(width: 92, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+    }
+}
+
 struct WebLink: Identifiable { let url: URL; var id: String { url.absoluteString } }
 
 struct SafariView: UIViewControllerRepresentable {

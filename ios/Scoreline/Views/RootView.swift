@@ -9,48 +9,18 @@ struct RootView: View {
     @State private var path = NavigationPath()
     @State private var sheet: MenuSheet?
     @State private var showCrashBanner = false
+    @State private var mainTab = 0
 
     private var league: League? { League.byId(selected) }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ZStack(alignment: .topTrailing) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        topBar
-                        content
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 40)
-                }
-                .scrollIndicators(.hidden)
-                .refreshable { refresh += 1 }
-                .background(PageBackground(color: league?.color ?? "1c2a4a"))
-
-                if menuOpen {
-                    Color.black.opacity(0.35)
-                        .ignoresSafeArea()
-                        .onTapGesture { withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen = false } }
-                    LeagueMenu(selected: selected,
-                               onSelect: { id in
-                                   withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen = false }
-                                   selected = id
-                               },
-                               onSheet: { s in
-                                   withAnimation { menuOpen = false }
-                                   sheet = s
-                               },
-                               onMyTeams: {
-                                   withAnimation { menuOpen = false }
-                                   path.append(Route.favorites)
-                               })
-                        .padding(.top, 4)
-                        .padding(.trailing, 12)
-                        .transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
-                }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self) { RouteView(route: $0) }
+        TabView(selection: $mainTab) {
+            scoresTab
+                .tabItem { Label("Scores", systemImage: "sportscourt.fill") }
+                .tag(0)
+            NewsTab()
+                .tabItem { Label("News", systemImage: "newspaper.fill") }
+                .tag(1)
         }
         .environment(\.pageColor, league?.color ?? "1c2a4a")
         // Live Activity tap: scoreline://game/<league>/<game id>
@@ -109,6 +79,48 @@ struct RootView: View {
         .environmentObject(store)
         .preferredColorScheme(.dark)
         .tint(.white)
+    }
+
+    @ViewBuilder private var scoresTab: some View {
+        NavigationStack(path: $path) {
+            ZStack(alignment: .topTrailing) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        topBar
+                        content
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                }
+                .scrollIndicators(.hidden)
+                .refreshable { refresh += 1 }
+                .background(PageBackground(color: league?.color ?? "1c2a4a"))
+
+                if menuOpen {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                        .onTapGesture { withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen = false } }
+                    LeagueMenu(selected: selected,
+                               onSelect: { id in
+                                   withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen = false }
+                                   selected = id
+                               },
+                               onSheet: { s in
+                                   withAnimation { menuOpen = false }
+                                   sheet = s
+                               },
+                               onMyTeams: {
+                                   withAnimation { menuOpen = false }
+                                   path.append(Route.favorites)
+                               })
+                        .padding(.top, 4)
+                        .padding(.trailing, 12)
+                        .transition(.scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity))
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { RouteView(route: $0) }
+        }
     }
 
     private var topBar: some View {

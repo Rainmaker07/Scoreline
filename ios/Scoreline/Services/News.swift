@@ -10,6 +10,7 @@ enum News {
         let url: URL?
         let published: Date?
         let isVideo: Bool
+        var leagueId: String = ""
     }
 
     struct Video: Identifiable, Hashable {
@@ -33,6 +34,28 @@ enum News {
                            published: ESPNDate.parse(a["published"].string),
                            isVideo: a["type"].str.lowercased().contains("media") || a["type"].str.lowercased().contains("video"))
         }
+    }
+
+    /// Latest news of several leagues merged, newest first (the News tab).
+    static func feed(_ leagues: [League], perLeague: Int = 8) async -> [Article] {
+        let list = leagues.filter { $0.provider == .espn && $0.espn != nil }
+        let all: [[Article]] = await withTaskGroup(of: [Article].self) { group in
+            for l in list {
+                group.addTask {
+                    var items = (try? await articles(l, limit: perLeague)) ?? []
+                    for i in items.indices { items[i].leagueId = l.id }
+                    return items
+                }
+            }
+            var out: [[Article]] = []
+            for await items in group { out.append(items) }
+            return out
+        }
+        var seen = Set<String>()
+        // The same story often appears in several leagues: keep the first copy.
+        return all.flatMap { $0 }
+            .sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+            .filter { seen.insert($0.url?.absoluteString ?? $0.headline).inserted }
     }
 
     /// Highlight clips of a game (ESPN summary "videos"; mostly NBA and MLB).
