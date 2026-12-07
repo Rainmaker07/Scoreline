@@ -414,6 +414,41 @@ enum DataChecks {
                 (shortened.isEmpty ? "" : " || shortened: " + Set(shortened).sorted().joined(separator: ", ")) +
                 (smaller.isEmpty ? "" : " || smaller: " + Set(smaller).sorted().joined(separator: ", "))
         }
+        add("Diagnostics", "IBU raw response") {
+            // A plain request with the app's normal headers, to see what the server itself says about the 401.
+            var out: [String] = []
+            for path in ["Events?SeasonId=\(Biathlon.seasonId)&Level=1", "Cups?SeasonId=\(Biathlon.seasonId)"] {
+                guard let url = URL(string: "\(Biathlon.base)/\(path)") else { continue }
+                var req = URLRequest(url: url)
+                req.setValue("Scoreline/1.0 (iOS; personal non-commercial app)", forHTTPHeaderField: "User-Agent")
+                do {
+                    let (data, resp) = try await URLSession.shared.data(for: req)
+                    let h = resp as? HTTPURLResponse
+                    let fields = ["WWW-Authenticate", "Server", "Content-Type", "Via"].compactMap { k in
+                        h?.value(forHTTPHeaderField: k).map { "\(k)=\($0)" }
+                    }
+                    let body = String(decoding: data.prefix(160), as: UTF8.self).replacingOccurrences(of: "\n", with: " ")
+                    out.append("\(path.prefix(6)): \(h?.statusCode ?? 0) [\(fields.joined(separator: "; "))] body: \(body)")
+                } catch {
+                    out.append("\(path.prefix(6)): \(error.localizedDescription)")
+                }
+            }
+            return out.joined(separator: " || ")
+        }
+        add("Diagnostics", "Cup round calendars") {
+            var out: [String] = []
+            for id in ["wc", "ucl", "dfb"] {
+                let l = dcLeague(id)
+                let rounds = (try? await ESPN.cupRounds(l)) ?? []
+                out.append("\(id): " + rounds.map { r in "\(r.label) [\(r.detail)] \(Fmt.dayOnly(r.start))→\(Fmt.dayOnly(r.end))" }.joined(separator: " | "))
+                for r in rounds where r.start <= Date().addingTimeInterval(86_400 * 120) {
+                    let games = (try? await ESPN.cupGames(l, round: r)) ?? []
+                    let notes = Dictionary(grouping: games, by: { $0.note ?? "-" }).map { "\($0.key)×\($0.value.count)" }.sorted()
+                    out.append("  \(id) \(r.label): \(games.count) games, \(games.filter { $0.home.id.isEmpty || $0.away.id.isEmpty }.count) w/o teams, notes \(notes.prefix(6))")
+                }
+            }
+            return out.joined(separator: " || ")
+        }
         add("Rugby", "Season stats") {
             let league = dcLeague("prem")
             let cats = try await RugbyStats.leaders(league)
