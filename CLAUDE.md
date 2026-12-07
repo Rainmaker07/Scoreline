@@ -1,6 +1,126 @@
 # Notes for Claude
 
-- With every update to the app, raise the version: `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
-  (build, +1) in `ios/Config/Base.xcconfig`, the version line at the top of `README.md`,
-  and add a row to the README's version history table.
-- The user lists changes first; implement them only when asked ("run the changes" / "run the fixes").
+Scoreline is a native SwiftUI iOS app (iOS 17, Swift 5 mode) styled after Apple Sports. Everything
+below is what a fresh session needs; the README covers features for users.
+
+## Standing rules (the user's)
+
+- **Raise the version with every update:** `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+  (build, +1) in `ios/Config/Base.xcconfig`, the version line at the top of `README.md`, and a new
+  row in the README's version history table (add it after the latest row).
+- **The user lists changes first; implement them only when asked** ("run", "run the changes",
+  "run the fixes"). Until then, discuss and plan, do not edit code.
+- The user installs from Xcode on an iPhone 13 and reports problems with screenshots. They cannot
+  run anything on the Linux workspace, so verify through CI.
+- Third-party foreign names: **clubs in their own language** (no English translations). 1. FC Köln,
+  not Cologne; proper short names, never fragments ("Karlsruher").
+- Never put API keys or personal data in the repo, commit messages or requests to outside services.
+  `ios/Config/Local.xcconfig` is git-ignored; keys go there or in Settings, never in `Base.xcconfig`.
+- Do not open a pull request unless asked. Work and push on `main` (that is how every release so
+  far shipped). End commit messages with the attribution lines the session's system reminder gives.
+- Don't circumvent a service's blocking (FotMob blocks other apps; the user chose API-Football
+  instead). Don't work around a denied command.
+
+## Release workflow
+
+1. Edit code under `ios/`. 2. Bump version (rule above). 3. Commit, `git push origin main`.
+4. CI (`.github/workflows/ios.yml`, macOS runner) builds the unsigned device IPA and the simulator
+   app, runs the live **data source checks** and publishes iPhone 13 **screenshots** to the
+   `screenshots` branch. The run fails if any check fails. You cannot compile Swift here, so write
+   carefully and let CI find errors.
+5. Read CI with `gh api` REST only (the GitHub MCP is retired, GraphQL is refused):
+   - `gh api "repos/Rainmaker07/Scoreline/actions/runs?per_page=5" --jq '.workflow_runs[]|"\(.id) \(.head_sha[0:7]) \(.status) \(.conclusion)"'`
+   - jobs/steps: `.../actions/runs/{id}/jobs`; logs: `.../actions/jobs/{job_id}/logs`
+   - results: `git fetch origin screenshots && git show FETCH_HEAD:data-checks.json`, screenshots
+     (`01-home.png` … `27-settings.png`) the same way; save them in the scratchpad and Read them.
+   - Cancel superseded queued runs with `POST .../actions/runs/{id}/cancel` to save time.
+6. Report to the user: what shipped, check results, anything failing, and what is untested.
+   Wikipedia 429s in CI make cycling/UCI checks flaky; they are not code bugs.
+
+## Layout (`ios/`)
+
+- `Scoreline/Services/`: data and logic. `ESPN.swift`, `ESPNTeams.swift` (ESPN site/v2: scoreboard
+  day by day because ranges fail, summary, standings, common/v3 byathlete, news), `OpenLiga.swift`
+  (3. Liga), `BBL.swift`, `Tennis.swift`, `Cycling*.swift`, `Biathlon.swift`, `Brackets.swift`,
+  `News.swift`, `APIFootball.swift`, `FotMob*.swift` (switched off), `Wiki*.swift`, `ClubNames.swift`,
+  `TeamLeaders.swift`, `RugbyStats.swift`, `Alerts.swift`, `Leagues.swift` (the league table).
+- `Scoreline/Views/`: SwiftUI screens (`RootView` has the switcher, settings, routing; `ScoresView`
+  `LeaguePage`; `GameDetailView`/`GameExtras`; `DetailPages`; `BracketView`; `NewsViews`;
+  `BiathlonView`; tennis/cycling views).
+- `Scoreline/Support/`: `HTTP` (actor cache, optional headers), `ImageStore`, `JSON` (`J` accessor),
+  `LockedCache`, `Theme`, `Store`, `CrashLog`, `CustomPhotos`, `DataChecks`.
+- `Shared/ScoreActivity.swift` + `ScorelineWidgets/`: Live Activity (ActivityKit) and widget extension.
+- `Config/`: `Base.xcconfig` (version, bundle ID), `Local.xcconfig(.example)`, `Scoreline-Info.plist`
+  (URL scheme `scoreline://game/<league>/<id>`, `APIFootballKey` from `API_FOOTBALL_KEY`).
+
+## App patterns
+
+- **League model:** `League` has `family` (`Family`: basketball, baseball, soccer, rugby, tennis,
+  cycling, biathlon) and `provider` (`espn, bbl, tennis, cycling, openliga, biathlon`). New league =
+  entry in `League.all`, plus `pillShort`, plus any provider switch (`RootView` status switch,
+  `ESPN.scoreboard/standings/leaders` intercepts). `isNationalTeams` ids: wc, euro, unl, friendly
+  (own "National Teams" group); `hasStandings` is false for friendlies; `isTeamSport` excludes
+  tennis, cycling and biathlon.
+- **Loading:** `Loader(id:poll:load:content:)` is stale-while-revalidate. `HTTP.shared.json(url,
+  maxAge:)` caches memory + disk and falls back offline. `GameFeed.days` fetches many days
+  (8 concurrent, retry once). `LockedCache` is the thread-safe dictionary.
+- **Theme:** see-through cards (`.card()`), `PageBackground(color:)` reads `\.pageColor`,
+  `Color.teamColor(hex, alt:, page:)` for readable team colours.
+- **Names:** `ClubNames.fix(name:short:abbr:)`, `tableName()`, `shortForm()`, `ViewThatFits` for
+  one-line names. No cut-off or abbreviated names in live standings, scores or times.
+- **Navigation:** `Route` enum + `RouteView`; `stubGame(...)` for deep links.
+- **Data checks:** `DataChecks.swift` with `add(group, name)`, `dcLeague`, `dcExpect`,
+  `DataCheckFailure`; also run on the phone (Settings → Check data sources). Add a check for every
+  new source. A check must not demand data that a league doesn't have.
+- **Custom photos:** `CustomPhotos` (Documents/CustomPhotos) for `.tennis`, `.rider`, `.team`;
+  `CustomPhotoOr` wraps the normal image everywhere; `DetailHeader(customPhoto:customName:)` adds the
+  camera menu (Photos / Paste / Remove, round or square crop). Settings → Custom photos lists them.
+
+## Data sources and status
+
+- **ESPN:** NBA, MLB, Premier League, Bundesliga, 2. Bundesliga, Champions/Europa/Conference League,
+  DFB-Pokal, FA Cup, Serie A, La Liga, Ligue 1, Championship, Nations League, World Cup, EURO,
+  friendlies, Premiership Rugby, ATP. Also news (`/news?limit=` and `?team=`) and game highlight
+  videos (summary `videos[]`; mostly NBA/MLB, football usually none). `sports.core.api.espn.com`
+  is blocked from the workspace.
+- **OpenLigaDB:** 3. Liga (matches, table, top scorers). **BBL:** easycredit-bbl.de `__NEXT_DATA__`.
+- **Wikipedia/Wikidata:** Grand Tours, cycling teams/riders, Davis/Laver Cup, NBA Cup, logos.
+- **FotMob:** switched off (`FotMob.enabled = false`; HTTP 401). Don't try to bypass.
+- **API-Football** (v3.football.api-sports.io): xG, stats, ratings, events-based momentum, head-to-head
+  for football, mapped into the old `FotMobMatch.Data` so the existing cards show it. Needs the
+  user's own key (Settings → API-Football, or `API_FOOTBALL_KEY` in `Local.xcconfig`); free plan is
+  100 requests/day, so finished matches are cached for good. With no key or over quota the cards
+  hide. **Untested against real data** (CI has no key); the free plan may not cover the current season.
+- **IBU biathlon** (biathlonresults.com): returns HTTP 401 for the app, so `BiathlonView` shows the
+  Wikipedia season article tables as a fallback. The IBU code path (events, races, results, cups)
+  is untested. Possible fixes: needed headers, or build everything from Wikipedia.
+
+## Swift pitfalls to avoid
+
+No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `func` inside a
+ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
+`URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
+
+## Where things stand (version 1.8, build 14)
+
+Shipped: 1.0 through 1.8 (see README history). 1.8 added nine football competitions with a National
+Teams group, brackets, news, highlights, biathlon, API-Football, custom photos.
+Last CI (1.8): everything built; 91/92 checks passed; the failing one ("Friendlies standings") was
+fixed in commit 1f163fe and **not yet re-verified in CI**.
+
+Known issues to look at first (not yet reported to the user as fixed):
+- World Cup bracket shows 17 Round-of-32 ties and only 3 quarterfinals; DFB-Pokal shows later rounds
+  empty; UCL bracket check returned nothing. Check `Brackets.football` / `ESPN.cupRounds` /
+  `cupGames` round labelling and the `isKnockout` filter.
+- Biathlon IBU 401 (above). API-Football unverified until the user adds a key.
+- Cycling gaps: Astana, Jayco and Picnic have no logos (the user can add custom photos); Arkéa has an
+  old logo; Arkéa, Cofidis, Decathlon and Picnic have no roster/wins on Wikipedia.
+
+## Roadmap (the user's order)
+
+- **1.9:** Formula 1, darts, EuroBasket, FIBA World Cup.
+- **2.0:** Africa Cup of Nations, Copa América.
+- **Not scheduled:** Home Screen widgets, tennis headshots, cycling Worlds/Euros, Live Activity push
+  server (Live Activity option A, local updates, is done; the server is "option B, later").
+
+Next session: wait for the user's change list for 1.8.1 or 1.9, plan it, and implement only on "run".
