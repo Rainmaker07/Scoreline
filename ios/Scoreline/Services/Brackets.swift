@@ -13,6 +13,8 @@ struct BracketTie: Identifiable, Hashable {
     let winner: Int?
     let games: [Game]
     let note: String?
+    /// A round ESPN hasn't scheduled yet.
+    var isPlaceholder: Bool { games.isEmpty && a.id.isEmpty }
 }
 
 struct BracketRound: Identifiable, Hashable {
@@ -36,20 +38,67 @@ enum Brackets {
 
     // MARK: Football
 
-    private static func isKnockout(_ label: String) -> Bool {
+    private static func isThirdPlace(_ label: String) -> Bool {
         let l = label.lowercased()
-        if l.contains("3rd") || l.contains("third") || l.contains("league") || l.contains("group") { return false }
-        return l.contains("16") || l.contains("32") || l.contains("quarter") || l.contains("semi") || l.contains("final")
+        return l.contains("3rd") || l.contains("third")
     }
 
+    private static func isKnockout(_ label: String) -> Bool {
+        let l = label.lowercased()
+        if isThirdPlace(l) || l.contains("league") || l.contains("group") { return false }
+        return l.contains("16") || l.contains("32") || l.contains("quarter") || l.contains("semi") || l.contains("final")
+            || l.contains("knockout") || l.contains("playoff")
+    }
+
+    /// Ties a round has once complete ("Round of 16" = 8, "Quarterfinals" = 4 ...).
+    private static func expectedTies(_ label: String) -> Int? {
+        let l = label.lowercased()
+        if isThirdPlace(l) { return 1 }
+        if l.contains("round of "), let n = Int(l.components(separatedBy: "round of ").last?.prefix(while: \.isNumber) ?? "") { return n / 2 }
+        if l.contains("quarter") { return 4 }
+        if l.contains("semi") { return 2 }
+        if l.contains("knockout") || l.contains("playoff") { return 8 }
+        if l.contains("final") { return 1 }
+        return nil
+    }
+
+    private static let tbd = Side(id: "", name: "TBD", short: "TBD", abbr: "TBD", logo: nil, color: nil, altColor: nil,
+                                  score: nil, winner: nil, record: nil, linescores: [], isHome: false)
+
     static func football(_ league: League) async throws -> [BracketRound] {
-        let rounds = try await ESPN.cupRounds(league).filter { isKnockout($0.label) && $0.start <= Date().addingTimeInterval(86_400 * 120) }
-        var out: [BracketRound] = []
-        for r in rounds {
-            let games = (try? await ESPN.cupGames(league, round: r)) ?? []
-            out.append(BracketRound(name: r.label, ties: ties(from: games, series: false)))
+        let rounds = try await ESPN.cupRounds(league).filter { isKnockout($0.label) || isThirdPlace($0.label) }
+        var perRound: [[Game]] = []
+        for r in rounds { perRound.append((try? await ESPN.cupGames(league, round: r)) ?? []) }
+
+        if ["wc", "euro"].contains(league.id) {
+            // One match per tie and ESPN's round windows overlap, so assign the games by order:
+            // the first 16 matches are the round of 32, the next 8 the round of 16, and so on.
+            var seen = Set<String>()
+            var pool = perRound.flatMap { $0 }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }.filter { seen.insert($0.id).inserted }
+            perRound = rounds.map { r in
+                let n = expectedTies(r.label) ?? pool.count
+                let part = Array(pool.prefix(n))
+                pool.removeFirst(part.count)
+                return part
+            }
+        } else {
+            // A game that sits in two overlapping windows counts once.
+            var seen = Set<String>()
+            perRound = perRound.map { $0.filter { seen.insert($0.id).inserted } }
         }
-        return order(out.filter { !$0.ties.isEmpty || $0.name.lowercased().contains("final") })
+
+        var out: [BracketRound] = []
+        for (r, games) in zip(rounds, perRound) where !isThirdPlace(r.label) {
+            var ties = Self.ties(from: games, series: false)
+            // Rounds ESPN hasn't scheduled yet show as empty (TBD) ties.
+            if let n = expectedTies(r.label), ties.count < n {
+                for i in ties.count..<n {
+                    ties.append(BracketTie(id: "tbd-\(r.label)-\(i)", a: tbd, b: tbd, scoreA: nil, scoreB: nil, winner: nil, games: [], note: nil))
+                }
+            }
+            out.append(BracketRound(name: r.label, ties: ties))
+        }
+        return order(out.filter { !$0.ties.isEmpty })
     }
 
     // MARK: Playoffs
@@ -159,9 +208,9 @@ enum Brackets {
         var out = rounds
         for r in stride(from: out.count - 2, through: 0, by: -1) {
             let next = out[r + 1].ties
-            let teamOrder = next.flatMap { [$0.a.id, $0.b.id] }
+            let teamOrder = next.flatMap { [$0.a.id, $0.b.id] }.filter { !$0.isEmpty }
             func pos(_ t: BracketTie) -> Int {
-                let ids = [t.a.id, t.b.id]
+                let ids = [t.a.id, t.b.id].filter { !$0.isEmpty }
                 return teamOrder.firstIndex { ids.contains($0) } ?? Int.max
             }
             out[r].ties.sort { pos($0) < pos($1) }

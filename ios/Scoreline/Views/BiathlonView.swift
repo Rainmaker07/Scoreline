@@ -8,12 +8,19 @@ struct BiathlonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("", selection: $tab) {
-                Text("Calendar").tag(0)
-                Text("Standings").tag(1)
+            if !Biathlon.ibuEnabled {
+                // Wikipedia's season article has the calendar, results and standings in one page.
+                BiathlonCalendar(refresh: refresh)
+            } else {
+                Picker("", selection: $tab) {
+                    Text("Calendar").tag(0)
+                    Text("Standings").tag(1)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
-            if tab == 1 { BiathlonStandingsView(refresh: refresh) } else { BiathlonCalendar(refresh: refresh) }
+            if !Biathlon.ibuEnabled {
+                EmptyView()
+            } else if tab == 1 { BiathlonStandingsView(refresh: refresh) } else { BiathlonCalendar(refresh: refresh) }
         }
     }
 }
@@ -57,7 +64,7 @@ private struct WikiFallback: View {
                     ForEach(Array(sec.tables.enumerated()), id: \.offset) { _, t in WikiTableCard(table: t) }
                 }
             }
-            Text("From Wikipedia (CC BY-SA): IBU results couldn’t be reached.").font(.caption2).foregroundStyle(Theme.tertiary).padding(.horizontal, 4)
+            Text("From Wikipedia (CC BY-SA). Live results aren’t available: the IBU’s results service doesn’t allow access from apps.").font(.caption2).foregroundStyle(Theme.tertiary).padding(.horizontal, 4)
         }
     }
 }

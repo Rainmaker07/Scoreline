@@ -1,9 +1,13 @@
 import Foundation
 
-/// Biathlon: the IBU World Cup and World Championships from the IBU's results service
-/// (biathlonresults.com, the data behind the official results site), with Wikipedia's
-/// season article as a fallback when it can't be reached.
+/// Biathlon: the World Cup and World Championships from Wikipedia's season article.
+///
+/// The IBU's results service (biathlonresults.com) answers every request from the app with
+/// HTTP 401 and an empty body (checked in CI, 1.8.1): it needs authorization we don't have, so it
+/// is switched off, like FotMob. The code below stays in case the IBU opens it up.
 enum Biathlon {
+    static let ibuEnabled = false
+
     static let base = "https://biathlonresults.com/modules/sportapi/api"
 
     struct Event: Identifiable, Hashable {
@@ -71,6 +75,7 @@ enum Biathlon {
     }
 
     private static func get(_ path: String, maxAge: TimeInterval) async throws -> J {
+        guard ibuEnabled else { throw FetchError.parse("IBU results are switched off (HTTP 401)") }
         guard let url = URL(string: "\(base)/\(path)") else { throw FetchError.parse("Bad URL") }
         return try await HTTP.shared.json(url, maxAge: maxAge)
     }

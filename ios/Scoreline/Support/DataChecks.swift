@@ -172,6 +172,12 @@ enum DataChecks {
             }
             try dcExpect(out.contains { $0.hasPrefix("mlb:") && $0.contains("World Series 1") } || out.contains { $0.hasPrefix("nba:") && $0.contains("Finals 1") },
                          out.joined(separator: " · "))
+            let wc = out.first { $0.hasPrefix("wc:") } ?? ""
+            try dcExpect(wc.contains("Round of 32 16") && wc.contains("Round of 16 8") && wc.contains("Quarterfinals 4") && wc.contains("Semifinals 2"),
+                         "World Cup rounds: " + wc)
+            for id in ["ucl", "dfb"] {
+                try dcExpect(out.contains { $0.hasPrefix("\(id): ") && $0.count > id.count + 3 }, "\(id) bracket empty: " + out.joined(separator: " · "))
+            }
             return out.joined(separator: " · ")
         }
         add("OpenLigaDB", "3. Liga") {
@@ -201,8 +207,9 @@ enum DataChecks {
             }
             return "no recent NBA game"
         }
-        add("IBU", "Biathlon calendar, results, standings") {
+        add("Biathlon", "Season tables (Wikipedia)") {
             do {
+                try dcExpect(Biathlon.ibuEnabled, "IBU is switched off")
                 let events = try await Biathlon.events()
                 var out = "\(events.count) stops (\(events.filter(\.isWorlds).count) Worlds)"
                 if let done = events.last(where: \.isFinished) ?? events.first,
@@ -218,8 +225,8 @@ enum DataChecks {
                 return out
             } catch {
                 let wiki = try await Biathlon.wikiSections()
-                try dcExpect(!wiki.isEmpty, "IBU failed (\(error.localizedDescription)) and Wikipedia has no tables")
-                return "IBU unreachable (\(error.localizedDescription)); Wikipedia fallback: \(wiki.count) sections"
+                try dcExpect(!wiki.isEmpty, "Wikipedia has no biathlon tables (IBU: \(error.localizedDescription))")
+                return "\(wiki.count) sections from Wikipedia"
             }
         }
         add("API-Football", "Key and quota") {
@@ -413,27 +420,6 @@ enum DataChecks {
             return "\(shortened.count) shortened, \(smaller.count) in smaller text" +
                 (shortened.isEmpty ? "" : " || shortened: " + Set(shortened).sorted().joined(separator: ", ")) +
                 (smaller.isEmpty ? "" : " || smaller: " + Set(smaller).sorted().joined(separator: ", "))
-        }
-        add("Diagnostics", "IBU raw response") {
-            // A plain request with the app's normal headers, to see what the server itself says about the 401.
-            var out: [String] = []
-            for path in ["Events?SeasonId=\(Biathlon.seasonId)&Level=1", "Cups?SeasonId=\(Biathlon.seasonId)"] {
-                guard let url = URL(string: "\(Biathlon.base)/\(path)") else { continue }
-                var req = URLRequest(url: url)
-                req.setValue("Scoreline/1.0 (iOS; personal non-commercial app)", forHTTPHeaderField: "User-Agent")
-                do {
-                    let (data, resp) = try await URLSession.shared.data(for: req)
-                    let h = resp as? HTTPURLResponse
-                    let fields = ["WWW-Authenticate", "Server", "Content-Type", "Via"].compactMap { k in
-                        h?.value(forHTTPHeaderField: k).map { "\(k)=\($0)" }
-                    }
-                    let body = String(decoding: data.prefix(160), as: UTF8.self).replacingOccurrences(of: "\n", with: " ")
-                    out.append("\(path.prefix(6)): \(h?.statusCode ?? 0) [\(fields.joined(separator: "; "))] body: \(body)")
-                } catch {
-                    out.append("\(path.prefix(6)): \(error.localizedDescription)")
-                }
-            }
-            return out.joined(separator: " || ")
         }
         add("Diagnostics", "Cup round calendars") {
             var out: [String] = []

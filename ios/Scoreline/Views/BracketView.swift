@@ -8,7 +8,7 @@ struct BracketSection: View {
 
     var body: some View {
         Loader(id: "bracket-\(league.id)-\(refresh)", load: { try await Brackets.load(league) }) { rounds in
-            if rounds.isEmpty || rounds.allSatisfy({ $0.ties.isEmpty }) {
+            if rounds.isEmpty || rounds.allSatisfy({ $0.ties.allSatisfy(\.isPlaceholder) }) && league.family != .soccer {
                 MessageCard(text: "No knockout games yet.")
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -25,10 +25,14 @@ struct BracketSection: View {
                                     }
                                     ForEach(r.ties) { t in
                                         Spacer(minLength: 4)
-                                        NavigationLink {
-                                            BracketTieView(league: league, tie: t)
-                                        } label: { cell(t) }
-                                            .buttonStyle(.plain)
+                                        if t.isPlaceholder {
+                                            placeholder
+                                        } else {
+                                            NavigationLink {
+                                                BracketTieView(league: league, tie: t)
+                                            } label: { cell(t) }
+                                                .buttonStyle(.plain)
+                                        }
                                         Spacer(minLength: 4)
                                     }
                                 }
