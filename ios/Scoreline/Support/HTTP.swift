@@ -72,7 +72,14 @@ actor HTTP {
         do {
             var request = URLRequest(url: url)
             for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
-            let (data, response) = try await session.data(for: request)
+            var (data, response) = try await session.data(for: request)
+            // Rate limited (Wikipedia answers 429 under load): wait as asked, then try again, twice at most.
+            for attempt in 1...2 {
+                guard let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode == 503 else { break }
+                let asked = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? Double(attempt * 2)
+                try await Task.sleep(nanoseconds: UInt64(min(max(asked, 1), 6) * 1_000_000_000))
+                (data, response) = try await session.data(for: request)
+            }
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw FetchError.status(http.statusCode)
             }

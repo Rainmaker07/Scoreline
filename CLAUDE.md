@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.9, build 16)
+## Where things stand (version 1.9.1, build 17)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -108,7 +108,7 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 "recap"; `News.allVideos` has every clip), score-row team names shrink instead of truncating
 (`TeamColumn`), biathlon is Wikipedia only (IBU code deleted), cycling logo/roster fixes
 (`WikiLogo.commonsLogo`, season article search in `CyclingPeople.team`).
-Last CI checked: 1.8.1 (a00d26a), build OK, 92/92 passed. **1.9 is not yet verified in CI**: read the
+Last CI (1.9, 8fb389d): build OK, 95/95 checks passed (F1, darts, team names verified). 1.9.1 fixes the recap filter (ESPN calls the clip "Game Highlights"; verify in the "Game recaps" check) and adds 429 retries. Cycling team check is flaky from Wikipedia 429s; read the
 new checks (Formula 1, Darts, Game recaps, Team names fit, Cycling teams) first.
 
 Known issues:

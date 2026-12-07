@@ -205,9 +205,9 @@ enum DataChecks {
                         let s = try await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 600)
                         let all = News.allVideos(s)
                         let recaps = News.videos(s)
-                        try dcExpect(recaps.count <= all.count, "filter adds clips")
+                        try dcExpect(recaps.count <= max(1, all.count / 2), "\(recaps.count) of \(all.count) clips look like recaps: the filter is too wide")
                         out.append("\(id) \(g.away.abbr)@\(g.home.abbr): \(recaps.count) of \(all.count) clips are recaps" +
-                                   (all.isEmpty ? "" : " [" + all.prefix(4).map { "\($0.title.prefix(40)) \($0.seconds ?? 0)s" }.joined(separator: " | ") + "]"))
+                                   (all.isEmpty ? "" : " [" + all.prefix(4).map { "\($0.title.prefix(70)) \($0.seconds ?? 0)s\($0.isRecap ? " RECAP" : "")" }.joined(separator: " | ") + "]"))
                     }
                     if !finished.isEmpty { break }
                     day = day.addingTimeInterval(-86_400)

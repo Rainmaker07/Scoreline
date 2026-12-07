@@ -21,8 +21,9 @@ enum News {
         let seconds: Int?
         /// Text ESPN puts on the clip (headline, description, tags), lower case.
         var label: String = ""
-        /// A game recap, as opposed to player highlights and other clips.
-        var isRecap: Bool { label.contains("recap") }
+        /// The game recap, as opposed to player highlights and other clips. ESPN titles it
+        /// "<Team> vs. <Team>: Game Highlights" (the checks show the real clip titles).
+        var isRecap: Bool { label.contains("recap") || label.contains("game highlights") }
     }
 
     static func articles(_ league: League, teamId: String? = nil, limit: Int = 12) async throws -> [Article] {

@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9 (build 16)**. The installed version is shown under Settings → About.
+**Version 1.9.1 (build 17)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -61,7 +61,8 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.7.1 (13) | Fixes: league switcher opens on the current league, box score and stat tables show only whole columns, readable team colours on every page, momentum icons never clipped and final score at FT, clubs in their own language with proper short names, one-line names, Team Leaders on team pages, live standings codes, player-page competition names, Davis Cup bracket/scores/rubbers, Race to Turin photos, cycling team logos from Wikidata, NBA Cup group games, Live Activity logos, tap-to-open and refresh of every running activity, Stadium Lights icon fix; FotMob features switched off (FotMob now blocks other apps) |
 | 1.8 (14) | Nine more football competitions (Serie A, La Liga, Ligue 1, 3. Liga via OpenLigaDB, Championship, Nations League, World Cup, EURO, friendlies) with a National Teams group; knockout brackets for cups, UEFA, tournaments and NBA/MLB playoffs; league and team news; game highlight videos; biathlon (IBU World Cup calendar, race results, standings, World Championships); API-Football with your own key for xG, ratings, events-based momentum and head-to-head; custom photos for tennis players, riders and cycling teams |
 | 1.8.1 (15) | News in its own tab (all followed ESPN leagues, league filter); knockout brackets fixed (World Cup rounds assigned by match order, UCL and DFB-Pokal show TBD ties for rounds ESPN has not scheduled); biathlon uses Wikipedia only (IBU returns 401) |
-| 1.9 (16) | Formula 1 (calendar, race, qualifying and sprint results, driver and team standings via Jolpica); PDC darts (major events, draws and results, Order of Merit from Wikipedia, not live); game highlights show only the game recap; team names in the score rows never get cut off ("Timberwolves"); biathlon cleaned up to Wikipedia only; more cycling team logos and rosters (Commons logo search, season article search) |
+| 1.9 (16) | Formula 1 (calendar, race, qualifying and sprint results, driver and team standings via Jolpica); PDC darts (major events, draws and results, Order of Merit from Wikipedia, not live); game videos show only the game recap (ESPN's "Game Highlights" clip, not player clips); team names in the score rows never get cut off ("Timberwolves"); biathlon cleaned up to Wikipedia only; more cycling team logos and rosters (Commons logo search, season article search) |
+| 1.9.1 (17) | Game recap videos now match ESPN's "Game Highlights" clip (1.9 showed none); network requests retry when Wikipedia rate-limits (429) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
