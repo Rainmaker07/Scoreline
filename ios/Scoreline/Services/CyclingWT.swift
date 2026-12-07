@@ -230,7 +230,8 @@ enum CyclingPeople {
         "Cofidis": ["Cofidis (cycling team)", "Cofidis"],
         "Decathlon–AG2R La Mondiale": ["Decathlon CMA CGM Team", "Decathlon–AG2R La Mondiale", "AG2R Citroën Team"],
         "Soudal Quick-Step": ["Soudal–Quick-Step", "Soudal Quick-Step"],
-        "Team Picnic–PostNL": ["Team Picnic PostNL", "Team dsm–firmenich PostNL"],
+        "Team Picnic–PostNL": ["Team Picnic PostNL", "Picnic PostNL", "Picnic PostNL (men's team)", "Team Picnic–PostNL", "Team dsm–firmenich PostNL"],
+        "Team Picnic PostNL": ["Team Picnic PostNL", "Picnic PostNL", "Team dsm–firmenich PostNL"],
         "Team Jayco–AlUla": ["Team Jayco–AlUla (men's team)", "Team Jayco–AlUla"],
         "XDS Astana Team": ["XDS Astana Team", "Astana Qazaqstan Team"],
         "Visma–Lease a Bike": ["Team Visma–Lease a Bike (men's team)", "Team Visma–Lease a Bike"],
@@ -243,7 +244,11 @@ enum CyclingPeople {
     ]
 
     private static func isMen(_ s: Wiki.Summary, for name: String) -> Bool {
-        !s.title.lowercased().contains("women") || name.lowercased().contains("women")
+        let t = s.title.lowercased(), n = name.lowercased()
+        if t.contains("women") && !n.contains("women") { return false }
+        // "Development Team Picnic–PostNL" is not the WorldTeam.
+        if (t.contains("development") || t.contains("continental")) && !(n.contains("development") || n.contains("continental")) { return false }
+        return true
     }
 
     /// The team's Wikipedia article: known mapping, else the name if it is a cycling team,
@@ -264,6 +269,20 @@ enum CyclingPeople {
             return (t, await Wiki.summary(t))
         }
         return (name, nil)
+    }
+
+    /// Teams whose Wikidata logo is an old sponsor's: (Commons search, words the file name must have).
+    static let commonsLogoQueries: [String: (String, [String])] = [
+        "Arkéa–B&B Hotels": ("Arkéa B&B Hotels logo", ["b&b"]),
+        "Arkéa–Samsic": ("Arkéa B&B Hotels logo", ["b&b"]),
+    ]
+
+    /// First word of a team name without leading "Team" / "XDS", lower-cased, for matching file names.
+    private static func firstWord(_ s: String) -> String {
+        let skip: Set<String> = ["team", "xds", "the"]
+        let words = s.folding(options: .diacriticInsensitive, locale: nil).lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty && !skip.contains($0) }
+        return words.first ?? s.lowercased()
     }
 
     private static func plain(_ s: String) -> String {
@@ -302,7 +321,7 @@ enum CyclingPeople {
         search: for y in [year, year - 1] {
             for n in names {
                 guard let url = CyclingService.wikiURL("\(y) \(n) season") else { continue }
-                guard let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { continue }
+                guard let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { trace.append("'\(y) \(n) season': no article"); continue }
                 let tables = WikiHTML.tables(in: html)
                 let r = tables.first { $0.column("rider") != nil && ($0.column("born") != nil || $0.column("date of birth") != nil) }
                     ?? tables.first { $0.column("rider") != nil && ($0.column("age") != nil || $0.column("nationality") != nil) }
@@ -317,6 +336,31 @@ enum CyclingPeople {
                 break search
             }
         }
+        // Season article found by Wikipedia's search when none of the guessed names exists.
+        if roster == nil && wins == nil {
+            for y in [year, year - 1] {
+                guard let q = "\(y) \(plain(name)) season".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+                      let surl = URL(string: "https://en.wikipedia.org/w/rest.php/v1/search/page?q=\(q)&limit=6"),
+                      let j = try? await HTTP.shared.json(surl, maxAge: 86_400 * 3) else { continue }
+                let titles = j["pages"].array.map { $0["title"].str }.filter {
+                    $0.hasPrefix("\(y) ") && $0.hasSuffix(" season") && !$0.lowercased().contains("women")
+                }
+                trace.append("search \(y): \(titles.prefix(3).joined(separator: ", "))")
+                for t in titles.prefix(2) {
+                    guard let url = CyclingService.wikiURL(t), let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { continue }
+                    let tables = WikiHTML.tables(in: html)
+                    roster = tables.first { $0.column("rider") != nil && ($0.column("born") != nil || $0.column("date of birth") != nil || $0.column("age") != nil || $0.column("nationality") != nil) }
+                    wins = tables.first { $0.column("race") != nil && $0.column("rider") != nil && $0.column("date") != nil }
+                    if roster != nil || wins != nil { trace.append("found '\(t)'"); break }
+                }
+                if roster != nil || wins != nil { break }
+            }
+        }
+        // A current logo from Commons where Wikidata's is an old sponsor's.
+        if let query = commonsLogoQueries[name] ?? commonsLogoQueries[title], let u = await WikiLogo.commonsLogo(query: query.0, mustContain: query.1) {
+            trace.append("commons \(u.lastPathComponent)")
+            logo = u
+        }
         // Wikidata's "logo image" only as a fallback: it is often an old sponsor's logo
         // (Team Sky for Ineos), so the article's own logo comes first.
         if logo == nil, let wd = await WikiLogo.wikidataLogo(enwikiTitle: title) {
@@ -325,6 +369,11 @@ enum CyclingPeople {
         }
         if logo == nil {
             logo = await WikiLogo.eventLogo(english: "", germanQueries: [plain(title), plain(name) + " Radsportteam"])
+        }
+        // Last resort for teams whose article has no logo (Astana, Jayco, Picnic): search Commons.
+        if logo == nil, let u = await WikiLogo.commonsLogo(query: "\(plain(name)) logo", mustContain: [firstWord(plain(name))]) {
+            trace.append("commons search \(u.lastPathComponent)")
+            logo = u
         }
         return CyclingTeamProfile(name: plain(title), image: logo, info: info, roster: roster, wins: wins,
                                   extract: summary?.extract, trace: trace.joined(separator: "; "))

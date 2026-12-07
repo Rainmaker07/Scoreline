@@ -161,7 +161,7 @@ struct HighlightsCard: View {
     var body: some View {
         if !videos.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                CardTitle("Highlights")
+                CardTitle("Recap")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(videos) { v in

@@ -91,9 +91,8 @@ below is what a fresh session needs; the README covers features for users.
   user's own key (Settings → API-Football, or `API_FOOTBALL_KEY` in `Local.xcconfig`); free plan is
   100 requests/day, so finished matches are cached for good. With no key or over quota the cards
   hide. **Untested against real data** (CI has no key); the free plan may not cover the current season.
-- **IBU biathlon** (biathlonresults.com): returns HTTP 401 for the app, so `BiathlonView` shows the
-  Wikipedia season article tables as a fallback. The IBU code path (events, races, results, cups)
-  is untested. Possible fixes: needed headers, or build everything from Wikipedia.
+- **Biathlon:** Wikipedia season article only (biathlonresults.com returns 401; code removed).
+- **Formula 1:** Jolpica (api.jolpi.ca/ergast/f1, Ergast format). **Darts:** Wikipedia event articles.
 
 ## Swift pitfalls to avoid
 
@@ -101,25 +100,28 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.8.1, build 15)
+## Where things stand (version 1.9, build 16)
 
-Shipped: 1.0 through 1.8.1 (see README history). 1.8.1: News tab (`NewsTab` in `NewsViews.swift`,
-bottom `TabView` in `RootView`), bracket fixes (`Brackets.football`: World Cup/EURO games assigned
-by kickoff order, TBD placeholder ties for rounds ESPN has not scheduled), biathlon Wikipedia-only.
-Last CI (1.8.1, a00d26a): build OK, 92/92 checks passed.
+Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
+`RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
+(`Darts.swift`, Wikipedia only), recap-only game videos (`News.videos` keeps clips whose text says
+"recap"; `News.allVideos` has every clip), score-row team names shrink instead of truncating
+(`TeamColumn`), biathlon is Wikipedia only (IBU code deleted), cycling logo/roster fixes
+(`WikiLogo.commonsLogo`, season article search in `CyclingPeople.team`).
+Last CI checked: 1.8.1 (a00d26a), build OK, 92/92 passed. **1.9 is not yet verified in CI**: read the
+new checks (Formula 1, Darts, Game recaps, Team names fit, Cycling teams) first.
 
 Known issues:
-- Biathlon: IBU API returns 401 with an empty body (IIS, no WWW-Authenticate), so it is switched off
-  (`Biathlon.ibuEnabled = false`); no live results. Don't bypass.
+- Biathlon: IBU API returns 401 with an empty body, so no live results. Don't bypass.
+- Darts has no live scores (no free API); event article titles are guesses, the check lists which load.
+- Game recap filter is a guess (clip text contains "recap"); the "Game recaps" check prints the real clips.
 - API-Football unverified until the user adds a key.
-- Cycling gaps (not yet addressed): Astana, Jayco and Picnic have no logos (custom photos); Arkéa has
-  an old logo; Arkéa, Cofidis, Decathlon and Picnic have no roster/wins on Wikipedia.
-- News tab covers ESPN leagues only (no tennis, cycling, biathlon, 3. Liga, BBL news).
+- News tab covers ESPN leagues only.
 
 ## Roadmap (the user's order)
 
-- **1.9:** Formula 1, darts, EuroBasket, FIBA World Cup.
-- **2.0:** Africa Cup of Nations, Copa América.
+- **1.9:** Formula 1, darts (done). 
+- **2.0:** EuroBasket, FIBA World Cup, Africa Cup of Nations, Copa América.
 - **Not scheduled:** Home Screen widgets, tennis headshots, cycling Worlds/Euros, Live Activity push
   server (Live Activity option A, local updates, is done; the server is "option B, later").
 

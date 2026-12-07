@@ -176,6 +176,10 @@ struct RootView: View {
                 CyclingView(refresh: refresh)
             case .biathlon:
                 BiathlonView(refresh: refresh)
+            case .motorsport:
+                F1View(refresh: refresh)
+            case .darts:
+                DartsView(refresh: refresh)
             default:
                 LeaguePage(league: league, refresh: refresh, openGame: $openGame)
                     .id(league.id)
@@ -414,6 +418,10 @@ struct LeagueStatusText: View {
             return await OpenLiga.status(league)
         case .biathlon:
             return await Biathlon.status()
+        case .f1:
+            return await F1.status()
+        case .darts:
+            return nil
         }
     }
 }

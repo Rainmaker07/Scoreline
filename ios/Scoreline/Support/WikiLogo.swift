@@ -216,4 +216,23 @@ enum WikiLogo {
         else { return nil }
         return URL(string: "https://commons.wikimedia.org/wiki/Special:FilePath/\(enc)?width=300")
     }
+
+    /// A logo file on Wikimedia Commons found by search ("Arkéa B&B Hotels logo"): the first
+    /// result whose file name says logo and is not a jersey, kit, photo or women's team.
+    static func commonsLogo(query: String, mustContain: [String] = []) async -> URL? {
+        guard let q = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: "https://commons.wikimedia.org/w/api.php?action=query&list=search&srnamespace=6&srlimit=12&srsearch=\(q)&format=json"),
+              let j = try? await HTTP.shared.json(url, maxAge: 86_400 * 14) else { return nil }
+        let bad = ["jersey", "maillot", "kit", "trikot", "photo", "women", "femmes", "feminin", "team_photo", "squad", "stage", "tour_de"]
+        for hit in j["query"]["search"].array {
+            let title = hit["title"].str
+            let n = title.lowercased()
+            guard n.contains("logo"), !bad.contains(where: { n.contains($0) }),
+                  mustContain.allSatisfy({ n.contains($0.lowercased()) }) else { continue }
+            let file = String(title.dropFirst("File:".count)).replacingOccurrences(of: " ", with: "_")
+            if let enc = file.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+               let u = URL(string: "https://commons.wikimedia.org/wiki/Special:FilePath/\(enc)?width=300") { return u }
+        }
+        return nil
+    }
 }

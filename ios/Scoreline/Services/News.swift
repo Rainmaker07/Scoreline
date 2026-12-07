@@ -19,6 +19,10 @@ enum News {
         let thumbnail: URL?
         let stream: URL?
         let seconds: Int?
+        /// Text ESPN puts on the clip (headline, description, tags), lower case.
+        var label: String = ""
+        /// A game recap, as opposed to player highlights and other clips.
+        var isRecap: Bool { label.contains("recap") }
     }
 
     static func articles(_ league: League, teamId: String? = nil, limit: Int = 12) async throws -> [Article] {
@@ -58,14 +62,19 @@ enum News {
             .filter { seen.insert($0.url?.absoluteString ?? $0.headline).inserted }
     }
 
-    /// Highlight clips of a game (ESPN summary "videos"; mostly NBA and MLB).
-    static func videos(_ summary: J) -> [Video] {
+    /// Video clips of a game (ESPN summary "videos"; mostly NBA and MLB), every clip.
+    static func allVideos(_ summary: J) -> [Video] {
         summary["videos"].array.compactMap { v in
             let src = v["links"]["source"]
             let stream = src["HLS"]["href"].url ?? src["HD"]["href"].url ?? src["href"].url
             guard stream != nil else { return nil }
+            var parts = [v["headline"].str, v["title"].str, v["description"].str, v["tracking"]["name"].str, v["tracking"]["trackingName"].str]
+            parts += v["categories"].array.map { $0["description"].str }
             return Video(id: v["id"].str, title: v["headline"].str, thumbnail: v["thumbnail"].url,
-                         stream: stream, seconds: v["duration"].int)
+                         stream: stream, seconds: v["duration"].int, label: parts.joined(separator: " ").lowercased())
         }
     }
+
+    /// Game recaps only: no player highlights or other clips.
+    static func videos(_ summary: J) -> [Video] { allVideos(summary).filter(\.isRecap) }
 }

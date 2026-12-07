@@ -14,7 +14,8 @@ struct TeamColumn: View {
             ViewThatFits(in: .horizontal) {
                 Text(name).lineLimit(1)
                 Text(name).lineLimit(1).font(.system(size: 12, weight: .semibold))
-                Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
+                // Last resort (one long word such as "Timberwolves"): shrink, never "Timberwol…".
+                Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.5).allowsTightening(true)
             }
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.white.opacity(0.85))
@@ -89,10 +90,10 @@ struct GameRow: View {
         let ln = Double(l.score ?? "") ?? 0
         let rn = Double(r.score ?? "") ?? 0
         let size: CGFloat = big ? 56 : 44
-        // iPhone 13: ~330pt per row = 2×72 (teams) + 64 (status) + 2×~55 (scores).
+        // iPhone 13: ~330pt per row = 2×78 (teams) + 64 (status) + 2×~50 (scores).
         HStack(spacing: 4) {
             TeamColumn(side: l, logoSize: big ? 64 : 40)
-                .frame(width: big ? 88 : 72)
+                .frame(width: big ? 92 : 78)
             Group {
                 if game.state == .pre {
                     RecordText(text: l.record)
@@ -128,7 +129,7 @@ struct GameRow: View {
             .frame(maxWidth: .infinity)
             .layoutPriority(1)
             TeamColumn(side: r, logoSize: big ? 64 : 40)
-                .frame(width: big ? 88 : 72)
+                .frame(width: big ? 92 : 78)
         }
         .padding(.vertical, 14)
         .overlay(alignment: .topLeading) {

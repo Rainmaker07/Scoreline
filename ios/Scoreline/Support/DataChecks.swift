@@ -193,41 +193,53 @@ enum DataChecks {
             try dcExpect(!league.isEmpty, "no league news")
             return "Bundesliga \(league.count) (\(league.first?.headline.prefix(40) ?? "")) · Pistons \(team.count)"
         }
-        add("ESPN", "Highlights") {
-            let l = dcLeague("nba")
-            guard let path = l.espn else { throw DataCheckFailure(message: "no path") }
-            var day = Date().addingTimeInterval(-86_400)
-            for _ in 0..<5 {
-                if let g = try await ESPN.scoreboard(l, date: day).first(where: { $0.state == .post }) {
-                    let s = try await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 600)
-                    let v = News.videos(s)
-                    return "\(g.away.abbr) @ \(g.home.abbr): \(v.count) clips"
+        add("ESPN", "Game recaps") {
+            var out: [String] = []
+            for id in ["nba", "mlb"] {
+                let l = dcLeague(id)
+                guard let path = l.espn else { continue }
+                var day = Date().addingTimeInterval(-86_400)
+                for _ in 0..<6 {
+                    let finished = try await ESPN.scoreboard(l, date: day).filter { $0.state == .post }.prefix(3)
+                    for g in finished {
+                        let s = try await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 600)
+                        let all = News.allVideos(s)
+                        let recaps = News.videos(s)
+                        try dcExpect(recaps.count <= all.count, "filter adds clips")
+                        out.append("\(id) \(g.away.abbr)@\(g.home.abbr): \(recaps.count) of \(all.count) clips are recaps" +
+                                   (all.isEmpty ? "" : " [" + all.prefix(4).map { "\($0.title.prefix(40)) \($0.seconds ?? 0)s" }.joined(separator: " | ") + "]"))
+                    }
+                    if !finished.isEmpty { break }
+                    day = day.addingTimeInterval(-86_400)
                 }
-                day = day.addingTimeInterval(-86_400)
             }
-            return "no recent NBA game"
+            return out.isEmpty ? "no recent games" : out.joined(separator: " || ")
         }
         add("Biathlon", "Season tables (Wikipedia)") {
-            do {
-                try dcExpect(Biathlon.ibuEnabled, "IBU is switched off")
-                let events = try await Biathlon.events()
-                var out = "\(events.count) stops (\(events.filter(\.isWorlds).count) Worlds)"
-                if let done = events.last(where: \.isFinished) ?? events.first,
-                   let race = try await Biathlon.races(done).first(where: \.hasResults) {
-                    let r = try await Biathlon.results(race)
-                    out += " · \(race.title): \(r.count) rows, winner \(r.first?.name ?? "-")"
-                }
-                let cups = try await Biathlon.cups()
-                if let total = cups.first(where: { $0.isMen && $0.isTotal }) {
-                    let s = try await Biathlon.standings(total)
-                    out += " · \(total.name): leader \(s.first?.name ?? "-")"
-                }
-                return out
-            } catch {
-                let wiki = try await Biathlon.wikiSections()
-                try dcExpect(!wiki.isEmpty, "Wikipedia has no biathlon tables (IBU: \(error.localizedDescription))")
-                return "\(wiki.count) sections from Wikipedia"
+            let wiki = try await Biathlon.wikiSections()
+            try dcExpect(wiki.contains { !$0.tables.isEmpty }, "no tables in \(Biathlon.wikiTitle)")
+            return "\(wiki.count) sections in \(Biathlon.wikiTitle)"
+        }
+        add("Formula 1", "Calendar, results, standings (Jolpica)") {
+            let races = try await F1.races()
+            try dcExpect(races.count >= 15, "only \(races.count) races")
+            var out = "\(races.count) races"
+            if let done = races.last(where: \.isFinished) {
+                let sessions = try await F1.sessions(done)
+                let race = sessions.first { $0.name == "Race" }
+                try dcExpect(race.map { $0.rows.count >= 10 } ?? false, "\(done.name): no race result")
+                out += " · \(done.name): winner \(race?.rows.first?.driver ?? "-"), \(sessions.map(\.name).joined(separator: "/"))"
             }
+            let drivers = try await F1.driverStandings()
+            let teams = try await F1.constructorStandings()
+            try dcExpect(drivers.count >= 10 && teams.count >= 8, "\(drivers.count) drivers, \(teams.count) teams")
+            return out + " · leader \(drivers.first?.name ?? "-") (\(drivers.first?.points ?? "-")), \(teams.first?.name ?? "-")"
+        }
+        add("Darts", "PDC events (Wikipedia)") {
+            let events = try await Darts.events()
+            try dcExpect(events.count >= 3, "only \(events.count) events: \(events.map(\.title))")
+            let rank = await Darts.rankings()
+            return "\(events.count) events (\(events.prefix(4).map(\.title).joined(separator: ", "))), Order of Merit \(rank == nil ? "missing" : "ok")"
         }
         add("API-Football", "Key and quota") {
             guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
@@ -420,6 +432,32 @@ enum DataChecks {
             return "\(shortened.count) shortened, \(smaller.count) in smaller text" +
                 (shortened.isEmpty ? "" : " || shortened: " + Set(shortened).sorted().joined(separator: ", ")) +
                 (smaller.isEmpty ? "" : " || smaller: " + Set(smaller).sorted().joined(separator: ", "))
+        }
+        add("Scores", "Team names fit the score rows") {
+            // iPhone 13: team column 78 pt; names use 14 pt, then 12 pt, then shrink to 50% (7 pt).
+            let big = UIFont.systemFont(ofSize: 14, weight: .semibold)
+            let small = UIFont.systemFont(ofSize: 12, weight: .semibold)
+            let column: CGFloat = 78
+            var shrunk: [String] = []
+            var cut: [String] = []
+            var checked = Set<String>()
+            for id in ["nba", "mlb", "epl", "bl1", "bl2", "seriea", "laliga", "ligue1", "ucl", "prem", "wc", "euro"] {
+                let l = dcLeague(id)
+                var games: [Game] = []
+                for day in dcDaysBack(2) { games += (try? await ESPN.scoreboard(l, date: day)) ?? [] }
+                let standings = ((try? await ESPN.standings(l, divisions: false)) ?? []).flatMap(\.rows).map(\.short)
+                for name in games.flatMap({ [$0.home.short, $0.away.short] }) + standings {
+                    let n = tableName(name)
+                    guard checked.insert(n).inserted else { continue }
+                    func w(_ f: UIFont) -> CGFloat { (n as NSString).size(withAttributes: [.font: f]).width }
+                    if w(big) <= column || w(small) <= column { continue }
+                    let short = shortForm(n)
+                    let sw = (short as NSString).size(withAttributes: [.font: small]).width
+                    if sw * 0.5 > column { cut.append(n) } else { shrunk.append(sw <= column ? "\(n) → \(short)" : "\(n) (shrinks)") }
+                }
+            }
+            try dcExpect(cut.isEmpty, "would still be cut: " + cut.joined(separator: ", "))
+            return "\(checked.count) names, \(shrunk.count) need a short form or shrinking" + (shrunk.isEmpty ? "" : ": " + shrunk.sorted().joined(separator: ", "))
         }
         add("Diagnostics", "Cup round calendars") {
             var out: [String] = []
