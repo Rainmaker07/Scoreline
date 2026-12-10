@@ -29,11 +29,88 @@ enum Brackets {
         league.isCup || league.isUEFA || ["wc", "euro", "unl", "nba", "mlb"].contains(league.id)
     }
 
-    static func load(_ league: League) async throws -> [BracketRound] {
+    /// `season` forces a playoff year (NBA / MLB); the data checks use it off-season.
+    static func load(_ league: League, season: Int? = nil) async throws -> [BracketRound] {
         switch league.family {
-        case .basketball, .baseball: return try await playoffs(league)
+        case .basketball, .baseball: return try await playoffs(league, season: season)
         default: return try await football(league)
         }
+    }
+
+    // MARK: Visibility
+
+    private static let visibility = LockedCache<String, (visible: Bool, at: Date)>()
+
+    /// The last answer of `isVisible` (nil if not asked yet), so a page doesn't flicker.
+    static func cachedVisible(_ league: League) -> Bool? { visibility[league.id]?.visible }
+
+    private static func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: y, month: m, day: d)) ?? .distantPast
+    }
+
+    /// NBA / MLB: the playoff year whose bracket is on show. It appears when the playoff window
+    /// opens and stays until the next season starts (NBA late October, MLB late March).
+    static func playoffSeason(_ league: League, now: Date = Date()) -> Int? {
+        let y = Calendar.current.component(.year, from: now)
+        if league.id == "nba" {
+            return now >= date(y, 4, 12) && now < date(y, 10, 20) ? y : nil
+        }
+        if now >= date(y, 9, 29) { return y }
+        if now < date(y, 3, 25) { return y - 1 }
+        return nil
+    }
+
+    /// The most recent playoffs that are over (for the data checks).
+    static func lastFinishedSeason(_ league: League, now: Date = Date()) -> Int {
+        let y = Calendar.current.component(.year, from: now)
+        let end = league.id == "nba" ? date(y, 6, 25) : date(y, 11, 5)
+        return now > end ? y : y - 1
+    }
+
+    /// A football bracket belongs to the current edition: club cups until the next edition's first
+    /// games (UEFA July, domestic cups August, Nations League September), World Cup until the
+    /// next qualifiers (about September of the year after), EURO until March three years later.
+    private static func isCurrent(_ league: League, latest: Date, now: Date) -> Bool {
+        let cal = Calendar.current
+        let ly = cal.component(.year, from: latest)
+        func lastStart(_ month: Int) -> Date {
+            let y = cal.component(.year, from: now)
+            let d = date(y, month, 1)
+            return d <= now ? d : date(y - 1, month, 1)
+        }
+        switch league.id {
+        case "wc": return now < date(ly + 1, 9, 1)
+        case "euro": return now < date(ly + 3, 3, 1)
+        case "unl": return latest >= lastStart(9)
+        default:
+            if league.isUEFA { return latest >= lastStart(7) }
+            if league.isCup { return latest >= lastStart(8) }
+            return true
+        }
+    }
+
+    /// Whether the league's Bracket tab should show: only once this season's knockout stage has a
+    /// game between named teams. Answers are kept for an hour; a failed load keeps the old answer.
+    static func isVisible(_ league: League) async -> Bool {
+        guard has(league) else { return false }
+        if let c = visibility[league.id], Date().timeIntervalSince(c.at) < 3600 { return c.visible }
+        var result = false
+        do {
+            if league.family == .basketball || league.family == .baseball {
+                if playoffSeason(league) != nil {
+                    result = try await playoffs(league, season: nil).contains { !$0.ties.isEmpty }
+                }
+            } else {
+                let ties = try await football(league).flatMap(\.ties).filter { !$0.isPlaceholder }
+                if let latest = ties.flatMap(\.games).map(\.date).max() {
+                    result = isCurrent(league, latest: latest, now: Date())
+                }
+            }
+        } catch {
+            return visibility[league.id]?.visible ?? false
+        }
+        visibility[league.id] = (result, Date())
+        return result
     }
 
     // MARK: Football
@@ -103,14 +180,12 @@ enum Brackets {
 
     // MARK: Playoffs
 
-    static func playoffs(_ league: League) async throws -> [BracketRound] {
+    static func playoffs(_ league: League, season: Int?) async throws -> [BracketRound] {
         let cal = Calendar.current
         let now = Date()
-        let year = cal.component(.year, from: now)
         // NBA: mid-April to late June; MLB: end of September to early November.
         let window: (Int, Int, Int, Int) = league.id == "nba" ? (4, 12, 6, 25) : (9, 29, 11, 5)
-        var y = year
-        if let start = cal.date(from: DateComponents(year: year, month: window.0, day: window.1)), now < start { y -= 1 }
+        guard let y = season ?? playoffSeason(league, now: now) else { return [] }
         guard let from = cal.date(from: DateComponents(year: y, month: window.0, day: window.1)),
               let to0 = cal.date(from: DateComponents(year: y, month: window.2, day: window.3)) else { return [] }
         let to = min(to0, now.addingTimeInterval(86_400 * 2))

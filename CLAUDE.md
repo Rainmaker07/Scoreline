@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.9.2, build 18)
+## Where things stand (version 1.9.3, build 19)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -108,7 +108,7 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 "recap"; `News.allVideos` has every clip), score-row team names shrink instead of truncating
 (`TeamColumn`), biathlon is Wikipedia only (IBU code deleted), cycling logo/roster fixes
 (`WikiLogo.commonsLogo`, season article search in `CyclingPeople.team`).
-1.9.1 (verified in CI: build OK, 95/95 checks): recap filter keeps ESPN's "Game Highlights" clip, HTTP retries on 429. 1.9.2: single-clip Recap card is full width; `AppExpiry.swift` (Settings → App expiry, reads embedded.mobileprovision, local reminders 24 h and 3 h before, rescheduled on every launch). **1.9.2 not yet verified in CI.**
+1.9.1 (verified in CI: build OK, 95/95 checks): recap filter keeps ESPN's "Game Highlights" clip, HTTP retries on 429. 1.9.2: single-clip Recap card is full width; `AppExpiry.swift` (Settings → App expiry, reads embedded.mobileprovision, local reminders 24 h and 3 h before, rescheduled on every launch). 1.9.2 verified in CI (build OK, 96/96 checks). 1.9.3: `Brackets.isVisible` decides whether the Bracket tab shows (NBA/MLB by playoff window, football by real ties in the current edition; WC until Sep of the next year, EURO until Mar three years on); settings icon fix (`FollowIcon`); diagnostics "Bracket tabs", "Cycling logo search", "News feed candidates". **1.9.3 not yet verified in CI.**
 
 Known issues:
 - Biathlon: IBU API returns 401 with an empty body, so no live results. Don't bypass.

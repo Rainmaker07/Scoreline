@@ -39,13 +39,19 @@ struct LeaguePage: View {
     @Binding var openGame: Game?
     /// Standings (0) or Stats (1), remembered per league.
     @AppStorage private var tab: Int
+    /// Whether this season's knockout stage has started (nil until known).
+    @State private var bracketOn: Bool?
 
     init(league: League, refresh: Int = 0, openGame: Binding<Game?>) {
         self.league = league
         self.refresh = refresh
         self._openGame = openGame
         self._tab = AppStorage(wrappedValue: 0, "leagueTab-\(league.id)")
+        self._bracketOn = State(initialValue: Brackets.cachedVisible(league))
     }
+
+    /// The Bracket tab shows only once the playoffs / knockouts have begun.
+    private var showBracket: Bool { Brackets.has(league) && (bracketOn ?? (tab == 2)) }
 
     var body: some View {
         let firstTitle = league.isCup ? "Rounds" : league.isUEFA ? "League Phase" : "Standings"
@@ -66,10 +72,10 @@ struct LeaguePage: View {
             if !league.hasStandings {
                 // Friendlies: scores only.
                 EmptyView()
-            } else if league.hasStatLeaders || Brackets.has(league) {
+            } else if league.hasStatLeaders || showBracket {
                 Picker("", selection: $tab) {
                     Text(firstTitle).tag(0)
-                    if Brackets.has(league) { Text("Bracket").tag(2) }
+                    if showBracket { Text("Bracket").tag(2) }
                     if league.hasStatLeaders { Text("Stats").tag(1) }
                 }
                 .pickerStyle(.segmented)
@@ -78,7 +84,7 @@ struct LeaguePage: View {
             }
             if !league.hasStandings {
                 EmptyView()
-            } else if tab == 2 && Brackets.has(league) {
+            } else if tab == 2 && showBracket {
                 BracketSection(league: league, refresh: refresh)
             } else if league.hasStatLeaders && tab == 1 {
                 LeadersSection(league: league, refresh: refresh)
@@ -87,6 +93,12 @@ struct LeaguePage: View {
             } else {
                 StandingsSection(league: league, refresh: refresh)
             }
+        }
+        .task(id: "\(league.id)-\(refresh)") {
+            guard Brackets.has(league) else { return }
+            let on = await Brackets.isVisible(league)
+            bracketOn = on
+            if !on && tab == 2 { tab = 0 }
         }
     }
 }

@@ -165,7 +165,7 @@ struct RiderPageView: View {
                         if let team = p.currentTeam {
                             NavigationLink(value: Route.cyclingTeam(team)) {
                                 HStack {
-                                    Image(systemName: "person.3.fill").foregroundStyle(Theme.secondary)
+                                    Image(systemName: "shield").foregroundStyle(Theme.secondary).frame(width: 28)
                                     Text(team).font(.headline)
                                     Spacer()
                                     Image(systemName: "chevron.right").foregroundStyle(Theme.secondary)

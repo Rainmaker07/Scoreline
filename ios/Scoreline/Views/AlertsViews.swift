@@ -137,6 +137,23 @@ struct LiveActivityButton: View {
     }
 }
 
+/// Icon of a followed team / rider / player in a fixed 28 pt slot, so names and dividers line up
+/// (the wide "person.3" symbol used to stick out past the row's edge).
+private struct FollowIcon: View {
+    let favorite: Favorite
+
+    var body: some View {
+        Group {
+            if favorite.kind == .team, favorite.logo != nil {
+                LogoView(url: favorite.logo, fallback: favorite.abbr, size: 28)
+            } else {
+                Image(systemName: favorite.kind == .team ? "shield" : favorite.kind == .rider ? "bicycle" : "tennis.racket")
+            }
+        }
+        .frame(width: 28, height: 28)
+    }
+}
+
 /// Settings section listing everything that sends alerts.
 struct NotificationSettingsSection: View {
     @EnvironmentObject private var store: AppStore
@@ -156,7 +173,10 @@ struct NotificationSettingsSection: View {
                 NavigationLink {
                     AlertSettingsSheet(key: f.id, title: f.name, favorite: f)
                 } label: {
-                    Label(f.name, systemImage: f.kind == .team ? "person.3" : f.kind == .rider ? "bicycle" : "tennis.racket")
+                    HStack(spacing: 12) {
+                        FollowIcon(favorite: f)
+                        Text(f.name)
+                    }
                 }
             }
             ForEach(Array(store.followedCompetitions).sorted(), id: \.self) { id in
@@ -164,7 +184,10 @@ struct NotificationSettingsSection: View {
                     NavigationLink {
                         AlertSettingsSheet(key: "league:\(id)", title: l.name, competition: true)
                     } label: {
-                        Label(l.name, systemImage: "trophy")
+                        HStack(spacing: 12) {
+                            Image(systemName: "trophy").frame(width: 28, height: 28)
+                            Text(l.name)
+                        }
                     }
                 }
             }
