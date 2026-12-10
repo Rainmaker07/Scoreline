@@ -41,6 +41,7 @@ struct RootView: View {
         }
         .task {
             if CrashLog.hasUnseen { showCrashBanner = true }
+            await AppExpiry.reschedule()
             CrashLog.crumb("Launch, league \(selected)")
             // Launch options used by the GitHub build (see ScreenshotMode).
             let d = UserDefaults.standard
@@ -546,6 +547,7 @@ struct SettingsView: View {
                 NotificationSettingsSection()
                 AppIconPicker()
                 APIFootballSettings()
+                AppExpirySection()
                 Section {
                     NavigationLink {
                         CustomPhotosList()
@@ -578,7 +580,8 @@ struct SettingsView: View {
                 Section("Sources") {
                     Text("Scores, standings and stats: ESPN")
                     Text("Advanced football stats: API-Football (your key)")
-                    Text("3. Liga: OpenLigaDB · Biathlon: IBU")
+                    Text("3. Liga: OpenLigaDB · Formula 1: Jolpica")
+                    Text("Biathlon and darts: Wikipedia (CC BY-SA)")
                     Text("easyCredit BBL: easycredit-bbl.de")
                     Text("Grand Tours and logos: Wikipedia (CC BY-SA)")
                 }

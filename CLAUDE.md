@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.9.1, build 17)
+## Where things stand (version 1.9.2, build 18)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -108,13 +108,13 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 "recap"; `News.allVideos` has every clip), score-row team names shrink instead of truncating
 (`TeamColumn`), biathlon is Wikipedia only (IBU code deleted), cycling logo/roster fixes
 (`WikiLogo.commonsLogo`, season article search in `CyclingPeople.team`).
-Last CI (1.9, 8fb389d): build OK, 95/95 checks passed (F1, darts, team names verified). 1.9.1 fixes the recap filter (ESPN calls the clip "Game Highlights"; verify in the "Game recaps" check) and adds 429 retries. Cycling team check is flaky from Wikipedia 429s; read the
-new checks (Formula 1, Darts, Game recaps, Team names fit, Cycling teams) first.
+1.9.1 (verified in CI: build OK, 95/95 checks): recap filter keeps ESPN's "Game Highlights" clip, HTTP retries on 429. 1.9.2: single-clip Recap card is full width; `AppExpiry.swift` (Settings → App expiry, reads embedded.mobileprovision, local reminders 24 h and 3 h before, rescheduled on every launch). **1.9.2 not yet verified in CI.**
 
 Known issues:
 - Biathlon: IBU API returns 401 with an empty body, so no live results. Don't bypass.
 - Darts has no live scores (no free API); event article titles are guesses, the check lists which load.
-- Game recap filter is a guess (clip text contains "recap"); the "Game recaps" check prints the real clips.
+- Cycling logos missing for Picnic, Jayco, Astana; Arkéa still shows the old Arkéa–Samsic logo (Commons search override found nothing; needs a diagnostic of the Commons results). Custom photos work meanwhile.
+- Some CI runs get no macOS runner and are cancelled after 15 min: re-run failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`).
 - API-Football unverified until the user adds a key.
 - News tab covers ESPN leagues only.
 

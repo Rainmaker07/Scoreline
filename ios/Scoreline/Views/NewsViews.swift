@@ -162,10 +162,15 @@ struct HighlightsCard: View {
         if !videos.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 CardTitle("Recap")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(videos) { v in
-                            Button { playing = v } label: { tile(v) }.buttonStyle(.plain)
+                if videos.count == 1, let v = videos.first {
+                    // One recap: the clip fills the card.
+                    Button { playing = v } label: { wideTile(v) }.buttonStyle(.plain)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(videos) { v in
+                                Button { playing = v } label: { tile(v) }.buttonStyle(.plain)
+                            }
                         }
                     }
                 }
@@ -178,6 +183,26 @@ struct HighlightsCard: View {
                         .presentationBackground(.black)
                 }
             }
+        }
+    }
+
+    private func wideTile(_ v: News.Video) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Color.clear
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .overlay {
+                    CachedImage(url: v.thumbnail) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(Image(systemName: "play.circle.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.9)))
+                .overlay(alignment: .bottomTrailing) {
+                    if let s = v.seconds, s > 0 {
+                        Text(String(format: "%d:%02d", s / 60, s % 60)).font(.caption.weight(.bold)).monospacedDigit()
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(.black.opacity(0.6), in: Capsule()).padding(8)
+                    }
+                }
+            Text(v.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
         }
     }
 

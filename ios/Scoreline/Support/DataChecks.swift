@@ -241,6 +241,20 @@ enum DataChecks {
             let rank = await Darts.rankings()
             return "\(events.count) events (\(events.prefix(4).map(\.title).joined(separator: ", "))), Order of Merit \(rank == nil ? "missing" : "ok")"
         }
+        add("App", "Expiry date from a provisioning profile") {
+            // A profile is a signed blob around an XML plist; build one and read it back.
+            let expiry = Date(timeIntervalSince1970: 1_800_000_000)
+            let profile: [String: Any] = ["Name": "test", "ExpirationDate": expiry]
+            let plist = try PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)
+            var blob = Data([0x30, 0x82, 0x01, 0x00, 0xFF, 0x00])
+            blob.append(plist)
+            blob.append(Data([0x00, 0xA0, 0x81]))
+            let parsed = AppExpiry.expiry(inProfile: blob)
+            try dcExpect(parsed == expiry, "parsed \(String(describing: parsed))")
+            try dcExpect(AppExpiry.expiry(inProfile: Data([1, 2, 3])) == nil, "garbage parsed")
+            let info = AppExpiry.current()
+            return "parser OK; this build: " + (info.map { "\($0.date.formatted(date: .abbreviated, time: .shortened))\($0.estimated ? " (estimated, no profile)" : "")" } ?? "none")
+        }
         add("API-Football", "Key and quota") {
             guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
             return await APIFootball.quota()
