@@ -22,6 +22,8 @@ final class AppStore: ObservableObject {
     @Published var favorites: [Favorite] { didSet { save(favorites, "favorites") } }
     @Published var leagueOrder: [String] { didSet { save(leagueOrder, "leagueOrder") } }
     @Published var hiddenLeagues: Set<String> { didSet { save(Array(hiddenLeagues), "hiddenLeagues") } }
+    /// Leagues left out of the News tab (league ids).
+    @Published var newsHidden: Set<String> { didSet { save(Array(newsHidden), "newsHidden") } }
     /// Notification / Live Activity preferences, keyed by Favorite.id or "league:<id>".
     @Published var alertPrefs: [String: AlertPrefs] { didSet { save(alertPrefs, "alertPrefs") } }
     /// Competitions followed for alerts (league ids).
@@ -33,6 +35,7 @@ final class AppStore: ObservableObject {
         // Add leagues introduced after the user saved an order.
         leagueOrder = order.filter { League.byId($0) != nil } + League.all.map(\.id).filter { !order.contains($0) }
         hiddenLeagues = Set(Self.load("hiddenLeagues") ?? [String]())
+        newsHidden = Set(Self.load("newsHidden") ?? [String]())
         alertPrefs = Self.load("alertPrefs") ?? [:]
         followedCompetitions = Set(Self.load("followedCompetitions") ?? [String]())
     }

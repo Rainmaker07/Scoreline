@@ -58,17 +58,29 @@ struct NewsTab: View {
     @State private var filter = "all"
     @State private var refresh = 0
     @State private var open: WebLink?
+    @State private var editing = false
 
-    private var leagues: [League] { store.visibleLeagues.filter { $0.provider == .espn } }
+    /// Followed leagues that have news and were not switched off for the News tab.
+    private var leagues: [League] { store.visibleLeagues.filter { News.hasNews($0) && !store.newsHidden.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("News").font(.system(size: 34, weight: .heavy)).padding(.top, 8)
+                    HStack {
+                        Text("News").font(.system(size: 34, weight: .heavy))
+                        Spacer()
+                        Button { editing = true } label: {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .semibold))
+                                .frame(width: 38, height: 38).background(.white.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 8)
                     chips
-                    let shown = filter == "all" ? leagues : leagues.filter { $0.id == filter }
-                    Loader(id: "newstab-\(filter)-\(leagues.count)-\(refresh)", load: { await News.feed(shown, perLeague: filter == "all" ? 6 : 25) }) { list in
+                    let active = leagues.contains { $0.id == filter } ? filter : "all"
+                    let shown = active == "all" ? leagues : leagues.filter { $0.id == active }
+                    Loader(id: "newstab-\(active)-\(leagues.map(\.id).joined(separator: ","))-\(refresh)", load: { await News.feed(shown, perLeague: active == "all" ? 6 : 25) }) { list in
                         if list.isEmpty {
                             MessageCard(text: "No news right now.", isError: false)
                         } else {
@@ -93,6 +105,7 @@ struct NewsTab: View {
         }
         .environment(\.pageColor, "1c2a4a")
         .sheet(item: $open) { SafariView(url: $0.url).ignoresSafeArea() }
+        .sheet(isPresented: $editing) { NewsSourcesView().environmentObject(store) }
     }
 
     private var chips: some View {
@@ -117,6 +130,42 @@ struct NewsTab: View {
     }
 }
 
+/// Which leagues appear in the News tab.
+struct NewsSourcesView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(store.visibleLeagues.filter { News.hasNews($0) }) { l in
+                        Toggle(isOn: Binding(
+                            get: { !store.newsHidden.contains(l.id) },
+                            set: { on in if on { store.newsHidden.remove(l.id) } else { store.newsHidden.insert(l.id) } }
+                        )) {
+                            HStack(spacing: 12) {
+                                LeagueIcon(league: l, size: 26)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l.name)
+                                    if let note = News.languageNote(l) {
+                                        Text("\(note)-language source").font(.caption).foregroundStyle(Theme.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Only leagues you follow are listed. Tennis, cycling, biathlon, 3. Liga and the BBL come from public news feeds; the rest from ESPN.")
+                }
+            }
+            .navigationTitle("News sources")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
 /// One headline: league and age under the title, picture on the right.
 struct NewsRow: View {
     let article: News.Article
@@ -127,6 +176,7 @@ struct NewsRow: View {
                 Text(article.headline).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
                 HStack(spacing: 4) {
                     if let l = League.byId(article.leagueId) { Text(l.name).fontWeight(.semibold) }
+                    if !article.source.isEmpty { Text("· \(article.source) ·") }
                     if let p = article.published {
                         Text((article.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named)))
                     }

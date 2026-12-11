@@ -220,7 +220,9 @@ enum ESPN {
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(date))") else { return [] }
         // Days before yesterday are settled: cache them for a while.
         let settled = date < Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: Date()))!
-        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : 15)
+        // Days beyond tomorrow only change when games are added or moved: 5 minutes is plenty.
+        let farAhead = date > Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: Date()))!
+        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : farAhead ? 300 : 15)
         return d["events"].array.map { game($0, league: league) }
             .sorted { ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date) }
     }

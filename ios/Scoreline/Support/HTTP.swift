@@ -26,6 +26,9 @@ actor HTTP {
 
     private let session: URLSession
     private var memory: [String: (date: Date, data: Data)] = [:]
+    private var memoryBytes = 0
+    private let memoryLimit = 48 << 20
+    private var inflight: [String: Task<Data, Error>] = [:]
     private let cacheDir: URL
     private let permanentDir: URL
 
@@ -49,29 +52,52 @@ actor HTTP {
         SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func diskCopy(_ k: String) -> (date: Date, data: Data)? {
+    /// Date and location of the cached file (nothing is read yet: most lookups only need the age).
+    private func diskFile(_ k: String) -> (date: Date, file: URL)? {
         for dir in [permanentDir, cacheDir] {
             let file = dir.appendingPathComponent(k)
-            if let data = try? Data(contentsOf: file),
-               let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
                let date = attrs[.modificationDate] as? Date {
-                return (date, data)
+                return (date, file)
             }
         }
         return nil
     }
 
+    /// Keeps recent responses in memory, at most ~48 MB: the oldest go first.
+    private func remember(_ k: String, _ data: Data, date: Date) {
+        if let old = memory[k] { memoryBytes -= old.data.count }
+        memory[k] = (date, data)
+        memoryBytes += data.count
+        guard memoryBytes > memoryLimit else { return }
+        for (key, v) in memory.sorted(by: { $0.value.date < $1.value.date }) {
+            if memoryBytes <= memoryLimit * 3 / 4 { break }
+            memory[key] = nil
+            memoryBytes -= v.data.count
+        }
+    }
+
     func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:]) async throws -> Data {
         let k = key(url)
         if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge { return hit.data }
-        let disk = diskCopy(k)
-        if let disk, Date().timeIntervalSince(disk.date) < maxAge {
-            memory[k] = disk
-            return disk.data
+        let disk = diskFile(k)
+        if let disk, Date().timeIntervalSince(disk.date) < maxAge, let d = try? Data(contentsOf: disk.file) {
+            remember(k, d, date: disk.date)
+            return d
         }
+        // The same URL asked for by several views at once is downloaded once.
+        if let running = inflight[k] { return try await running.value }
+        let fallback = disk?.file
+        let task = Task { try await self.download(url, key: k, permanent: permanent, headers: headers, fallback: fallback) }
+        inflight[k] = task
+        defer { inflight[k] = nil }
+        return try await task.value
+    }
+
+    private func download(_ url: URL, key k: String, permanent: Bool, headers: [String: String], fallback: URL?) async throws -> Data {
         do {
             var request = URLRequest(url: url)
-            for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
             var (data, response) = try await session.data(for: request)
             // Rate limited (Wikipedia answers 429 under load): wait as asked, then try again, twice at most.
             for attempt in 1...2 {
@@ -83,21 +109,23 @@ actor HTTP {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw FetchError.status(http.statusCode)
             }
-            memory[k] = (Date(), data)
+            remember(k, data, date: Date())
             let dir = permanent ? permanentDir : cacheDir
             try? data.write(to: dir.appendingPathComponent(k), options: .atomic)
             return data
         } catch {
-            if let disk { return disk.data } // offline fallback
+            if let fallback, let old = try? Data(contentsOf: fallback) { return old } // offline fallback
             throw error
         }
     }
 
-    func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:]) async throws -> J {
-        try J(data: await data(url, maxAge: maxAge, headers: headers))
+    /// Parsing runs outside the actor, so one big response doesn't hold up every other request.
+    nonisolated func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:]) async throws -> J {
+        let d = try await data(url, maxAge: maxAge, headers: headers)
+        return try J(data: d)
     }
 
-    func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false) async throws -> String {
+    nonisolated func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false) async throws -> String {
         let d = try await data(url, maxAge: maxAge, permanent: permanent)
         return String(decoding: d, as: UTF8.self)
     }
@@ -105,6 +133,7 @@ actor HTTP {
     /// Removes every cached response (memory, Caches and Application Support).
     func clearAll() {
         memory.removeAll()
+        memoryBytes = 0
         let fm = FileManager.default
         for dir in [cacheDir, permanentDir] {
             for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: f) }
@@ -114,6 +143,7 @@ actor HTTP {
     /// Removes cached copies so the next request goes to the network.
     func invalidate(_ url: URL) {
         let k = key(url)
+        if let old = memory[k] { memoryBytes -= old.data.count }
         memory[k] = nil
         try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(k))
         try? FileManager.default.removeItem(at: permanentDir.appendingPathComponent(k))

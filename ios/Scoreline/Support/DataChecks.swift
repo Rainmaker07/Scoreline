@@ -547,69 +547,43 @@ enum DataChecks {
             }
             return "shown: \(on.joined(separator: ", ")) || hidden: \(off.joined(separator: ", "))"
         }
-        add("Diagnostics", "Cycling logo search") {
-            // What Commons and Wikidata hold for the teams without a logo (Picnic, Jayco, Astana, Arkéa).
-            let teams = ["Team Picnic PostNL", "Team Jayco–AlUla", "XDS Astana Team", "Arkéa–B&B Hotels"]
+        add("Diagnostics", "Cycling logo files") {
+            // Every image the English Wikipedia article of a team lists (local fair-use logos are not on Commons).
+            let teams: [(String, [String])] = [
+                ("Picnic", ["Team Picnic PostNL", "Picnic PostNL", "Picnic PostNL (men's team)", "Team Picnic PostNL (men's team)"]),
+                ("Jayco", ["Team Jayco–AlUla", "Team Jayco–AlUla (men's team)", "Jayco AlUla"]),
+                ("Astana", ["XDS Astana Team", "Astana Qazaqstan Team", "Astana Team"]),
+                ("Arkéa", ["Arkéa–B&B Hotels", "Arkéa–B&B Hotels (men's team)", "Arkéa–Samsic"]),
+            ]
             var out: [String] = []
-            for name in teams {
-                let (title, _) = await CyclingPeople.teamArticle(name)
-                var lines = ["\(name) -> article '\(title)'"]
-                if let wd = await WikiLogo.wikidataLogo(enwikiTitle: title) { lines.append("wikidata \(wd.lastPathComponent)") } else { lines.append("wikidata none") }
-                let words = name.replacingOccurrences(of: "Team ", with: "").replacingOccurrences(of: "XDS ", with: "")
-                for q in ["\(words) logo", "\(words) cycling team", "\(words) 2026", "\(words) 2025"] {
-                    guard let enc = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-                          let url = URL(string: "https://commons.wikimedia.org/w/api.php?action=query&list=search&srnamespace=6&srlimit=12&srsearch=\(enc)&format=json") else { continue }
+            for (label, titles) in teams {
+                var lines: [String] = []
+                for t in titles {
+                    guard let enc = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                          let url = URL(string: "https://en.wikipedia.org/w/api.php?action=query&titles=\(enc)&prop=images&imlimit=40&redirects=1&format=json") else { continue }
                     do {
                         let j = try await HTTP.shared.json(url, maxAge: 3600)
-                        let titles = j["query"]["search"].array.map { $0["title"].str.replacingOccurrences(of: "File:", with: "") }
-                        lines.append("commons '\(q)': " + titles.joined(separator: " | "))
-                    } catch { lines.append("commons '\(q)': \(error)") }
+                        guard let page = j["query"]["pages"].dict.values.first else { lines.append("'\(t)': no page"); continue }
+                        let files = page["images"].array.map { $0["title"].str.replacingOccurrences(of: "File:", with: "") }
+                        lines.append("'\(page["title"].str)': " + (files.isEmpty ? "no images" : files.joined(separator: " | ")))
+                    } catch { lines.append("'\(t)': \(error)") }
                 }
-                out.append(lines.joined(separator: "; "))
+                out.append("\(label) -> " + lines.joined(separator: "; "))
             }
             return out.joined(separator: " || ")
         }
-        add("Diagnostics", "News feed candidates") {
-            // Which feeds answer for the sports the News tab lacks (tennis, cycling, biathlon, 3. Liga, BBL).
-            let feeds: [(String, String)] = [
-                ("tennis BBC", "https://feeds.bbci.co.uk/sport/tennis/rss.xml"),
-                ("tennis Guardian", "https://www.theguardian.com/sport/tennis/rss"),
-                ("tennis ESPN ATP", "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=5"),
-                ("tennis tennis.com", "https://www.tennis.com/rss"),
-                ("tennis ATP", "https://www.atptour.com/en/media/rss-feed/xml-feed"),
-                ("cycling BBC", "https://feeds.bbci.co.uk/sport/cycling/rss.xml"),
-                ("cycling Guardian", "https://www.theguardian.com/sport/cycling/rss"),
-                ("cycling Cyclingnews", "https://www.cyclingnews.com/rss/news/"),
-                ("cycling VeloNews", "https://velo.outsideonline.com/feed/"),
-                ("cycling Cycling Weekly", "https://www.cyclingweekly.com/feeds.xml"),
-                ("biathlon BBC winter", "https://feeds.bbci.co.uk/sport/winter-sports/rss.xml"),
-                ("biathlon Guardian", "https://www.theguardian.com/sport/biathlon/rss"),
-                ("biathlon Guardian winter", "https://www.theguardian.com/sport/winter-sports/rss"),
-                ("biathlon sportschau", "https://www.sportschau.de/wintersport/biathlon/index~rss2.xml"),
-                ("3. Liga kicker", "https://newsfeed.kicker.de/news/3-liga"),
-                ("3. Liga sportschau", "https://www.sportschau.de/fussball/3-liga/index~rss2.xml"),
-                ("3. Liga DFB", "https://www.dfb.de/rss/3-liga/"),
-                ("BBL basketball-world", "https://www.basketball-world.news/feed/"),
-                ("BBL sportschau", "https://www.sportschau.de/basketball/index~rss2.xml"),
-                ("BBL easycredit", "https://www.easycredit-bbl.de/news"),
-                ("BBL Guardian basketball", "https://www.theguardian.com/sport/basketball/rss"),
-            ]
-            var out: [String] = []
-            for (name, s) in feeds {
-                guard let url = URL(string: s) else { continue }
-                do {
-                    let text = try await HTTP.shared.text(url, maxAge: 600)
-                    let items = text.components(separatedBy: "<item").count - 1
-                    let entries = text.components(separatedBy: "<entry").count - 1
-                    let json = text.components(separatedBy: "\"headline\"").count - 1
-                    var first = ""
-                    if let r = text.range(of: "<item"), let t = text[r.upperBound...].range(of: "<title>") {
-                        first = String(text[t.upperBound...].prefix(70)).replacingOccurrences(of: "<![CDATA[", with: "")
-                    }
-                    out.append("\(name): OK \(text.count) bytes, \(items) items, \(entries) entries, \(json) headlines \(first)")
-                } catch { out.append("\(name): \(error)") }
+        add("News", "Web feeds") {
+            // Tennis, cycling, biathlon, 3. Liga and BBL news (RSS). BBL may be empty: its feed is filtered by club names.
+            var parts: [String] = []
+            for id in ["atp", "cycling", "biathlon", "bl3", "bbl"] {
+                let l = dcLeague(id)
+                let list = await News.leagueNews(l, limit: 15)
+                let withImage = list.filter { $0.image != nil }.count
+                let sources = Set(list.map { $0.source.isEmpty ? "ESPN" : $0.source }).sorted().joined(separator: "+")
+                parts.append("\(id): \(list.count) items (\(sources)), \(withImage) pictures, first '\(list.first?.headline.prefix(60) ?? "-")'")
+                if ["atp", "cycling", "bl3"].contains(id) { try dcExpect(!list.isEmpty, "\(id) has no news: " + parts.joined(separator: " · ")) }
             }
-            return out.joined(separator: " || ")
+            return parts.joined(separator: " · ")
         }
         add("Diagnostics", "Cycling teams") {
             let tour = TourDef.all[1]
