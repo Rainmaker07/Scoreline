@@ -145,9 +145,10 @@ enum Darts {
             guard t.rows.count >= 10, let header = t.rows.first,
                   let nameCol = t.column("player") ?? t.column("name") else { continue }
             let rankCol = [t.column("rank"), t.column("pos"), t.column("#"), t.column("no")].compactMap { $0 }.first { $0 != nameCol } ?? 0
-            let valueCol = header.indices.last { i in
+            // Only a table with a prize money / points column is a ranking (not the list of former number ones).
+            guard let valueCol = header.indices.last(where: { i in
                 i != nameCol && i != rankCol && ["money", "earn", "prize", "£", "point"].contains { header[i].lowercased().contains($0) }
-            } ?? (header.count - 1)
+            }) else { continue }
             // The real ranking starts at 1, 2, 3 (not the list of former number ones).
             let firstRanks = t.rows.dropFirst().prefix(2).map { Int($0.indices.contains(rankCol) ? $0[rankCol].filter(\.isNumber) : "") }
             guard firstRanks == [1, 2] else { continue }

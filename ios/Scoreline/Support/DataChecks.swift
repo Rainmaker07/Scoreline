@@ -272,14 +272,33 @@ enum DataChecks {
             }
             return "\(ranks.drivers.count - missing.count) of \(ranks.drivers.count) photos, missing: \(missing.joined(separator: ", ")) || logos: \(logos.joined(separator: ", "))"
         }
-        add("Darts", "Order of Merit and players") {
-            guard let oom = await Darts.rankings() else { throw DataCheckFailure(message: "no Order of Merit article") }
-            let rows = Darts.orderOfMerit(oom)
-            try dcExpect(rows.count >= 8, "only \(rows.count) ranking rows")
-            let lead = rows[0]
-            let p = await Darts.profile(lead.name)
-            let sample = p.appearances.first.map { "\($0.event): \($0.line)" } ?? "-"
-            return "\(rows.count) rows, \(lead.rank). \(lead.name) (\(lead.valueTitle) \(lead.value)), summary \(p.summary == nil ? "none" : "ok"), \(p.appearances.count) event rows, e.g. \(sample.prefix(120))"
+        add("Darts", "Player pages") {
+            // The first player named in the event tables: Wikipedia text, and his rows in the events.
+            let events = try await Darts.events()
+            var name = ""
+            for e in events where name.isEmpty {
+                for t in e.sections.flatMap(\.tables) where name.isEmpty {
+                    let cells: [String] = t.rows.dropFirst().flatMap { $0 }
+                    if let hit = cells.first(where: { Darts.looksLikePlayer($0) }) { name = Darts.clean(hit) }
+                }
+            }
+            try dcExpect(!name.isEmpty, "no player name found in any event table")
+            let p = await Darts.profile(name)
+            try dcExpect(!p.appearances.isEmpty, "\(name): not found in the events")
+            var oomCount = 0
+            if let oom = await Darts.rankings() { oomCount = Darts.orderOfMerit(oom).count }
+            return "\(name): summary \(p.summary == nil ? "none" : "ok"), \(p.appearances.count) event rows, Order of Merit rows: \(oomCount)"
+        }
+        add("Diagnostics", "Darts seeds") {
+            // The World Championship article's tables with headings (the seeds list holds the current ranking).
+            guard let e = try? await Darts.events().first, let html = try? await WikiEvents.page(e.title, finished: false) else { return "no article" }
+            var parts: [String] = []
+            for t in WikiHTML.tables(in: html).prefix(30) {
+                let head: String = (t.rows.first ?? []).prefix(6).joined(separator: "/")
+                let firstRow: String = (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/")
+                parts.append("[\(head); \(t.rows.count) rows; 1st: \(firstRow)]")
+            }
+            return "\(e.title): " + parts.joined(separator: " ")
         }
         add("Diagnostics", "Order of Merit tables") {
             // Headings of every table of the ranking article, to find the real ranking.

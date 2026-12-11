@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.8 (build 24)**. The installed version is shown under Settings → About.
+**Version 1.9.9 (build 25)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -70,6 +70,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.6 (22) | Formula 1 and darts redone: F1 rankings like Apple Sports (photos, flags, team colours and logos), next race / last podium card, weekend schedule, grid, fastest lap and points in results, driver pages (season results, career) and team pages (drivers, results, history); darts Order of Merit card and clickable players with player pages |
 | 1.9.7 (23) | F1 career history retries when Jolpica's rate limit answers; darts Order of Merit picks the real ranking table and names followed by a match average become links |
 | 1.9.8 (24) | Build fix for 1.9.7 (a data-check expression was too long for the compiler); no app changes |
+| 1.9.9 (25) | F1 driver and team pages show the last six seasons (position, wins, points); the darts Order of Merit card only shows with a real ranking table (Wikipedia has none at the moment) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

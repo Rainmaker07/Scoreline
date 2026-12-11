@@ -460,23 +460,16 @@ struct F1DriverPage: View {
     }
 
     private func career(_ seasons: [F1.SeasonLine]) -> some View {
-        let titles = seasons.filter { $0.position == "1" }.count
-        let wins = seasons.compactMap { Int($0.wins) }.reduce(0, +)
-        return VStack(alignment: .leading, spacing: 0) {
-            CardTitle("Career")
-            HStack {
-                F1Stat(value: "\(seasons.count)", label: "Seasons")
-                F1Stat(value: "\(wins)", label: "Wins")
-                F1Stat(value: "\(titles)", label: "Titles")
-            }
-            .padding(.bottom, 8)
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Last seasons")
             ForEach(Array(seasons.enumerated()), id: \.offset) { i, s in
-                Divider().overlay(Theme.separator)
+                if i > 0 { Divider().overlay(Theme.separator) }
                 HStack(spacing: 10) {
                     Text(s.season).font(.subheadline.weight(.bold)).monospacedDigit().frame(width: 44, alignment: .leading)
                     Text(s.team).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 6)
-                    Text("P\(s.position)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text("\(s.wins) W").font(.caption).foregroundStyle(Theme.secondary).monospacedDigit()
+                    Text("P\(s.position)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 34, alignment: .trailing)
                     Text("\(s.points) pts").font(.caption).foregroundStyle(Theme.secondary).monospacedDigit().frame(width: 62, alignment: .trailing)
                 }
                 .padding(.vertical, 7)
@@ -588,22 +581,15 @@ struct F1TeamPage: View {
     }
 
     private func history(_ seasons: [F1.SeasonLine]) -> some View {
-        let titles = seasons.filter { $0.position == "1" }.count
-        let wins = seasons.compactMap { Int($0.wins) }.reduce(0, +)
-        return VStack(alignment: .leading, spacing: 0) {
-            CardTitle("History")
-            HStack {
-                F1Stat(value: "\(seasons.count)", label: "Seasons")
-                F1Stat(value: "\(wins)", label: "Wins")
-                F1Stat(value: "\(titles)", label: "Titles")
-            }
-            .padding(.bottom, 8)
-            ForEach(Array(seasons.prefix(15).enumerated()), id: \.offset) { _, s in
-                Divider().overlay(Theme.separator)
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Last seasons")
+            ForEach(Array(seasons.enumerated()), id: \.offset) { i, s in
+                if i > 0 { Divider().overlay(Theme.separator) }
                 HStack(spacing: 10) {
                     Text(s.season).font(.subheadline.weight(.bold)).monospacedDigit().frame(width: 44, alignment: .leading)
                     Spacer(minLength: 6)
-                    Text("P\(s.position)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text("\(s.wins) W").font(.caption).foregroundStyle(Theme.secondary).monospacedDigit()
+                    Text("P\(s.position)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 34, alignment: .trailing)
                     Text("\(s.points) pts").font(.caption).foregroundStyle(Theme.secondary).monospacedDigit().frame(width: 62, alignment: .trailing)
                 }
                 .padding(.vertical, 7)

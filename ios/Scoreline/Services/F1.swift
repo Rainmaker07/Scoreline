@@ -136,13 +136,28 @@ enum F1 {
         }
     }
 
-    /// What the career request answers (for the data checks).
+    /// The last six seasons of a driver or a team (Jolpica needs a season in the standings URL).
+    private static func recentSeasons(driver: String? = nil, team: String? = nil) async -> [SeasonLine] {
+        let year = Calendar.current.component(.year, from: Date())
+        var out: [SeasonLine] = []
+        for y in stride(from: year, through: year - 5, by: -1) {
+            let path: String
+            if let driver { path = "\(y)/drivers/\(driver)/driverStandings.json" } else { path = "\(y)/constructors/\(team ?? "")/constructorStandings.json" }
+            guard let d = try? await getRetrying(path, maxAge: y == year ? 1800 : 86_400 * 7) else { continue }
+            let list = d["MRData"]["StandingsTable"]["StandingsLists"][0]
+            let s = driver != nil ? list["DriverStandings"][0] : list["ConstructorStandings"][0]
+            guard let pos = s["position"].string else { continue }
+            let teams = s["Constructors"].array.map { $0["name"].str }.joined(separator: ", ")
+            out.append(SeasonLine(season: list["season"].str.isEmpty ? String(y) : list["season"].str, position: pos,
+                                  points: s["points"].str, wins: s["wins"].str, team: teams))
+        }
+        return out
+    }
+
+    /// What a season request answers (for the data checks).
     static func historyDebug(_ id: String) async -> String {
-        do {
-            let d = try await get("drivers/\(id)/driverStandings.json?limit=100", maxAge: 60)
-            let lists = d["MRData"]["StandingsTable"]["StandingsLists"].array
-            return "\(lists.count) seasons, total \(d["MRData"]["total"].str), first: \(lists.first?["season"].str ?? "-")"
-        } catch { return "error \(error.localizedDescription)" }
+        let seasons = await recentSeasons(driver: id)
+        return "\(seasons.count) seasons: " + seasons.map { "\($0.season) P\($0.position)" }.joined(separator: ", ")
     }
 
     private static func driverName(_ d: J) -> String {
@@ -300,22 +315,17 @@ enum F1 {
 
     static func driverProfile(_ ref: DriverRef) async throws -> DriverProfile {
         async let results = get("current/drivers/\(ref.id)/results.json?limit=100", maxAge: 1800)
-        async let history = getRetrying("drivers/\(ref.id)/driverStandings.json?limit=100", maxAge: 86_400)
+        async let history = recentSeasons(driver: ref.id)
         async let about = Wiki.summary(ref.wiki)
         let standing = (try? await driverStandings())?.first { $0.id == ref.id }
         let lines = ((try? await results).map(raceLines)) ?? []
-        let seasons = ((try? await history)?["MRData"]["StandingsTable"]["StandingsLists"].array ?? []).compactMap { l -> SeasonLine? in
-            let s = l["DriverStandings"][0]
-            guard let pos = s["position"].string else { return nil }
-            return SeasonLine(season: l["season"].str, position: pos, points: s["points"].str, wins: s["wins"].str,
-                              team: s["Constructors"].array.map { $0["name"].str }.joined(separator: ", "))
-        }.sorted { $0.season > $1.season }
+        let seasons = await history
         return DriverProfile(standing: standing, results: lines, seasons: seasons, about: (await about)?.extract)
     }
 
     static func teamProfile(_ ref: TeamRef) async throws -> TeamProfile {
         async let results = get("current/constructors/\(ref.id)/results.json?limit=100", maxAge: 1800)
-        async let history = getRetrying("constructors/\(ref.id)/constructorStandings.json?limit=100", maxAge: 86_400)
+        async let history = recentSeasons(team: ref.id)
         async let about = Wiki.summary(ref.wiki)
         let standing = (try? await constructorStandings())?.first { $0.id == ref.id }
         let drivers = ((try? await driverStandings()) ?? []).filter { $0.driver?.teamId == ref.id }
@@ -323,11 +333,7 @@ enum F1 {
             guard let race = parseRace(r) else { return nil }
             return TeamRaceLine(race: race, entries: resultRows(r["Results"].array, timed: true))
         }.sorted { $0.race.date < $1.race.date }
-        let seasons = ((try? await history)?["MRData"]["StandingsTable"]["StandingsLists"].array ?? []).compactMap { l -> SeasonLine? in
-            let s = l["ConstructorStandings"][0]
-            guard let pos = s["position"].string else { return nil }
-            return SeasonLine(season: l["season"].str, position: pos, points: s["points"].str, wins: s["wins"].str, team: "")
-        }.sorted { $0.season > $1.season }
+        let seasons = await history
         return TeamProfile(standing: standing, drivers: drivers, results: races, seasons: seasons, about: (await about)?.extract)
     }
 
