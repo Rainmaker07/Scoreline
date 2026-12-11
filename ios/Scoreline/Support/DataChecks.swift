@@ -284,9 +284,13 @@ enum DataChecks {
         add("Diagnostics", "Order of Merit tables") {
             // Headings of every table of the ranking article, to find the real ranking.
             guard let oom = await Darts.rankings() else { return "no article" }
-            return oom.sections.flatMap(\.tables).prefix(12).map { t in
-                "[" + (t.rows.first ?? []).prefix(7).joined(separator: "/") + "; \(t.rows.count) rows; 1st: " + (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/") + "]"
-            }.joined(separator: " ")
+            var parts: [String] = []
+            for t in oom.sections.flatMap(\.tables).prefix(12) {
+                let head: String = (t.rows.first ?? []).prefix(7).joined(separator: "/")
+                let firstRow: String = (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/")
+                parts.append("[\(head); \(t.rows.count) rows; 1st: \(firstRow)]")
+            }
+            return parts.joined(separator: " ")
         }
         add("Diagnostics", "Darts tables") {
             // Headings and first rows of every event table, to tune which cells become player links.
