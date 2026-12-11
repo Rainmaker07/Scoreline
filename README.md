@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.6 (build 22)**. The installed version is shown under Settings → About.
+**Version 1.9.7 (build 23)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -68,6 +68,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.4 (20) | News tab now covers tennis, cycling, biathlon, 3. Liga and the BBL (public news feeds; English where available, German otherwise, marked in the sources list), with a News sources button to switch leagues off; faster loading (one download for identical requests at once, JSON parsed off the request queue, capped memory cache, far-future days cached 5 minutes); diagnostics for cycling team logo files |
 | 1.9.5 (21) | Picnic PostNL uses the men's team article (and its logo); the UCI ranking check reports row counts |
 | 1.9.6 (22) | Formula 1 and darts redone: F1 rankings like Apple Sports (photos, flags, team colours and logos), next race / last podium card, weekend schedule, grid, fastest lap and points in results, driver pages (season results, career) and team pages (drivers, results, history); darts Order of Merit card and clickable players with player pages |
+| 1.9.7 (23) | F1 career history retries when Jolpica's rate limit answers; darts Order of Merit picks the real ranking table and names followed by a match average become links |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

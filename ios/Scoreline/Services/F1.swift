@@ -128,6 +128,23 @@ enum F1 {
         return try await HTTP.shared.json(url, maxAge: maxAge)
     }
 
+    /// Jolpica limits the request rate: one more try after a short wait before giving up.
+    private static func getRetrying(_ path: String, maxAge: TimeInterval) async throws -> J {
+        do { return try await get(path, maxAge: maxAge) } catch {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            return try await get(path, maxAge: maxAge)
+        }
+    }
+
+    /// What the career request answers (for the data checks).
+    static func historyDebug(_ id: String) async -> String {
+        do {
+            let d = try await get("drivers/\(id)/driverStandings.json?limit=100", maxAge: 60)
+            let lists = d["MRData"]["StandingsTable"]["StandingsLists"].array
+            return "\(lists.count) seasons, total \(d["MRData"]["total"].str), first: \(lists.first?["season"].str ?? "-")"
+        } catch { return "error \(error.localizedDescription)" }
+    }
+
     private static func driverName(_ d: J) -> String {
         [d["givenName"].str, d["familyName"].str].filter { !$0.isEmpty }.joined(separator: " ")
     }
@@ -283,7 +300,7 @@ enum F1 {
 
     static func driverProfile(_ ref: DriverRef) async throws -> DriverProfile {
         async let results = get("current/drivers/\(ref.id)/results.json?limit=100", maxAge: 1800)
-        async let history = get("drivers/\(ref.id)/driverStandings.json?limit=100", maxAge: 86_400)
+        async let history = getRetrying("drivers/\(ref.id)/driverStandings.json?limit=100", maxAge: 86_400)
         async let about = Wiki.summary(ref.wiki)
         let standing = (try? await driverStandings())?.first { $0.id == ref.id }
         let lines = ((try? await results).map(raceLines)) ?? []
@@ -298,7 +315,7 @@ enum F1 {
 
     static func teamProfile(_ ref: TeamRef) async throws -> TeamProfile {
         async let results = get("current/constructors/\(ref.id)/results.json?limit=100", maxAge: 1800)
-        async let history = get("constructors/\(ref.id)/constructorStandings.json?limit=100", maxAge: 86_400)
+        async let history = getRetrying("constructors/\(ref.id)/constructorStandings.json?limit=100", maxAge: 86_400)
         async let about = Wiki.summary(ref.wiki)
         let standing = (try? await constructorStandings())?.first { $0.id == ref.id }
         let drivers = ((try? await driverStandings()) ?? []).filter { $0.driver?.teamId == ref.id }

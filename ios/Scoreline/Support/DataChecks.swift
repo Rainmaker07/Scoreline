@@ -248,6 +248,7 @@ enum DataChecks {
             guard let lead = ranks.drivers.first?.driver, let team = ranks.teams.first?.teamRef else { throw DataCheckFailure(message: "no standings") }
             try dcExpect(ranks.drivers.allSatisfy { $0.driver != nil && !($0.driver?.wiki.isEmpty ?? true) }, "driver without Wikipedia link")
             let p = try await F1.driverProfile(lead)
+            if p.seasons.isEmpty { throw DataCheckFailure(message: "\(lead.name): no career seasons (\(await F1.historyDebug(lead.id)))") }
             try dcExpect(p.standing != nil, "\(lead.name): no standing")
             try dcExpect(!p.results.isEmpty, "\(lead.name): no season results")
             try dcExpect(!p.seasons.isEmpty, "\(lead.name): no career seasons")
@@ -279,6 +280,13 @@ enum DataChecks {
             let p = await Darts.profile(lead.name)
             let sample = p.appearances.first.map { "\($0.event): \($0.line)" } ?? "-"
             return "\(rows.count) rows, \(lead.rank). \(lead.name) (\(lead.valueTitle) \(lead.value)), summary \(p.summary == nil ? "none" : "ok"), \(p.appearances.count) event rows, e.g. \(sample.prefix(120))"
+        }
+        add("Diagnostics", "Order of Merit tables") {
+            // Headings of every table of the ranking article, to find the real ranking.
+            guard let oom = await Darts.rankings() else { return "no article" }
+            return oom.sections.flatMap(\.tables).prefix(12).map { t in
+                "[" + (t.rows.first ?? []).prefix(7).joined(separator: "/") + "; \(t.rows.count) rows; 1st: " + (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/") + "]"
+            }.joined(separator: " ")
         }
         add("Diagnostics", "Darts tables") {
             // Headings and first rows of every event table, to tune which cells become player links.

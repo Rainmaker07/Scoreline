@@ -105,6 +105,8 @@ enum Darts {
     /// "Luke Humphries (1)" → "Luke Humphries": seeds, flags notes and footnotes removed.
     static func clean(_ s: String) -> String {
         var t = s.replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
+        // "Rob Cross 81.73": the match average written after the name.
+        t = t.replacingOccurrences(of: #"\s+\d{2,3}\.\d{1,2}\s*$"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "\u{00A0}", with: " ")
         return t.split(separator: " ").joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
@@ -146,6 +148,9 @@ enum Darts {
             let valueCol = header.indices.last { i in
                 i != nameCol && i != rankCol && ["money", "earn", "prize", "£", "point"].contains { header[i].lowercased().contains($0) }
             } ?? (header.count - 1)
+            // The real ranking starts at 1, 2, 3 (not the list of former number ones).
+            let firstRanks = t.rows.dropFirst().prefix(2).map { Int($0.indices.contains(rankCol) ? $0[rankCol].filter(\.isNumber) : "") }
+            guard firstRanks == [1, 2] else { continue }
             let rows: [RankRow] = t.rows.dropFirst().compactMap { r in
                 guard r.count > max(nameCol, rankCol, valueCol) else { return nil }
                 let name = clean(r[nameCol])
