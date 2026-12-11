@@ -292,7 +292,7 @@ enum DataChecks {
         }
         add("Darts", "Order of Merit (seeds)") {
             let events = try await Darts.events()
-            let rows = Darts.currentOrder(events)
+            let rows = await Darts.currentOrder(events)
             try dcExpect(rows.count >= 8, "only \(rows.count) players found in the World Championship seeds list")
             return "\(rows.count) players, first: " + rows.prefix(4).map { "\($0.rank). \($0.name) \($0.value)" }.joined(separator: ", ")
         }

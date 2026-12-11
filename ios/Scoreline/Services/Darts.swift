@@ -165,11 +165,15 @@ enum Darts {
 
     /// The current Order of Merit from the World Championship article: its seeds table has one cell
     /// "PDC Order of Merit (Top 32 seeded) Luke Littler (ENG) Gian van Veen (NED) …" in rank order.
-    static func currentOrder(_ events: [Event]) -> [RankRow] {
+    static func currentOrder(_ events: [Event]) async -> [RankRow] {
         guard let wc = events.first(where: { $0.name == "World Championship" }),
-              let re = try? NSRegularExpression(pattern: #"([^()]+?)\s+\(([A-Z]{3})\)"#) else { return [] }
-        for t in wc.sections.flatMap(\.tables) {
-            for cell in t.rows.flatMap({ $0 }) where cell.hasPrefix("PDC Order of Merit") {
+              let re = try? NSRegularExpression(pattern: #"([^()]+?)\s+\(([A-Z]{3})\)"#),
+              let html = try? await WikiEvents.page(wc.title, finished: false) else { return [] }
+        // The seeds table is not in a section the event loader keeps: read the whole article.
+        for t in WikiHTML.tables(in: html) {
+            for raw in t.rows.flatMap({ $0 }) {
+                let cell = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard cell.hasPrefix("PDC Order of Merit") else { continue }
                 var rows: [RankRow] = []
                 let ns = cell as NSString
                 for m in re.matches(in: cell, range: NSRange(location: 0, length: ns.length)) where m.numberOfRanges == 3 {
@@ -207,7 +211,7 @@ enum Darts {
         let sum = await summary(name)
         let loaded = (try? await events()) ?? []
         var rank: RankRow?
-        if let top = currentOrder(loaded).first(where: { key($0.name) == key(name) }) {
+        if let top = await currentOrder(loaded).first(where: { key($0.name) == key(name) }) {
             rank = top
         } else if let oom = await rankings() {
             rank = orderOfMerit(oom).first { key($0.name) == key(name) }

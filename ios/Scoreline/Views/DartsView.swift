@@ -14,7 +14,7 @@ struct DartsView: View {
         Loader(id: "darts-events-\(refresh)", load: { () async throws -> Info in
             let events = try await Darts.events()
             var ranking: [Darts.RankRow] = []
-            ranking = Darts.currentOrder(events)
+            ranking = await Darts.currentOrder(events)
             if ranking.isEmpty, let r = await Darts.rankings() { ranking = Darts.orderOfMerit(r) }
             return Info(events: events, ranking: ranking)
         }) { info in
