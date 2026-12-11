@@ -64,4 +64,139 @@ enum Darts {
               s.contains(where: { !$0.tables.isEmpty }) else { return nil }
         return Event(name: "Order of Merit", title: "PDC Order of Merit", sections: s)
     }
+
+    // MARK: Players
+
+    struct RankRow: Identifiable, Hashable {
+        var id: String { name }
+        let rank: String
+        let name: String
+        let value: String
+        /// Column heading of the value ("Prize money").
+        var valueTitle = ""
+    }
+
+    /// One place a player shows up in the loaded events: "UK Open · Round of 32: 6–3 …".
+    struct Appearance: Identifiable, Hashable {
+        let id: String
+        let event: String
+        let section: String
+        let line: String
+    }
+
+    struct Profile {
+        let name: String
+        let summary: Wiki.Summary?
+        let rank: RankRow?
+        let appearances: [Appearance]
+    }
+
+    /// Words that never belong to a player's name (headers, rounds, countries): such cells are not links.
+    private static let notNames: Set<String> = [
+        "round", "final", "finals", "winner", "runner-up", "runner", "semi-final", "semi-finals", "semifinals", "quarter-final",
+        "quarter-finals", "quarterfinals", "last", "group", "prize", "total", "champion", "bye", "seed", "seeds", "average",
+        "match", "matches", "leg", "legs", "set", "sets", "world", "series", "grand", "slam", "premier", "league", "masters", "open",
+        "cup", "tour", "darts", "united", "south", "north", "new", "republic", "kingdom", "england", "scotland", "wales", "ireland",
+        "germany", "netherlands", "player", "players", "name", "date", "venue", "stage", "position", "points", "money", "qualified",
+        "qualifier", "qualifiers", "tbd", "to", "be", "announced", "and", "vs", "v", "pdc", "european", "uk", "order", "merit",
+        "rank", "ranking", "finalist", "finalists", "night", "week", "day", "play-offs", "playoffs", "table", "pos", "pld", "pts",
+    ]
+
+    /// "Luke Humphries (1)" → "Luke Humphries": seeds, flags notes and footnotes removed.
+    static func clean(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
+        t = t.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "\u{00A0}", with: " ")
+        return t.split(separator: " ").joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// A table cell that is most likely a player's name (two to four capitalised words, no digits).
+    static func looksLikePlayer(_ s: String) -> Bool {
+        let n = clean(s)
+        guard n.count >= 5, n.count <= 32, n.rangeOfCharacter(from: .decimalDigits) == nil else { return false }
+        let words = n.split(separator: " ")
+        guard (2...4).contains(words.count) else { return false }
+        let small: Set<String> = ["van", "de", "der", "den", "von", "la", "le", "da", "di", "del", "ten"]
+        guard words.allSatisfy({ $0.first?.isUppercase == true || small.contains($0.lowercased()) }) else { return false }
+        guard !words.contains(where: { notNames.contains($0.lowercased()) }) else { return false }
+        let allowed = CharacterSet.letters.union(CharacterSet(charactersIn: " '.-"))
+        return n.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
+    /// Lower-case, accent-free form for comparing names.
+    static func key(_ s: String) -> String {
+        clean(s).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+    }
+
+    /// "Luke Humphries 6–3 Michael van Gerwen" → (left, score, right).
+    static func parseResult(_ s: String) -> (left: String, a: Int, b: Int, right: String)? {
+        guard let re = try? NSRegularExpression(pattern: #"^(.+?)\s+(\d+)\s*[–\-]\s*(\d+)\s+(.+)$"#),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), m.numberOfRanges == 5 else { return nil }
+        func part(_ i: Int) -> String { Range(m.range(at: i), in: s).map { String(s[$0]) } ?? "" }
+        guard let a = Int(part(2)), let b = Int(part(3)) else { return nil }
+        let left = clean(part(1)), right = clean(part(4))
+        return left.isEmpty || right.isEmpty ? nil : (left, a, b, right)
+    }
+
+    /// The Order of Merit table: rank, player and prize money (or points).
+    static func orderOfMerit(_ e: Event) -> [RankRow] {
+        for t in e.sections.flatMap(\.tables) {
+            guard t.rows.count >= 10, let header = t.rows.first,
+                  let nameCol = t.column("player") ?? t.column("name") else { continue }
+            let rankCol = [t.column("rank"), t.column("pos"), t.column("#"), t.column("no")].compactMap { $0 }.first { $0 != nameCol } ?? 0
+            let valueCol = header.indices.last { i in
+                i != nameCol && i != rankCol && ["money", "earn", "prize", "£", "point"].contains { header[i].lowercased().contains($0) }
+            } ?? (header.count - 1)
+            let rows: [RankRow] = t.rows.dropFirst().compactMap { r in
+                guard r.count > max(nameCol, rankCol, valueCol) else { return nil }
+                let name = clean(r[nameCol])
+                guard looksLikePlayer(name) else { return nil }
+                return RankRow(rank: r[rankCol], name: name, value: r[valueCol], valueTitle: clean(header[valueCol]))
+            }
+            if rows.count >= 8 { return rows }
+        }
+        return []
+    }
+
+    private static let photos = LockedCache<String, URL>()
+
+    /// Wikipedia article of a darts player ("Luke Littler"; "(darts player)" when the plain name is another person).
+    static func summary(_ name: String) async -> Wiki.Summary? {
+        for title in [name, "\(name) (darts player)"] {
+            if let s = await Wiki.summary(title),
+               ((s.description ?? "") + (s.extract ?? "")).lowercased().contains("dart") { return s }
+        }
+        return nil
+    }
+
+    static func photo(_ name: String) async -> URL? {
+        if let u = photos[name] { return u }
+        guard let u = await summary(name)?.image else { return nil }
+        photos[name] = u
+        return u
+    }
+
+    /// A player's page: Wikipedia text and picture, ranking and every row of the loaded events that names him.
+    static func profile(_ name: String) async -> Profile {
+        let sum = await summary(name)
+        let loaded = (try? await events()) ?? []
+        var rank: RankRow?
+        if let oom = await rankings() { rank = orderOfMerit(oom).first { key($0.name) == key(name) } }
+        let k = key(name)
+        var found: [Appearance] = []
+        for e in loaded {
+            for sec in e.sections {
+                for r in sec.results where key(r).contains(k) {
+                    found.append(Appearance(id: "\(e.title)|\(sec.title)|\(found.count)", event: e.name, section: sec.title, line: r))
+                }
+                for t in sec.tables {
+                    for r in t.rows.dropFirst() where r.contains(where: { key($0) == k }) {
+                        let cells = r.map { clean($0) }.filter { !$0.isEmpty }
+                        found.append(Appearance(id: "\(e.title)|\(sec.title)|\(found.count)", event: e.name, section: sec.title,
+                                                line: cells.joined(separator: " · ")))
+                    }
+                }
+            }
+        }
+        return Profile(name: name, summary: sum, rank: rank, appearances: Array(found.prefix(40)))
+    }
 }

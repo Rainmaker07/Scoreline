@@ -230,7 +230,7 @@ enum DataChecks {
                 let sessions = try await F1.sessions(done)
                 let race = sessions.first { $0.name == "Race" }
                 try dcExpect(race.map { $0.rows.count >= 10 } ?? false, "\(done.name): no race result")
-                out += " · \(done.name): winner \(race?.rows.first?.driver ?? "-"), \(sessions.map(\.name).joined(separator: "/"))"
+                out += " · \(done.name): winner \(race?.rows.first?.driver.name ?? "-"), \(sessions.map(\.name).joined(separator: "/"))"
             }
             let drivers = try await F1.driverStandings()
             let teams = try await F1.constructorStandings()
@@ -242,6 +242,60 @@ enum DataChecks {
             try dcExpect(events.count >= 3, "only \(events.count) events: \(events.map(\.title))")
             let rank = await Darts.rankings()
             return "\(events.count) events (\(events.prefix(4).map(\.title).joined(separator: ", "))), Order of Merit \(rank == nil ? "missing" : "ok")"
+        }
+        add("Formula 1", "Driver and team pages") {
+            let ranks = try await F1.rankings()
+            guard let lead = ranks.drivers.first?.driver, let team = ranks.teams.first?.teamRef else { throw DataCheckFailure(message: "no standings") }
+            try dcExpect(ranks.drivers.allSatisfy { $0.driver != nil && !($0.driver?.wiki.isEmpty ?? true) }, "driver without Wikipedia link")
+            let p = try await F1.driverProfile(lead)
+            try dcExpect(p.standing != nil, "\(lead.name): no standing")
+            try dcExpect(!p.results.isEmpty, "\(lead.name): no season results")
+            try dcExpect(!p.seasons.isEmpty, "\(lead.name): no career seasons")
+            let t = try await F1.teamProfile(team)
+            try dcExpect(t.drivers.count >= 2, "\(team.name): \(t.drivers.count) drivers")
+            try dcExpect(!t.results.isEmpty && !t.seasons.isEmpty, "\(team.name): results \(t.results.count), seasons \(t.seasons.count)")
+            let photo = await F1.photo(wiki: lead.wiki)
+            let flags = ranks.drivers.filter { F1.flag($0.driver?.nationality ?? "").isEmpty }.map { $0.driver?.nationality ?? "?" }
+            return "\(lead.name): \(p.results.count) races, \(p.seasons.count) seasons, photo \(photo == nil ? "none" : "ok") · \(team.name): \(t.drivers.count) drivers, \(t.results.count) races, \(t.seasons.count) seasons · no flag for: \(flags.isEmpty ? "-" : Set(flags).sorted().joined(separator: ", "))"
+        }
+        add("Diagnostics", "F1 photos and logos") {
+            // How many drivers have a Wikipedia photo and which teams have a resolvable logo.
+            let ranks = try await F1.rankings()
+            var missing: [String] = []
+            for s in ranks.drivers { if let d = s.driver, await F1.photo(wiki: d.wiki) == nil { missing.append(d.short) } }
+            var logos: [String] = []
+            for s in ranks.teams {
+                guard let t = s.teamRef else { continue }
+                let found = await F1.logo(teamId: t.id, wiki: t.wiki)
+                logos.append("\(t.id)=\(found == nil ? "NONE" : "ok")(\(t.wiki))")
+            }
+            return "\(ranks.drivers.count - missing.count) of \(ranks.drivers.count) photos, missing: \(missing.joined(separator: ", ")) || logos: \(logos.joined(separator: ", "))"
+        }
+        add("Darts", "Order of Merit and players") {
+            guard let oom = await Darts.rankings() else { throw DataCheckFailure(message: "no Order of Merit article") }
+            let rows = Darts.orderOfMerit(oom)
+            try dcExpect(rows.count >= 8, "only \(rows.count) ranking rows")
+            let lead = rows[0]
+            let p = await Darts.profile(lead.name)
+            let sample = p.appearances.first.map { "\($0.event): \($0.line)" } ?? "-"
+            return "\(rows.count) rows, \(lead.rank). \(lead.name) (\(lead.valueTitle) \(lead.value)), summary \(p.summary == nil ? "none" : "ok"), \(p.appearances.count) event rows, e.g. \(sample.prefix(120))"
+        }
+        add("Diagnostics", "Darts tables") {
+            // Headings and first rows of every event table, to tune which cells become player links.
+            let events = (try? await Darts.events()) ?? []
+            var out: [String] = []
+            for e in events.prefix(5) {
+                var parts: [String] = []
+                for sec in e.sections.prefix(6) {
+                    let t = sec.tables.first
+                    let head = (t?.rows.first ?? []).prefix(6).joined(separator: "/")
+                    let second = (t?.rows.dropFirst().first ?? []).prefix(6).joined(separator: "/")
+                    let links = sec.tables.flatMap(\.rows).flatMap { $0 }.filter(Darts.looksLikePlayer).count
+                    parts.append("[\(sec.title): \(sec.tables.count) tables, \(sec.results.count) results, \(links) names; \(head) | \(second); \(sec.results.first?.prefix(50) ?? "")]")
+                }
+                out.append("\(e.name): " + parts.joined(separator: " "))
+            }
+            return out.joined(separator: " || ")
         }
         add("App", "Expiry date from a provisioning profile") {
             // A profile is a signed blob around an XML plist; build one and read it back.

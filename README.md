@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.5 (build 21)**. The installed version is shown under Settings → About.
+**Version 1.9.6 (build 22)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -11,8 +11,8 @@ A native SwiftUI score tracker styled after Apple Sports.
 | Premier League, Bundesliga, 2. Bundesliga | Live scores with scorers, match events, lineups on a formation pitch, team stats, live tables with labelled zones, top scorers and assists |
 | Serie A, La Liga, Ligue 1, Championship, 3. Liga | Scores, tables and top scorers (3. Liga from OpenLigaDB) |
 | World Cup, EURO, Nations League, friendlies | National Teams group with scores, groups and knockout brackets |
-| Formula 1 | Calendar, race, qualifying and sprint results, driver and constructor standings (Jolpica API) |
-| PDC darts | Major events with draws and results, Order of Merit (from Wikipedia; not live) |
+| Formula 1 | Apple Sports style rankings (driver photos with flags, team logos, wins, points), status card with the next race or the last podium, calendar with the weekend schedule, race / sprint / qualifying results; every driver, team and race opens a page (season results, career, team history). Jolpica API, photos and logos from Wikipedia; no live timing |
+| PDC darts | Order of Merit ranking with player photos, major events with draws and results; every player name opens a player page (picture, ranking, his rows in the events, Wikipedia text). From Wikipedia; not live |
 | Biathlon World Cup | Season calendar, results and standings from Wikipedia (the IBU results service refuses apps with HTTP 401, so there are no live results) |
 | Champions League, Europa League, Conference League | The same, with league-phase tables (Round of 16 / knockout play-offs / eliminated) |
 | DFB-Pokal, FA Cup | Results and fixtures by round, including penalties |
@@ -67,6 +67,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.3 (19) | The Bracket tab only appears once the playoffs / knockouts have teams (and goes again when the next season or qualifiers start); followed teams show their logo in Settings and the icon no longer sticks out; new diagnostics for cycling logos and news feeds |
 | 1.9.4 (20) | News tab now covers tennis, cycling, biathlon, 3. Liga and the BBL (public news feeds; English where available, German otherwise, marked in the sources list), with a News sources button to switch leagues off; faster loading (one download for identical requests at once, JSON parsed off the request queue, capped memory cache, far-future days cached 5 minutes); diagnostics for cycling team logo files |
 | 1.9.5 (21) | Picnic PostNL uses the men's team article (and its logo); the UCI ranking check reports row counts |
+| 1.9.6 (22) | Formula 1 and darts redone: F1 rankings like Apple Sports (photos, flags, team colours and logos), next race / last podium card, weekend schedule, grid, fastest lap and points in results, driver pages (season results, career) and team pages (drivers, results, history); darts Order of Merit card and clickable players with player pages |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
