@@ -114,7 +114,7 @@ extension F1 {
     static func circuitWinners(_ race: Race, count: Int = 5) async -> [CircuitWinner] {
         guard !race.circuitId.isEmpty,
               let d = try? await get("circuits/\(race.circuitId)/results/1.json?limit=100", maxAge: 86_400 * 3) else { return [] }
-        let list: [CircuitWinner] = d["MRData"]["RaceTable"]["Races"].array.compactMap { r in
+        let list: [CircuitWinner] = d["MRData"]["RaceTable"]["Races"].array.compactMap { (r: J) -> CircuitWinner? in
             let res = r["Results"][0]
             guard res["Driver"]["familyName"].string != nil else { return nil }
             return CircuitWinner(season: r["season"].str, driver: driverName(res["Driver"]), team: res["Constructor"]["name"].str)

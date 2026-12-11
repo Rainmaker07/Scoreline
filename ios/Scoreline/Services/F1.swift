@@ -165,7 +165,7 @@ enum F1 {
         return "\(seasons.count) seasons: " + seasons.map { "\($0.season) P\($0.position)" }.joined(separator: ", ")
     }
 
-    private static func driverName(_ d: J) -> String {
+    static func driverName(_ d: J) -> String {
         [d["givenName"].str, d["familyName"].str].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
