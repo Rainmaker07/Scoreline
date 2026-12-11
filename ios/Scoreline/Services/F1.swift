@@ -21,6 +21,8 @@ enum F1 {
         let place: String
         let date: Date
         var schedule: [ScheduleItem] = []
+        var circuitId = ""
+        var circuitWiki = ""
         var isFinished: Bool { date.addingTimeInterval(3 * 3600) < Date() }
         var isLive: Bool { date <= Date() && !isFinished }
     }
@@ -54,6 +56,9 @@ enum F1 {
         var laps = ""
         var status = ""
         var fastest = false
+        var raceNumber = ""
+        var fastestLap = ""
+        var fastestLapNo = ""
     }
 
     struct Session: Identifiable, Hashable {
@@ -123,13 +128,13 @@ enum F1 {
         let about: String?
     }
 
-    private static func get(_ path: String, maxAge: TimeInterval) async throws -> J {
+    static func get(_ path: String, maxAge: TimeInterval) async throws -> J {
         guard let url = URL(string: "\(base)/\(path)") else { throw FetchError.parse("Bad URL") }
         return try await HTTP.shared.json(url, maxAge: maxAge)
     }
 
     /// Jolpica limits the request rate: one more try after a short wait before giving up.
-    private static func getRetrying(_ path: String, maxAge: TimeInterval) async throws -> J {
+    static func getRetrying(_ path: String, maxAge: TimeInterval) async throws -> J {
         do { return try await get(path, maxAge: maxAge) } catch {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             return try await get(path, maxAge: maxAge)
@@ -195,7 +200,7 @@ enum F1 {
         ("Sprint", "Sprint"), ("Qualifying", "Qualifying"),
     ]
 
-    private static func parseRace(_ r: J) -> Race? {
+    static func parseRace(_ r: J) -> Race? {
         guard let date = ESPNDate.parse("\(r["date"].str)T\(r["time"].string ?? "12:00:00Z")") else { return nil }
         let loc = r["Circuit"]["Location"]
         let place = [loc["locality"].str, loc["country"].str].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -207,9 +212,12 @@ enum F1 {
             }
         }
         items.append(ScheduleItem(name: "Race", date: date))
-        return Race(id: "\(r["season"].str)-\(r["round"].str)", season: r["season"].str, round: r["round"].str,
-                    name: r["raceName"].str, circuit: r["Circuit"]["circuitName"].str, place: place, date: date,
-                    schedule: items.sorted { $0.date < $1.date })
+        var race = Race(id: "\(r["season"].str)-\(r["round"].str)", season: r["season"].str, round: r["round"].str,
+                        name: r["raceName"].str, circuit: r["Circuit"]["circuitName"].str, place: place, date: date,
+                        schedule: items.sorted { $0.date < $1.date })
+        race.circuitId = r["Circuit"]["circuitId"].str
+        race.circuitWiki = wikiTitle(r["Circuit"]["url"].str)
+        return race
     }
 
     static func races() async throws -> [Race] {
@@ -227,16 +235,20 @@ enum F1 {
 
     // MARK: Results
 
-    private static func resultRows(_ list: [J], timed: Bool) -> [Row] {
+    static func resultRows(_ list: [J], timed: Bool) -> [Row] {
         list.map { r in
             let d = r["Driver"]
             let time = r["Time"]["time"].str
             let bestQuali = [r["Q3"].str, r["Q2"].str, r["Q1"].str].first(where: { !$0.isEmpty }) ?? ""
             let detail = timed ? (time.isEmpty ? r["status"].str : time) : bestQuali
-            return Row(id: d["driverId"].str + r["position"].str, position: r["positionText"].string ?? r["position"].str,
-                       driver: driverRef(d, team: r["Constructor"]), team: r["Constructor"]["name"].str, detail: detail,
-                       points: r["points"].str, grid: r["grid"].str, laps: r["laps"].str, status: r["status"].str,
-                       fastest: r["FastestLap"]["rank"].str == "1")
+            var row = Row(id: d["driverId"].str + r["position"].str, position: r["positionText"].string ?? r["position"].str,
+                          driver: driverRef(d, team: r["Constructor"]), team: r["Constructor"]["name"].str, detail: detail,
+                          points: r["points"].str, grid: r["grid"].str, laps: r["laps"].str, status: r["status"].str,
+                          fastest: r["FastestLap"]["rank"].str == "1")
+            row.raceNumber = r["number"].str
+            row.fastestLap = r["FastestLap"]["Time"]["time"].str
+            row.fastestLapNo = r["FastestLap"]["lap"].str
+            return row
         }
     }
 

@@ -259,6 +259,43 @@ enum DataChecks {
             let flags = ranks.drivers.filter { F1.flag($0.driver?.nationality ?? "").isEmpty }.map { $0.driver?.nationality ?? "?" }
             return "\(lead.name): \(p.results.count) races, \(p.seasons.count) seasons, photo \(photo == nil ? "none" : "ok") · \(team.name): \(t.drivers.count) drivers, \(t.results.count) races, \(t.seasons.count) seasons · no flag for: \(flags.isEmpty ? "-" : Set(flags).sorted().joined(separator: ", "))"
         }
+        add("Formula 1", "Race pages") {
+            // The last finished race: standings after it are required, the optional cards are only reported.
+            let races = try await F1.races()
+            guard let last = races.last(where: \.isFinished) else { return "no finished race this season yet" }
+            try dcExpect(!last.circuitId.isEmpty, "\(last.name): no circuit id")
+            let sessions = try await F1.sessions(last)
+            let raceRows = sessions.first { $0.name == "Race" }?.rows ?? []
+            try dcExpect(raceRows.count >= 10, "\(last.name): \(raceRows.count) race rows")
+            let numbers = raceRows.filter { !$0.raceNumber.isEmpty }.count
+            let after = await F1.standingsAfter(last)
+            try dcExpect((after?.drivers.count ?? 0) >= 10, "\(last.name): no standings after the race")
+            let pits = await F1.pitStops(last)
+            let winners = await F1.circuitWinners(last)
+            let circuit = await F1.circuitInfo(last)
+            let laps = await F1.lapChart(last)
+            let fastest = raceRows.first { $0.fastest }
+            let lapText: String = laps.map { "\($0.lapCount) laps, \($0.positions.count) drivers" } ?? "none"
+            let a: String = "\(last.name): \(raceRows.count) rows, \(numbers) car numbers, fastest lap \(fastest?.fastestLap ?? "-")"
+            let b: String = "standings after: \(after?.drivers.count ?? 0) drivers, \(after?.teams.count ?? 0) teams"
+            let c: String = "pit stops \(pits.count), circuit winners \(winners.count), circuit text \(circuit?.text == nil ? "none" : "ok"), lap chart \(lapText)"
+            return a + " · " + b + " · " + c
+        }
+        add("Diagnostics", "OpenF1 tyre stints") {
+            // Historical OpenF1 data for the last finished race (its live data is a paid service and is not used).
+            let races = try await F1.races()
+            guard let last = races.last(where: \.isFinished) else { return "no finished race" }
+            guard let found = await F1.stintsDebug(last) else { return "\(last.name): OpenF1 gave no stints (hidden in the app)" }
+            let rows = ((try? await F1.sessions(last))?.first { $0.name == "Race" }?.rows) ?? []
+            let matched = rows.filter { found.0[$0.raceNumber] != nil }.count
+            return "\(last.name): \(found.1); \(matched) of \(rows.count) classified drivers matched by car number"
+        }
+        add("Darts", "Order of Merit (seeds)") {
+            let events = try await Darts.events()
+            let rows = Darts.currentOrder(events)
+            try dcExpect(rows.count >= 8, "only \(rows.count) players found in the World Championship seeds list")
+            return "\(rows.count) players, first: " + rows.prefix(4).map { "\($0.rank). \($0.name) \($0.value)" }.joined(separator: ", ")
+        }
         add("Diagnostics", "F1 photos and logos") {
             // How many drivers have a Wikipedia photo and which teams have a resolvable logo.
             let ranks = try await F1.rankings()

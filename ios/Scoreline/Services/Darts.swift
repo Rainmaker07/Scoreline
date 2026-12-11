@@ -163,6 +163,27 @@ enum Darts {
         return []
     }
 
+    /// The current Order of Merit from the World Championship article: its seeds table has one cell
+    /// "PDC Order of Merit (Top 32 seeded) Luke Littler (ENG) Gian van Veen (NED) …" in rank order.
+    static func currentOrder(_ events: [Event]) -> [RankRow] {
+        guard let wc = events.first(where: { $0.name == "World Championship" }),
+              let re = try? NSRegularExpression(pattern: #"([^()]+?)\s+\(([A-Z]{3})\)"#) else { return [] }
+        for t in wc.sections.flatMap(\.tables) {
+            for cell in t.rows.flatMap({ $0 }) where cell.hasPrefix("PDC Order of Merit") {
+                var rows: [RankRow] = []
+                let ns = cell as NSString
+                for m in re.matches(in: cell, range: NSRange(location: 0, length: ns.length)) where m.numberOfRanges == 3 {
+                    let name = clean(ns.substring(with: m.range(at: 1)))
+                    let country = ns.substring(with: m.range(at: 2))
+                    guard looksLikePlayer(name) else { continue }
+                    rows.append(RankRow(rank: "\(rows.count + 1)", name: name, value: country, valueTitle: "Country"))
+                }
+                if rows.count >= 8 { return rows }
+            }
+        }
+        return []
+    }
+
     private static let photos = LockedCache<String, URL>()
 
     /// Wikipedia article of a darts player ("Luke Littler"; "(darts player)" when the plain name is another person).
@@ -186,7 +207,11 @@ enum Darts {
         let sum = await summary(name)
         let loaded = (try? await events()) ?? []
         var rank: RankRow?
-        if let oom = await rankings() { rank = orderOfMerit(oom).first { key($0.name) == key(name) } }
+        if let top = currentOrder(loaded).first(where: { key($0.name) == key(name) }) {
+            rank = top
+        } else if let oom = await rankings() {
+            rank = orderOfMerit(oom).first { key($0.name) == key(name) }
+        }
         let k = key(name)
         var found: [Appearance] = []
         for e in loaded {
