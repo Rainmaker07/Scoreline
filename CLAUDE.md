@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.9.4, build 20)
+## Where things stand (version 1.9.5, build 21)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -108,12 +108,12 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 "recap"; `News.allVideos` has every clip), score-row team names shrink instead of truncating
 (`TeamColumn`), biathlon is Wikipedia only (IBU code deleted), cycling logo/roster fixes
 (`WikiLogo.commonsLogo`, season article search in `CyclingPeople.team`).
-1.9.1 (verified in CI: build OK, 95/95 checks): recap filter keeps ESPN's "Game Highlights" clip, HTTP retries on 429. 1.9.2: single-clip Recap card is full width; `AppExpiry.swift` (Settings → App expiry, reads embedded.mobileprovision, local reminders 24 h and 3 h before, rescheduled on every launch). 1.9.2 verified in CI (build OK, 96/96 checks). 1.9.3: `Brackets.isVisible` decides whether the Bracket tab shows (NBA/MLB by playoff window, football by real ties in the current edition; WC until Sep of the next year, EURO until Mar three years on); settings icon fix (`FollowIcon`); diagnostics "Bracket tabs", "Cycling logo search", "News feed candidates". 1.9.3 verified in CI (build OK, 99/99). 1.9.4: web news feeds (`News.feedSets`, RSS via `XMLParser`; English first, German fallback when < 3 items) for atp, cycling, biathlon, bl3, bbl; `AppStore.newsHidden` + `NewsSourcesView` (News tab slider button); `HTTP` rewrite (in-flight coalescing, `json`/`text` nonisolated, 48 MB memory cap, disk read only when needed); check "News / Web feeds", diagnostic "Cycling logo files". **1.9.4 not yet verified in CI.**
+1.9.1 (verified in CI: build OK, 95/95 checks): recap filter keeps ESPN's "Game Highlights" clip, HTTP retries on 429. 1.9.2: single-clip Recap card is full width; `AppExpiry.swift` (Settings → App expiry, reads embedded.mobileprovision, local reminders 24 h and 3 h before, rescheduled on every launch). 1.9.2 verified in CI (build OK, 96/96 checks). 1.9.3: `Brackets.isVisible` decides whether the Bracket tab shows (NBA/MLB by playoff window, football by real ties in the current edition; WC until Sep of the next year, EURO until Mar three years on); settings icon fix (`FollowIcon`); diagnostics "Bracket tabs", "Cycling logo search", "News feed candidates". 1.9.3 verified in CI (build OK, 99/99). 1.9.4: web news feeds (`News.feedSets`, RSS via `XMLParser`; English first, German fallback when < 3 items) for atp, cycling, biathlon, bl3, bbl; `AppStore.newsHidden` + `NewsSourcesView` (News tab slider button); `HTTP` rewrite (in-flight coalescing, `json`/`text` nonisolated, 48 MB memory cap, disk read only when needed); check "News / Web feeds", diagnostic "Cycling logo files". 1.9.4 CI: build OK, 98/99 (only "UCI World Tour ranking" failed: the Wikipedia ranking table has a header but the check found no rows; 1.9.5 prints row counts). Web feeds: atp 30 items, cycling 15, biathlon 15 (German Sportschau; BBC had no biathlon), bl3 15 (kicker), bbl 15 (Sportschau, filtered). 1.9.5: Picnic uses the "Team Picnic–PostNL (men's team)" article, which lists "Team Picnic–PostNL logo.png". **1.9.5 not yet verified in CI.**
 
 Known issues:
 - Biathlon: IBU API returns 401 with an empty body, so no live results. Don't bypass.
 - Darts has no live scores (no free API); event article titles are guesses, the check lists which load.
-- Cycling logos missing for Picnic, Jayco, Astana; Arkéa shows the old Arkéa–Samsic logo. Commons has no current logo files for them (only photos), so the logos are probably local en-Wikipedia files: the diagnostic "Cycling logo files" lists each article's images; write the fix from that. Custom photos work meanwhile.
+- Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).
 - Some CI runs get no macOS runner and are cancelled after 15 min: re-run failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`).
 - API-Football unverified until the user adds a key.
 - News tab: ESPN leagues plus RSS for tennis, cycling, biathlon, 3. Liga, BBL (BBL is filtered by club names, may be empty). F1 and darts have no news source yet.
