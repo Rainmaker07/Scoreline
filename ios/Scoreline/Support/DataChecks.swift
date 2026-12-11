@@ -616,7 +616,7 @@ enum DataChecks {
                 guard let url = CyclingService.wikiURL(title) else { continue }
                 do {
                     let html = try await HTTP.shared.text(url, maxAge: 3600)
-                    let heads = WikiHTML.tables(in: html).prefix(12).map { "[" + ($0.rows.first ?? []).prefix(6).joined(separator: "/") + "]" }
+                    let heads = WikiHTML.tables(in: html).prefix(12).map { "[" + ($0.rows.first ?? []).prefix(6).joined(separator: "/") + "] \($0.rows.count) rows, 2nd: " + ($0.rows.dropFirst().first ?? []).prefix(6).joined(separator: "/") }
                     report.append("\(title): " + heads.joined(separator: " "))
                 } catch { report.append("\(title): \(error)") }
             }
