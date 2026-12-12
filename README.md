@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.14 (build 30)**. The installed version is shown under Settings → About.
+**Version 1.9.15 (build 31)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -76,6 +76,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.12 (28) | Darts Order of Merit reads the seeds table from the whole World Championship article |
 | 1.9.13 (29) | F1 layout: "2027 season" instead of "2.027", aligned last-race rows, smaller rankings rows, names wrap instead of shrinking or cutting (Cadillac F1 Team) |
 | 1.9.14 (30) | Match events use ESPN's short player names ("J. Thorsteinsson") and wrap instead of cutting names off |
+| 1.9.15 (31) | Match events show first initial and surname only ("J. Thorsteinsson"), on one line |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

@@ -1302,15 +1302,25 @@ private struct TimelineCard: View {
         }
     }
 
+    /// "Jón Dagur Þorsteinsson" → "J. Þorsteinsson": first initial and the surname (with particles such as "van", "de", "El").
+    static func eventName(_ full: String) -> String {
+        let parts = full.split(separator: " ").map(String.init)
+        guard parts.count > 1, let initial = parts.first?.first else { return full }
+        let particles: Set<String> = ["van", "von", "de", "der", "den", "da", "di", "del", "della", "dos", "du", "el", "al", "le", "la", "ten", "ter", "bin", "ben", "mac", "mc"]
+        var surname = [parts[parts.count - 1]]
+        var i = parts.count - 2
+        while i >= 1, particles.contains(parts[i].lowercased()) {
+            surname.insert(parts[i], at: 0)
+            i -= 1
+        }
+        return "\(initial). " + surname.joined(separator: " ")
+    }
+
     private func row(_ e: J) -> some View {
         let isHome = e["team"]["id"].str == homeId
         let t = e["type"]["text"].str.lowercased()
         let who = e["participants"].array.map { p -> String in
-            // ESPN's own short name ("J. Thorsteinsson"), as the score screen shows it.
-            if let short = p["athlete"]["shortName"].string, !short.isEmpty { return short }
-            let full = p["athlete"]["displayName"].str
-            let parts = full.split(separator: " ")
-            return parts.count > 1 ? "\(parts[0].prefix(1)). \(parts.dropFirst().joined(separator: " "))" : full
+            return Self.eventName(p["athlete"]["displayName"].str)
         }
         var icon = ""
         var what = e["type"]["text"].str
@@ -1328,9 +1338,9 @@ private struct TimelineCard: View {
         let content = VStack(alignment: isHome ? .trailing : .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Text(icon).font(.caption)
-                Text(who.first ?? "").font(.subheadline.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(who.first ?? "").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            Text(what).font(.caption).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(what).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         return HStack {
             Group { if isHome { content } else { Color.clear } }.frame(maxWidth: .infinity, alignment: .trailing)
