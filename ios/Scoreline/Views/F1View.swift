@@ -166,7 +166,7 @@ private struct F1StatusCard: View {
                 }
                 .buttonStyle(.plain)
             } else if let y = Int(info.races.first?.season ?? "") {
-                Text("Formula 1 returns for the \(y + 1) season.").font(.subheadline).foregroundStyle(Theme.secondary)
+                Text("Formula 1 returns for the " + String(y + 1) + " season.").font(.subheadline).foregroundStyle(Theme.secondary)
             }
         }
         .frame(maxWidth: .infinity)
@@ -191,10 +191,12 @@ private struct F1StatusCard: View {
                 HStack(spacing: 10) {
                     Text(r.position).font(.subheadline.weight(.bold)).frame(width: 20, alignment: .leading)
                     F1Avatar(wiki: r.driver.wiki, teamId: r.driver.teamId, team: r.team, nationality: r.driver.nationality, size: 34)
-                    Text(r.driver.short).font(.subheadline.weight(.semibold))
-                    Text(r.team).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(r.driver.short).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        Text(r.team).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                    }
                     Spacer(minLength: 4)
-                    Text(r.detail).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    Text(r.detail).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1)
                 }
             }
         }
@@ -220,9 +222,9 @@ private struct F1Rankings: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 12).padding(.bottom, 10)
                 HStack {
-                    Text(teams ? "Team" : "Driver").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 78)
-                    Text("W").frame(width: 38)
-                    Text("Pts").frame(width: 52, alignment: .trailing)
+                    Text(teams ? "Team" : "Driver").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 66)
+                    Text("W").frame(width: 30)
+                    Text("Pts").frame(width: 46, alignment: .trailing)
                 }
                 .font(.subheadline).foregroundStyle(Theme.secondary)
                 .padding(.horizontal, 14).padding(.bottom, 4)
@@ -244,21 +246,25 @@ private struct F1Rankings: View {
 
     private func row(_ s: F1.Standing) -> some View {
         HStack(spacing: 10) {
-            Text(s.position).font(.title3.weight(.semibold)).monospacedDigit().frame(width: 28, alignment: .center)
+            Text(s.position).font(.body.weight(.semibold)).monospacedDigit().frame(width: 24, alignment: .center)
             if teams, let t = s.teamRef {
-                F1TeamLogo(teamId: t.id, name: t.name, wiki: t.wiki, size: 46)
+                F1TeamLogo(teamId: t.id, name: t.name, wiki: t.wiki, size: 36)
             } else if let d = s.driver {
-                F1Avatar(wiki: d.wiki, teamId: d.teamId, team: d.team, nationality: d.nationality, size: 46)
+                F1Avatar(wiki: d.wiki, teamId: d.teamId, team: d.team, nationality: d.nationality, size: 36)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(teams ? s.name : (s.driver?.short ?? s.name)).font(.title3.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
-                if !teams { Text(s.team).font(.subheadline).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+            VStack(alignment: .leading, spacing: 1) {
+                let title = teams ? s.name : (s.driver?.short ?? s.name)
+                ViewThatFits(in: .horizontal) {
+                    Text(title).font(.body.weight(.medium)).lineLimit(1)
+                    Text(title).font(.body.weight(.medium)).lineLimit(2)
+                }
+                if !teams { Text(s.team).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1) }
             }
             Spacer(minLength: 4)
-            Text(s.wins).font(.title3).monospacedDigit().frame(width: 38)
-            Text(s.points).font(.title3).monospacedDigit().frame(width: 52, alignment: .trailing)
+            Text(s.wins).font(.body).monospacedDigit().frame(width: 30)
+            Text(s.points).font(.body.weight(.semibold)).monospacedDigit().frame(width: 46, alignment: .trailing)
         }
-        .padding(.horizontal, 14).padding(.vertical, 9)
+        .padding(.horizontal, 14).padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }
