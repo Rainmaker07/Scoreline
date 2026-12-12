@@ -540,11 +540,19 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var customPhotos = CustomPhotos.shared
     @State private var cleared = false
+    @AppStorage("spanishSurnames") private var spanishSurnames = true
 
     var body: some View {
         NavigationStack {
             List {
                 NotificationSettingsSection()
+                Section {
+                    Toggle("Keep Spanish double surnames", isOn: $spanishSurnames)
+                } header: {
+                    Text("Player names")
+                } footer: {
+                    Text("Match events show an initial and the surname. With this on, names with two common Spanish surnames keep both (\"P. González López\"). Off: surname only (\"P. López\").")
+                }
                 AppIconPicker()
                 APIFootballSettings()
                 AppExpirySection()
