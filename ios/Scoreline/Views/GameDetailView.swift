@@ -1306,6 +1306,8 @@ private struct TimelineCard: View {
         let isHome = e["team"]["id"].str == homeId
         let t = e["type"]["text"].str.lowercased()
         let who = e["participants"].array.map { p -> String in
+            // ESPN's own short name ("J. Thorsteinsson"), as the score screen shows it.
+            if let short = p["athlete"]["shortName"].string, !short.isEmpty { return short }
             let full = p["athlete"]["displayName"].str
             let parts = full.split(separator: " ")
             return parts.count > 1 ? "\(parts[0].prefix(1)). \(parts.dropFirst().joined(separator: " "))" : full
@@ -1326,9 +1328,9 @@ private struct TimelineCard: View {
         let content = VStack(alignment: isHome ? .trailing : .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Text(icon).font(.caption)
-                Text(who.first ?? "").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(who.first ?? "").font(.subheadline.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-            Text(what).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(what).font(.caption).foregroundStyle(Theme.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         return HStack {
             Group { if isHome { content } else { Color.clear } }.frame(maxWidth: .infinity, alignment: .trailing)
