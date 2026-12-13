@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.17 (build 33)**. The installed version is shown under Settings → About.
+**Version 1.9.18 (build 34)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -79,6 +79,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.15 (31) | Match events show first initial and surname only ("J. Thorsteinsson"), on one line |
 | 1.9.16 (32) | Match events keep Spanish double surnames ("P. González López"); Settings → Player names toggle to turn it off |
 | 1.9.17 (33) | NBA Cup is now a tab inside the NBA page (Standings, Stats, NBA Cup); group tables take the qualified teams from the quarterfinals and mark the rest eliminated; "Hamburger SV" is never shortened to "H. SV" (HSV in tight spaces) |
+| 1.9.18 (34) | Live Activity logos: detailed crests are reduced in colours and size until they fit, so real logos replace the letter circles |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

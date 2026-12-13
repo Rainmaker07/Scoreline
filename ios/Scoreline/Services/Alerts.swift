@@ -226,24 +226,58 @@ final class AlertEngine: ObservableObject {
     }
 
     /// A logo shrunk to a small PNG (under ~1.2 KB, so the activity stays within its size limit).
+    /// Detailed crests are first tried at full colour, then with fewer colour levels (which makes the PNG
+    /// compress much better), then smaller; the first combination that fits wins.
     static func logoData(_ url: URL?) async -> Data? {
         let candidates = LogoURL.candidates(url)
         var image: UIImage?
         for u in candidates { if let i = await ImageStore.shared.image(u) { image = i; break } }
         guard let image else { return nil }
-        for side in [44.0, 36.0, 28.0] {
-            let r = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: {
-                let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false; return f
-            }())
-            let png = r.pngData { _ in
-                let s = image.size
-                let k = min(side / max(s.width, 1), side / max(s.height, 1))
-                let w = s.width * k, h = s.height * k
-                image.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        for side in [44, 40, 36, 32, 28, 24, 20] {
+            for levels in [0, 8, 6, 4, 3] {
+                if let png = logoPNG(image, side: side, levels: levels), png.count <= 1_200 { return png }
             }
-            if png.count <= 1_200 { return png }
         }
         return nil
+    }
+
+    /// The logo centred in a `side` x `side` square, optionally with each colour channel reduced to `levels` steps (0 = unchanged).
+    private static func logoPNG(_ image: UIImage, side: Int, levels: Int) -> Data? {
+        let size = CGSize(width: side, height: side)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let drawn = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            let s = image.size
+            let k = min(size.width / max(s.width, 1), size.height / max(s.height, 1))
+            let w = s.width * k, h = s.height * k
+            image.draw(in: CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h))
+        }
+        guard levels > 1, let cg = drawn.cgImage else { return drawn.pngData() }
+        let bytesPerRow = side * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * side)
+        guard let ctx = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return drawn.pngData() }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+        let step = 255.0 / Double(levels - 1)
+        var i = 0
+        while i < pixels.count {
+            // Transparent pixels all become the same value; the rest snap to a few levels (alpha to fully opaque or clear).
+            if pixels[i + 3] < 96 {
+                pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 0
+            } else {
+                for c in 0..<3 {
+                    let v = Double(pixels[i + c]) / 255.0 * Double(pixels[i + 3] == 0 ? 1 : 255) / Double(pixels[i + 3])
+                    let snapped = (min(v, 1.0) * 255.0 / step).rounded() * step
+                    pixels[i + c] = UInt8(max(0, min(255, snapped)))
+                }
+                pixels[i + 3] = 255
+            }
+            i += 4
+        }
+        guard let out = ctx.makeImage() else { return drawn.pngData() }
+        return UIImage(cgImage: out).pngData()
     }
 
     static func content(for g: Game) -> ScoreActivityAttributes.ContentState {
