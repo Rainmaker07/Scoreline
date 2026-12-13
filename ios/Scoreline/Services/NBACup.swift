@@ -144,9 +144,16 @@ enum NBACup {
             if !games.isEmpty { knockout.append((round: name, games: games)) }
         }
         // Each group of five plays ten games.
-        let done = !groups.isEmpty && groups.allSatisfy { $0.games.filter { $0.state == .post }.count >= 10 }
+        var done = !groups.isEmpty && groups.allSatisfy { $0.games.filter { $0.state == .post }.count >= 10 }
+        // Once the quarterfinals are set, the teams playing them are the qualified teams (wild card tiebreakers
+        // are not guessed): everyone else is out.
+        var qualifiedTeams = qualified
+        if let qf = knockout.first(where: { $0.round == "Quarterfinals" }), !qf.games.isEmpty {
+            let ids = Set(qf.games.flatMap { [$0.home.id, $0.away.id] })
+            if ids.count >= 6 { qualifiedTeams = ids; done = true }
+        }
         _ = lastGroupGame
-        return NBACupData(year: year, groups: groups, knockout: knockout, qualified: qualified, groupStageDone: done)
+        return NBACupData(year: year, groups: groups, knockout: knockout, qualified: qualifiedTeams, groupStageDone: done)
     }
 
     private static func rankOrder(_ a: StandingRow, _ b: StandingRow) -> Bool {

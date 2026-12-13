@@ -1,13 +1,36 @@
 import SwiftUI
 
 struct NBACupView: View {
-    @State private var tab = 0
     @State private var openGame: Game?
+    @EnvironmentObject private var store: AppStore
+
+    var body: some View {
+        ScrollView {
+            NBACupContent(openGame: $openGame).padding(16)
+        }
+        .background(PageBackground(color: "1d428a"))
+        .navigationTitle("NBA Cup")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .sheet(item: $openGame) { g in
+            NavigationStack {
+                GameDetailView(game: g).navigationDestination(for: Route.self) { RouteView(route: $0) }
+            }
+            .presentationBackground { PageBackground(color: g.league.color) }
+            .environment(\.pageColor, g.league.color)
+            .environmentObject(store)
+        }
+    }
+}
+
+/// The Cup itself (header, Groups / Knockout, tables and games): the NBA page's third tab, and the old Cup screen.
+struct NBACupContent: View {
+    @Binding var openGame: Game?
+    @State private var tab = 0
     @EnvironmentObject private var store: AppStore
     private let year = ESPN.nbaCupYear()
 
     var body: some View {
-        ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     NBACupLogo(height: 48)
@@ -65,20 +88,6 @@ struct NBACupView: View {
                     }
                 }
             }
-            .padding(16)
-        }
-        .background(PageBackground(color: "1d428a"))
-        .navigationTitle("NBA Cup")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $openGame) { g in
-            NavigationStack {
-                GameDetailView(game: g).navigationDestination(for: Route.self) { RouteView(route: $0) }
-            }
-            .presentationBackground { PageBackground(color: g.league.color) }
-            .environment(\.pageColor, g.league.color)
-            .environmentObject(store)
-        }
     }
 }
 
@@ -90,6 +99,18 @@ private struct CupGroupTable: View {
 
     private let cols: [(String, String, CGFloat)] = [("wins", "W", 26), ("losses", "L", 26), ("pointsFor", "PF", 40),
                                                      ("pointsAgainst", "PA", 40), ("differential", "PD", 40)]
+
+    /// Provisional labels until the group stage is over; then qualified teams are Group Winner / Wild Card, the rest eliminated.
+    private func zoneFor(index i: Int, id: String) -> Zone? {
+        if final {
+            if qualified.contains(id) {
+                return i == 0 ? Zone(label: "Group Winner", color: Color(hex: "30d158")) : Zone(label: "Wild Card", color: Color(hex: "64d2ff"))
+            }
+            return Zone(label: "Eliminated", color: Color(hex: "ff453a"))
+        }
+        if i == 0 { return Zone(label: "Leading", color: Color(hex: "30d158")) }
+        return qualified.contains(id) ? Zone(label: "Wild Card race", color: Color(hex: "64d2ff")) : nil
+    }
 
     var body: some View {
         let favs = store.favoriteTeamIds("nba")
@@ -105,8 +126,7 @@ private struct CupGroupTable: View {
             .padding(.bottom, 6)
             ForEach(Array(group.rows.enumerated()), id: \.element.id) { i, r in
                 // Provisional labels until every group game has been played.
-                let zone: Zone? = i == 0 ? Zone(label: final ? "Group Winner" : "Leading", color: Color(hex: "30d158"))
-                    : (qualified.contains(r.id) ? Zone(label: final ? "Wild Card" : "Wild Card race", color: Color(hex: "64d2ff")) : nil)
+                let zone: Zone? = zoneFor(index: i, id: r.id)
                 if i > 0 { Divider().overlay(Theme.separator) }
                 NavigationLink(value: Route.team(leagueId: "nba", teamId: r.id)) {
                     HStack(spacing: 4) {

@@ -69,10 +69,13 @@ func shortForm(_ name: String) -> String {
     // Club short forms people actually use, before the initial rule.
     let known = ["Bayern München": "Bayern", "Mönchengladbach": "M'gladbach", "Borussia Mönchengladbach": "M'gladbach",
                  "Hapoel Be'er Sheva": "Hapoel B. Sheva", "Slovan Bratislava": "Slovan", "Dynamo Dresden": "Dynamo Dresden",
-                 "Inter D'Escaldes": "Inter Escaldes"]
+                 "Inter D'Escaldes": "Inter Escaldes", "Hamburger SV": "HSV"]
     if let k = known[name] { return k }
     let words = name.split(separator: " ").map(String.init)
     guard words.count > 1, let first = words.first?.first else { return name }
+    // Never turn "Hamburger SV" / "Hannover 96" into "H. SV" / "H. 96": a trailing acronym or number stays with the full name.
+    let rest = words.dropFirst()
+    if rest.allSatisfy({ $0.count <= 3 && $0.allSatisfy { $0.isUppercase || $0.isNumber } }) { return name }
     return "\(first). " + words.dropFirst().joined(separator: " ")
 }
 

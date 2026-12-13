@@ -57,26 +57,15 @@ struct LeaguePage: View {
         let firstTitle = league.isCup ? "Rounds" : league.isUEFA ? "League Phase" : "Standings"
         VStack(alignment: .leading, spacing: 18) {
             ScoresCard(league: league, refresh: refresh, openGame: $openGame)
-            if league.id == "nba" {
-                NavigationLink(value: Route.nbaCup) {
-                    HStack(spacing: 12) {
-                        NBACupLogo(height: 34)
-                        Text("NBA Cup").font(.headline)
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.secondary)
-                    }
-                    .card()
-                }
-                .buttonStyle(.plain)
-            }
             if !league.hasStandings {
                 // Friendlies: scores only.
                 EmptyView()
-            } else if league.hasStatLeaders || showBracket {
+            } else if league.hasStatLeaders || showBracket || league.id == "nba" {
                 Picker("", selection: $tab) {
                     Text(firstTitle).tag(0)
                     if showBracket { Text("Bracket").tag(2) }
                     if league.hasStatLeaders { Text("Stats").tag(1) }
+                    if league.id == "nba" { Text("NBA Cup").tag(3) }
                 }
                 .pickerStyle(.segmented)
             } else {
@@ -86,6 +75,8 @@ struct LeaguePage: View {
                 EmptyView()
             } else if tab == 2 && showBracket {
                 BracketSection(league: league, refresh: refresh)
+            } else if league.id == "nba" && tab == 3 {
+                NBACupContent(openGame: $openGame)
             } else if league.hasStatLeaders && tab == 1 {
                 LeadersSection(league: league, refresh: refresh)
             } else if league.isCup {
