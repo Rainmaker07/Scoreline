@@ -40,6 +40,21 @@ final class AppStore: ObservableObject {
         followedCompetitions = Set(Self.load("followedCompetitions") ?? [String]())
     }
 
+    /// Takes a value that arrived from iCloud (already stored in UserDefaults).
+    func applyRemote(_ key: String) {
+        switch key {
+        case "favorites": favorites = Self.load(key) ?? favorites
+        case "leagueOrder":
+            let order: [String] = Self.load(key) ?? leagueOrder
+            leagueOrder = order.filter { League.byId($0) != nil } + League.all.map(\.id).filter { !order.contains($0) }
+        case "hiddenLeagues": hiddenLeagues = Set(Self.load(key) ?? Array(hiddenLeagues))
+        case "newsHidden": newsHidden = Set(Self.load(key) ?? Array(newsHidden))
+        case "alertPrefs": alertPrefs = Self.load(key) ?? alertPrefs
+        case "followedCompetitions": followedCompetitions = Set(Self.load(key) ?? Array(followedCompetitions))
+        default: break
+        }
+    }
+
     var visibleLeagues: [League] {
         leagueOrder.compactMap(League.byId).filter { !hiddenLeagues.contains($0.id) }
     }
@@ -71,7 +86,10 @@ final class AppStore: ObservableObject {
     // MARK: Persistence
 
     private func save<T: Encodable>(_ value: T, _ key: String) {
-        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: key)
+            CloudSync.push(key, data)
+        }
     }
 
     private static func load<T: Decodable>(_ key: String) -> T? {

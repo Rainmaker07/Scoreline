@@ -6,13 +6,15 @@
 
 // App version, shown in Settings and the README. Bump both with every update:
 // MARKETING_VERSION for the release, CURRENT_PROJECT_VERSION (build) by one.
-MARKETING_VERSION = 1.9.21
-CURRENT_PROJECT_VERSION = 37
+MARKETING_VERSION = 1.9.22
+CURRENT_PROJECT_VERSION = 38
 
 PRODUCT_BUNDLE_IDENTIFIER = com.rainmaker07.scoreline
 // App Group shared by the app and the Live Activity / widget extension (register it in the developer portal).
 // If you change the bundle ID in Local.xcconfig, set APP_GROUP there too.
 APP_GROUP = group.com.rainmaker07.scoreline
+// iCloud container (Apple portal); change it in Local.xcconfig if the bundle ID is changed there.
+ICLOUD_CONTAINER = iCloud.com.rainmaker07.scoreline
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 

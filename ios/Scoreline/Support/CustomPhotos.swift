@@ -28,8 +28,8 @@ final class CustomPhotos: ObservableObject {
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
-    private var images: [String: UIImage] = [:]
-    private let dir: URL
+    var images: [String: UIImage] = [:]
+    let dir: URL
     private let defaultsKey = "customPhotos"
 
     private init() {
@@ -47,7 +47,7 @@ final class CustomPhotos: ObservableObject {
         return "\(kind.rawValue):\(folded)"
     }
 
-    private func fileName(_ key: String) -> URL {
+    func fileName(_ key: String) -> URL {
         // Stable across launches (hashValue is not): letters and digits only.
         let safe = key.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
         return dir.appendingPathComponent("\(safe).jpg")
@@ -78,13 +78,15 @@ final class CustomPhotos: ObservableObject {
         try? FileManager.default.removeItem(at: fileName(k))
         images[k] = nil
         entries[k] = nil
+        CloudPhotos.markRemoved(k)
         persist()
     }
 
     var sorted: [Entry] { entries.values.sorted { ($0.kind.rawValue, $0.name) < ($1.kind.rawValue, $1.name) } }
 
-    private func persist() {
+    func persist() {
         if let data = try? JSONEncoder().encode(Array(entries.values)) { UserDefaults.standard.set(data, forKey: defaultsKey) }
+        CloudPhotos.changed()
     }
 }
 

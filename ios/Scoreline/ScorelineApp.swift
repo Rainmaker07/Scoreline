@@ -8,6 +8,7 @@ struct ScorelineApp: App {
         // Generous image cache so team logos and flags survive relaunches.
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         CrashLog.install()
+        CloudSync.start()
         // Navigation bar: see-through over the page colour at the top, dark blur when scrolled.
         let edge = UINavigationBarAppearance()
         edge.configureWithTransparentBackground()
