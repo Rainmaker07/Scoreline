@@ -1,0 +1,271 @@
+import SwiftUI
+import UIKit
+import WidgetKit
+
+/// One game of a followed team, as the widget shows it.
+struct WidgetGame: Identifiable {
+    let id: String
+    let leagueId: String
+    let state: Int            // 0 upcoming, 1 live, 2 finished
+    let date: Date
+    let status: String
+    let leftAbbr: String, rightAbbr: String
+    let leftScore: String, rightScore: String
+    let leftLogo: UIImage?, rightLogo: UIImage?
+    var link: URL? { URL(string: "scoreline://game/\(leagueId)/\(id)") }
+}
+
+struct FavouritesEntry: TimelineEntry {
+    let date: Date
+    let games: [WidgetGame]
+    let hasFavorites: Bool
+}
+
+private struct ScoreboardResponse: Decodable {
+    struct Team: Decodable { let id: String?; let abbreviation: String?; let logo: String? }
+    struct Competitor: Decodable { let homeAway: String?; let score: String?; let team: Team? }
+    struct Competition: Decodable { let competitors: [Competitor]? }
+    struct StatusType: Decodable { let state: String?; let shortDetail: String? }
+    struct Status: Decodable { let type: StatusType? }
+    struct Event: Decodable { let id: String; let date: String?; let status: Status?; let competitions: [Competition]? }
+    let events: [Event]?
+}
+
+struct FavouritesProvider: TimelineProvider {
+    func placeholder(in context: Context) -> FavouritesEntry { FavouritesEntry(date: Date(), games: [], hasFavorites: true) }
+
+    func getSnapshot(in context: Context, completion: @escaping (FavouritesEntry) -> Void) {
+        Task { completion(await load()) }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<FavouritesEntry>) -> Void) {
+        Task {
+            let entry = await load()
+            let live = entry.games.contains { $0.state == 1 }
+            let soon = entry.games.contains { $0.state == 0 && $0.date.timeIntervalSinceNow < 3600 }
+            let next = Date().addingTimeInterval(live || soon ? 5 * 60 : 30 * 60)
+            completion(Timeline(entries: [entry], policy: .after(next)))
+        }
+    }
+
+    private static let isoParser: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm'Z'"
+        return f
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd"
+        return f
+    }()
+
+    private func load() async -> FavouritesEntry {
+        let favs = Array(WidgetShare.load().prefix(12))
+        if favs.isEmpty { return FavouritesEntry(date: Date(), games: [], hasFavorites: false) }
+        let paths = Array(Set(favs.map(\.espn))).prefix(4)
+        let days = (-1...5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
+        var events: [String: [(path: String, ev: ScoreboardResponse.Event)]] = [:]
+        await withTaskGroup(of: (String, [ScoreboardResponse.Event]).self) { group in
+            for path in paths {
+                for day in days {
+                    group.addTask { (path, await Self.fetch(path: path, day: day)) }
+                }
+            }
+            for await (path, list) in group {
+                for e in list { events[path, default: []].append((path, e)) }
+            }
+        }
+        var picked: [(Int, Date, WidgetGame)] = []
+        var seen = Set<String>()
+        for fav in favs {
+            guard let list = events[fav.espn] else { continue }
+            let mine = list.filter { item in
+                (item.ev.competitions?.first?.competitors ?? []).contains { $0.team?.id == fav.teamId }
+            }
+            let parsed = mine.compactMap { Self.parse($0.ev, fav: fav) }
+            let live = parsed.filter { $0.state == 1 }
+            let upcoming = parsed.filter { $0.state == 0 }.sorted { $0.date < $1.date }
+            let done = parsed.filter { $0.state == 2 }.sorted { $0.date > $1.date }
+            guard let g = live.first ?? upcoming.first ?? done.first else { continue }
+            if seen.insert(g.leagueId + g.id).inserted {
+                picked.append((g.state == 1 ? 0 : g.state == 0 ? 1 : 2, g.date, g))
+            }
+        }
+        picked.sort { (x: (Int, Date, WidgetGame), y: (Int, Date, WidgetGame)) -> Bool in
+            if x.0 != y.0 { return x.0 < y.0 }
+            return x.0 == 2 ? x.1 > y.1 : x.1 < y.1
+        }
+        let games = Array(picked.prefix(4).map(\.2))
+        return FavouritesEntry(date: Date(), games: games, hasFavorites: true)
+    }
+
+    private static func fetch(path: String, day: Date) async -> [ScoreboardResponse.Event] {
+        let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/\(path)/scoreboard?dates=\(dayFormatter.string(from: day))")!
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 12
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let r = try? JSONDecoder().decode(ScoreboardResponse.self, from: data) else { return [] }
+        return r.events ?? []
+    }
+
+    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite) -> WidgetGame? {
+        guard let comps = ev.competitions?.first?.competitors, comps.count == 2,
+              let me = comps.first(where: { $0.team?.id == fav.teamId }),
+              let other = comps.first(where: { $0.team?.id != fav.teamId }) else { return nil }
+        let state: Int
+        switch ev.status?.type?.state {
+        case "in": state = 1
+        case "post": state = 2
+        default: state = 0
+        }
+        let date = ev.date.flatMap { isoParser.date(from: $0) } ?? Date()
+        let status: String
+        if state == 0 {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "de_DE")
+            f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "E, d. MMM HH:mm"
+            status = f.string(from: date)
+        } else {
+            status = ev.status?.type?.shortDetail ?? (state == 1 ? "Live" : "Final")
+        }
+        // Football lists the home side first, US sports the away side.
+        let soccer = fav.espn.hasPrefix("soccer")
+        let myHome = me.homeAway == "home"
+        let myLeft = soccer ? myHome : !myHome
+        let myScore = state == 0 ? "" : (me.score ?? "0")
+        let otherScore = state == 0 ? "" : (other.score ?? "0")
+        let myLogo = SharedStore.logo(file: fav.logoFile)
+        let otherLogo = logo(other.team?.logo)
+        let otherAbbr = other.team?.abbreviation ?? "—"
+        return WidgetGame(
+            id: ev.id, leagueId: fav.leagueId, state: state, date: date, status: status,
+            leftAbbr: myLeft ? fav.abbr : otherAbbr, rightAbbr: myLeft ? otherAbbr : fav.abbr,
+            leftScore: myLeft ? myScore : otherScore, rightScore: myLeft ? otherScore : myScore,
+            leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo)
+    }
+
+    /// Opponent logos are cached in the App Group folder after the first download.
+    private static func logo(_ urlString: String?) -> UIImage? {
+        guard let s = urlString, let url = URL(string: s) else { return nil }
+        let name = SharedStore.logoName(for: url)
+        if let img = SharedStore.logo(file: name) { return img }
+        guard let data = try? Data(contentsOf: url), let img = UIImage(data: data) else { return nil }
+        let side: CGFloat = 120
+        let scale = min(1, side / max(img.size.width, img.size.height))
+        let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
+        let small = UIGraphicsImageRenderer(size: size).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        if let png = small.pngData() { _ = SharedStore.saveLogo(png, name: name) }
+        return small
+    }
+}
+
+private struct TeamMark: View {
+    let image: UIImage?
+    let abbr: String
+    let size: CGFloat
+    var body: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFit().frame(width: size, height: size)
+        } else {
+            Text(abbr).font(.system(size: size * 0.4, weight: .heavy)).minimumScaleFactor(0.5)
+                .frame(width: size, height: size).background(Circle().fill(.white.opacity(0.15)))
+        }
+    }
+}
+
+private struct GameRow: View {
+    let game: WidgetGame
+    var body: some View {
+        HStack(spacing: 6) {
+            TeamMark(image: game.leftLogo, abbr: game.leftAbbr, size: 26)
+            Text(game.leftAbbr).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            VStack(spacing: 0) {
+                if game.state == 0 {
+                    Text(game.status).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                } else {
+                    Text("\(game.leftScore) – \(game.rightScore)").font(.headline.weight(.heavy)).monospacedDigit()
+                    Text(game.status).font(.caption2).foregroundStyle(game.state == 1 ? .green : .secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(game.rightAbbr).font(.subheadline.weight(.semibold)).lineLimit(1)
+            TeamMark(image: game.rightLogo, abbr: game.rightAbbr, size: 26)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+struct FavouritesView: View {
+    let entry: FavouritesEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if !entry.hasFavorites {
+                message("Follow a team in Scoreline to see its games here.")
+            } else if entry.games.isEmpty {
+                message("No games found for your teams.")
+            } else {
+                content
+            }
+        }
+        .containerBackground(for: .widget) { Color.black }
+        .widgetURL(entry.games.first?.link)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch family {
+        case .accessoryInline:
+            if let g = entry.games.first { Text("\(g.leftAbbr) \(g.leftScore)–\(g.rightScore) \(g.rightAbbr)") }
+        case .accessoryRectangular:
+            if let g = entry.games.first {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(g.leftAbbr)  \(g.state == 0 ? "vs" : "\(g.leftScore)–\(g.rightScore)")  \(g.rightAbbr)").font(.headline)
+                    Text(g.status).font(.caption)
+                }
+            }
+        case .systemSmall:
+            if let g = entry.games.first {
+                VStack(spacing: 6) {
+                    HStack {
+                        TeamMark(image: g.leftLogo, abbr: g.leftAbbr, size: 38)
+                        Spacer()
+                        TeamMark(image: g.rightLogo, abbr: g.rightAbbr, size: 38)
+                    }
+                    HStack {
+                        Text(g.leftAbbr).font(.caption.weight(.bold))
+                        Spacer()
+                        Text(g.rightAbbr).font(.caption.weight(.bold))
+                    }
+                    Text(g.state == 0 ? g.status : "\(g.leftScore) – \(g.rightScore)")
+                        .font(.title3.weight(.heavy)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                    if g.state != 0 { Text(g.status).font(.caption2).foregroundStyle(g.state == 1 ? .green : .secondary) }
+                }.foregroundStyle(.white)
+            }
+        case .systemLarge:
+            VStack(spacing: 12) { ForEach(entry.games.prefix(4)) { g in Link(destination: g.link ?? URL(string: "scoreline://")!) { GameRow(game: g) } } }
+        default:
+            VStack(spacing: 10) { ForEach(entry.games.prefix(3)) { g in Link(destination: g.link ?? URL(string: "scoreline://")!) { GameRow(game: g) } } }
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(.white).multilineTextAlignment(.center)
+    }
+}
+
+struct FavouritesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "FavouritesWidget", provider: FavouritesProvider()) { entry in
+            FavouritesView(entry: entry)
+        }
+        .configurationDisplayName("My teams")
+        .description("Live scores, the next game or the last result of the teams you follow.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+    }
+}

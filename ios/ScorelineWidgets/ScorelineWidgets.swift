@@ -6,6 +6,7 @@ import WidgetKit
 struct ScorelineWidgetsBundle: WidgetBundle {
     var body: some Widget {
         ScoreLiveActivity()
+        FavouritesWidget()
     }
 }
 

@@ -33,6 +33,7 @@ struct ScorelineApp: App {
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
                     await AlertEngine.shared.refreshAuthorization()
+                    await WidgetSync.refresh()
                     // While the app is open: check followed games every minute.
                     while !Task.isCancelled {
                         await AlertEngine.shared.refresh()
