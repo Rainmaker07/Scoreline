@@ -221,8 +221,22 @@ final class AlertEngine: ObservableObject {
         // The Live Activity can't download images: small PNGs travel with it.
         a.homeLogo = await logoData(g.home.logo)
         a.awayLogo = await logoData(g.away.logo)
+        // With the App Group the extension reads full-size logo files instead.
+        a.homeLogoFile = await shareLogo(g.home.logo)
+        a.awayLogoFile = await shareLogo(g.away.logo)
         a.countsUp = g.league.family == .soccer
         return a
+    }
+
+    /// Saves a 160 px copy of the logo in the shared App Group folder; returns its file name (nil without the App Group).
+    static func shareLogo(_ url: URL?) async -> String? {
+        guard let url, let dir = SharedStore.directory else { return nil }
+        let name = SharedStore.logoName(for: url)
+        if FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { return name }
+        var image: UIImage?
+        for u in LogoURL.candidates(url) { if let i = await ImageStore.shared.image(u) { image = i; break } }
+        guard let image, let png = logoPNG(image, side: 160, levels: 0), SharedStore.saveLogo(png, name: name) else { return nil }
+        return name
     }
 
     /// A logo shrunk to a small PNG (under ~1.2 KB, so the activity stays within its size limit).

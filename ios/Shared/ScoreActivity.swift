@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import UIKit
 
 /// A live game on the Lock Screen / Dynamic Island. Shared by the app and the
 /// widget extension. Designed so a future push server can send the same
@@ -35,10 +36,47 @@ struct ScoreActivityAttributes: ActivityAttributes {
     /// Small PNG logos (the Live Activity can't download images itself); nil = letter circle.
     var homeLogo: Data? = nil
     var awayLogo: Data? = nil
+    /// Full-size logo files in the shared App Group folder (see `SharedStore`); preferred over the small attached PNGs.
+    var homeLogoFile: String? = nil
+    var awayLogoFile: String? = nil
     /// Kick-off / tip-off time and the period length, so the clock can keep counting
     /// between updates (football: minutes since kick-off).
     var countsUp: Bool = false
 
     /// Opens the game in the app.
     var deepLink: URL? { URL(string: "scoreline://game/\(leagueId)/\(gameId)") }
+
+    /// The shared full-size logo when it is there, else the small attached one.
+    var homeLogoImage: UIImage? { SharedStore.logo(file: homeLogoFile) ?? homeLogo.flatMap { UIImage(data: $0) } }
+    var awayLogoImage: UIImage? { SharedStore.logo(file: awayLogoFile) ?? awayLogo.flatMap { UIImage(data: $0) } }
+}
+
+/// Files shared between the app and the Live Activity / widget extension through the App Group.
+/// The group id comes from the "AppGroup" key in each target's Info.plist (build setting APP_GROUP).
+enum SharedStore {
+    static var groupID: String? { Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String }
+
+    static var directory: URL? {
+        guard let id = groupID, !id.isEmpty, let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) else { return nil }
+        let dir = base.appendingPathComponent("Shared", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// Stable file name for a logo URL.
+    static func logoName(for url: URL) -> String {
+        var h: UInt64 = 14_695_981_039_346_656_037
+        for b in url.absoluteString.utf8 { h = (h ^ UInt64(b)) &* 1_099_511_628_211 }
+        return String(format: "logo-%016llx.png", h)
+    }
+
+    static func saveLogo(_ data: Data, name: String) -> Bool {
+        guard let dir = directory else { return false }
+        return (try? data.write(to: dir.appendingPathComponent(name), options: .atomic)) != nil
+    }
+
+    static func logo(file: String?) -> UIImage? {
+        guard let file, let dir = directory else { return nil }
+        return UIImage(contentsOfFile: dir.appendingPathComponent(file).path)
+    }
 }

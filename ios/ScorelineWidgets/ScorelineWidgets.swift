@@ -45,7 +45,7 @@ struct ScoreLiveActivity: Widget {
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
-                    if let d = a.homeFirst ? a.homeLogo : a.awayLogo, let img = UIImage(data: d) {
+                    if let img = a.homeFirst ? a.homeLogoImage : a.awayLogoImage {
                         Image(uiImage: img).resizable().scaledToFit().frame(width: 18, height: 18)
                     }
                     Text(left.1).font(.caption.weight(.bold)).monospacedDigit()
@@ -53,7 +53,7 @@ struct ScoreLiveActivity: Widget {
             } compactTrailing: {
                 HStack(spacing: 4) {
                     Text(right.1).font(.caption.weight(.bold)).monospacedDigit()
-                    if let d = a.homeFirst ? a.awayLogo : a.homeLogo, let img = UIImage(data: d) {
+                    if let img = a.homeFirst ? a.awayLogoImage : a.homeLogoImage {
                         Image(uiImage: img).resizable().scaledToFit().frame(width: 18, height: 18)
                     }
                 }
@@ -72,8 +72,8 @@ private struct LockScreenScore: View {
 
     var body: some View {
         let a = attributes
-        let left = a.homeFirst ? (a.homeName, a.homeAbbr, a.homeColor, state.homeScore, a.homeLogo) : (a.awayName, a.awayAbbr, a.awayColor, state.awayScore, a.awayLogo)
-        let right = a.homeFirst ? (a.awayName, a.awayAbbr, a.awayColor, state.awayScore, a.awayLogo) : (a.homeName, a.homeAbbr, a.homeColor, state.homeScore, a.homeLogo)
+        let left = a.homeFirst ? (a.homeName, a.homeAbbr, a.homeColor, state.homeScore, a.homeLogoImage) : (a.awayName, a.awayAbbr, a.awayColor, state.awayScore, a.awayLogoImage)
+        let right = a.homeFirst ? (a.awayName, a.awayAbbr, a.awayColor, state.awayScore, a.awayLogoImage) : (a.homeName, a.homeAbbr, a.homeColor, state.homeScore, a.homeLogoImage)
         VStack(spacing: 8) {
             HStack {
                 Text(a.leagueName).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
@@ -112,9 +112,9 @@ private struct LockScreenScore: View {
         .padding(14)
     }
 
-    private func team(_ name: String, _ abbr: String, _ color: String, _ logo: Data?) -> some View {
+    private func team(_ name: String, _ abbr: String, _ color: String, _ logo: UIImage?) -> some View {
         VStack(spacing: 4) {
-            if let logo, let img = UIImage(data: logo) {
+            if let img = logo {
                 Image(uiImage: img).resizable().scaledToFit().frame(width: 44, height: 44)
             } else {
                 Text(abbr)

@@ -6,10 +6,13 @@
 
 // App version, shown in Settings and the README. Bump both with every update:
 // MARKETING_VERSION for the release, CURRENT_PROJECT_VERSION (build) by one.
-MARKETING_VERSION = 1.9.20
-CURRENT_PROJECT_VERSION = 36
+MARKETING_VERSION = 1.9.21
+CURRENT_PROJECT_VERSION = 37
 
 PRODUCT_BUNDLE_IDENTIFIER = com.rainmaker07.scoreline
+// App Group shared by the app and the Live Activity / widget extension (register it in the developer portal).
+// If you change the bundle ID in Local.xcconfig, set APP_GROUP there too.
+APP_GROUP = group.com.rainmaker07.scoreline
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 
