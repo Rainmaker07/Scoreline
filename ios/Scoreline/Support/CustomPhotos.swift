@@ -27,7 +27,7 @@ final class CustomPhotos: ObservableObject {
         var id: String { CustomPhotos.key(kind, name) }
     }
 
-    @Published private(set) var entries: [String: Entry] = [:]
+    @Published var entries: [String: Entry] = [:]
     var images: [String: UIImage] = [:]
     let dir: URL
     private let defaultsKey = "customPhotos"

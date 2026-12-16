@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.22 (build 38)**. The installed version is shown under Settings → About.
+**Version 1.9.23 (build 39)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -84,6 +84,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.20 (36) | TestFlight workflow builds with Xcode 26 (required by App Store Connect); no app changes |
 | 1.9.21 (37) | App Group (`group.com.rainmaker07.scoreline`) shared by the app and the Live Activity: full-size team logos in the Live Activity instead of tiny ones; first step of the paid-account features (iCloud sync, widgets, push server follow) |
 | 1.9.22 (38) | iCloud sync: favourites, league order, hidden leagues, news and alert settings through the iCloud key-value store; custom photos through iCloud Documents (same Apple ID on every device) |
+| 1.9.23 (39) | Build fix for iCloud sync (1.9.22 did not compile) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
