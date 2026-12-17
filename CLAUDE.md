@@ -41,7 +41,7 @@ below is what a fresh session needs; the README covers features for users.
 
 - `Scoreline/Services/`: data and logic. `ESPN.swift`, `ESPNTeams.swift` (ESPN site/v2: scoreboard
   day by day because ranges fail, summary, standings, common/v3 byathlete, news), `OpenLiga.swift`
-  (3. Liga), `BBL.swift`, `Tennis.swift`, `Cycling*.swift`, `Biathlon.swift`, `Brackets.swift`,
+  (3. Liga), `BBL.swift`, `Tennis.swift`, `Cycling*.swift`, `Brackets.swift`,
   `News.swift`, `APIFootball.swift`, `FotMob*.swift` (switched off), `Wiki*.swift`, `ClubNames.swift`,
   `TeamLeaders.swift`, `RugbyStats.swift`, `Alerts.swift`, `Leagues.swift` (the league table).
 - `Scoreline/Views/`: SwiftUI screens (`RootView` has the switcher, settings, routing; `ScoresView`
@@ -56,11 +56,11 @@ below is what a fresh session needs; the README covers features for users.
 ## App patterns
 
 - **League model:** `League` has `family` (`Family`: basketball, baseball, soccer, rugby, tennis,
-  cycling, biathlon) and `provider` (`espn, bbl, tennis, cycling, openliga, biathlon`). New league =
+  cycling) and `provider` (`espn, bbl, tennis, cycling, openliga, f1, darts`). New league =
   entry in `League.all`, plus `pillShort`, plus any provider switch (`RootView` status switch,
   `ESPN.scoreboard/standings/leaders` intercepts). `isNationalTeams` ids: wc, euro, unl, friendly
   (own "National Teams" group); `hasStandings` is false for friendlies; `isTeamSport` excludes
-  tennis, cycling and biathlon.
+  tennis, cycling, F1 and darts.
 - **Loading:** `Loader(id:poll:load:content:)` is stale-while-revalidate. `HTTP.shared.json(url,
   maxAge:)` caches memory + disk and falls back offline. `GameFeed.days` fetches many days
   (8 concurrent, retry once). `LockedCache` is the thread-safe dictionary.
