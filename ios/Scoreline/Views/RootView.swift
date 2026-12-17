@@ -175,8 +175,6 @@ struct RootView: View {
                 TennisView(refresh: refresh)
             case .cycling:
                 CyclingView(refresh: refresh)
-            case .biathlon:
-                BiathlonView(refresh: refresh)
             case .motorsport:
                 F1View(refresh: refresh)
             case .darts:
@@ -417,8 +415,6 @@ struct LeagueStatusText: View {
             return CyclingService.statusLine()
         case .openliga:
             return await OpenLiga.status(league)
-        case .biathlon:
-            return await Biathlon.status()
         case .f1:
             return await F1.status()
         case .darts:
@@ -589,7 +585,7 @@ struct SettingsView: View {
                     Text("Scores, standings and stats: ESPN")
                     Text("Advanced football stats: API-Football (your key)")
                     Text("3. Liga: OpenLigaDB · Formula 1: Jolpica")
-                    Text("Biathlon and darts: Wikipedia (CC BY-SA)")
+                    Text("Darts: Wikipedia (CC BY-SA)")
                     Text("easyCredit BBL: easycredit-bbl.de")
                     Text("Grand Tours and logos: Wikipedia (CC BY-SA)")
                 }

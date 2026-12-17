@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.26 (build 42)**. The installed version is shown under Settings → About.
+**Version 1.9.27 (build 43)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -13,7 +13,6 @@ A native SwiftUI score tracker styled after Apple Sports.
 | World Cup, EURO, Nations League, friendlies | National Teams group with scores, groups and knockout brackets |
 | Formula 1 | Apple Sports style rankings (driver photos with flags, team logos, wins, points), status card with the next race or the last podium, calendar with the weekend schedule, race / sprint / qualifying results; every driver, team and race opens a page (season results, career, team history). Jolpica API, photos and logos from Wikipedia; no live timing |
 | PDC darts | Order of Merit ranking with player photos, major events with draws and results; every player name opens a player page (picture, ranking, his rows in the events, Wikipedia text). From Wikipedia; not live |
-| Biathlon World Cup | Season calendar, results and standings from Wikipedia (the IBU results service refuses apps with HTTP 401, so there are no live results) |
 | Champions League, Europa League, Conference League | The same, with league-phase tables (Round of 16 / knockout play-offs / eliminated) |
 | DFB-Pokal, FA Cup | Results and fixtures by round, including penalties |
 | Premiership Rugby | Live scores, scoring events (tries, conversions, penalties), lineups, table with bonus points and play-off zone |
@@ -88,6 +87,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.24 (40) | Home Screen and Lock Screen widget "My teams" (small, medium, large, lock screen rectangular and inline): live score, next game or last result of the teams you follow |
 | 1.9.25 (41) | Push server groundwork (Cloudflare Worker + APNs: Live Activity updates and goal / kick-off / half-time / final alerts while the app is closed; goes live once the server address is set); widget: club names in their own language instead of abbreviations, followed 3. Liga and BBL teams |
 | 1.9.26 (42) | Push server switched on: the app registers with it, Live Activities update by push and alerts arrive with the app closed (ESPN leagues) |
+| 1.9.27 (43) | Push server also covers 3. Liga (OpenLigaDB) and the BBL (Live Activity updates and alerts with the app closed); biathlon removed completely; darts redesigned (hero card, top-10 Order of Merit with flags and "show all", event tiles, round chips and score cards on event pages) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

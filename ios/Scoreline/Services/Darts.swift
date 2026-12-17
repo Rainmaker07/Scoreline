@@ -74,6 +74,36 @@ enum Darts {
         let value: String
         /// Column heading of the value ("Prize money").
         var valueTitle = ""
+        /// Three-letter country code ("ENG") when the source gives one.
+        var country = ""
+    }
+
+    /// "2027" from "2027 PDC World Darts Championship"; "Current" for undated article titles.
+    static func year(_ e: Event) -> String {
+        let y = String(e.title.prefix(4))
+        return y.allSatisfy(\.isNumber) ? y : "Current"
+    }
+
+    /// Flag emoji for a three-letter country code (England, Scotland, Wales and Northern Ireland get their own flags).
+    static func flag(_ code: String) -> String {
+        let sub: [String: String] = ["ENG": "gbeng", "SCO": "gbsct", "WAL": "gbwls"]
+        if let tag = sub[code.uppercased()] {
+            var out = "\u{1F3F4}"
+            for ch in tag.unicodeScalars { out.unicodeScalars.append(UnicodeScalar(0xE0000 + ch.value)!) }
+            out.unicodeScalars.append(UnicodeScalar(0xE007F)!)
+            return out
+        }
+        let iso: [String: String] = [
+            "NED": "NL", "GER": "DE", "BEL": "BE", "AUS": "AU", "AUT": "AT", "CAN": "CA", "DEN": "DK", "ESP": "ES", "FRA": "FR",
+            "HKG": "HK", "IRL": "IE", "NIR": "GB", "ITA": "IT", "JPN": "JP", "LAT": "LV", "LTU": "LT", "NZL": "NZ", "POL": "PL",
+            "POR": "PT", "RSA": "ZA", "SWE": "SE", "SUI": "CH", "USA": "US", "CZE": "CZ", "HUN": "HU", "FIN": "FI", "NOR": "NO",
+            "PHI": "PH", "SGP": "SG", "SIN": "SG", "CHN": "CN", "KOR": "KR", "GRE": "GR", "CRO": "HR", "SLO": "SI", "SVK": "SK",
+            "ROU": "RO", "ISR": "IL", "UAE": "AE", "TUR": "TR", "BRA": "BR", "ARG": "AR", "MEX": "MX", "IND": "IN", "THA": "TH",
+            "MAS": "MY", "GIB": "GI", "SRB": "RS", "UKR": "UA", "BUL": "BG", "EST": "EE", "LUX": "LU", "GBR": "GB", "TPE": "TW",
+            "CYP": "CY", "MLT": "MT", "ISL": "IS", "COL": "CO", "CHI": "CL", "URU": "UY", "ZIM": "ZW", "NAM": "NA", "UGA": "UG",
+        ]
+        guard let two = iso[code.uppercased()] else { return "🎯" }
+        return two.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }.map { String($0) }.joined()
     }
 
     /// One place a player shows up in the loaded events: "UK Open · Round of 32: 6–3 …".
@@ -180,7 +210,7 @@ enum Darts {
                     let name = clean(ns.substring(with: m.range(at: 1)))
                     let country = ns.substring(with: m.range(at: 2))
                     guard looksLikePlayer(name) else { continue }
-                    rows.append(RankRow(rank: "\(rows.count + 1)", name: name, value: country, valueTitle: "Country"))
+                    rows.append(RankRow(rank: "\(rows.count + 1)", name: name, value: country, valueTitle: "Country", country: country))
                 }
                 if rows.count >= 8 { return rows }
             }

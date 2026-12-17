@@ -217,11 +217,6 @@ enum DataChecks {
             }
             return out.isEmpty ? "no recent games" : out.joined(separator: " || ")
         }
-        add("Biathlon", "Season tables (Wikipedia)") {
-            let wiki = try await Biathlon.wikiSections()
-            try dcExpect(wiki.contains { !$0.tables.isEmpty }, "no tables in \(Biathlon.wikiTitle)")
-            return "\(wiki.count) sections in \(Biathlon.wikiTitle)"
-        }
         add("Push server", "Cloudflare Worker reachable") {
             guard let host = RemoteAlertBackend.shared.host, let url = URL(string: "https://\(host)/") else { return "not set up yet (PUSH_HOST is empty)" }
             let text = try await HTTP.shared.text(url, maxAge: 0)
@@ -701,9 +696,9 @@ enum DataChecks {
             return out.joined(separator: " || ")
         }
         add("News", "Web feeds") {
-            // Tennis, cycling, biathlon, 3. Liga and BBL news (RSS). BBL may be empty: its feed is filtered by club names.
+            // Tennis, cycling, 3. Liga and BBL news (RSS). BBL may be empty: its feed is filtered by club names.
             var parts: [String] = []
-            for id in ["atp", "cycling", "biathlon", "bl3", "bbl"] {
+            for id in ["atp", "cycling", "bl3", "bbl"] {
                 let l = dcLeague(id)
                 let list = await News.leagueNews(l, limit: 15)
                 let withImage = list.filter { $0.image != nil }.count

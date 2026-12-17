@@ -65,8 +65,6 @@ enum News {
         "cycling": FeedSet(english: [Feed(source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/cycling/rss.xml"),
                                      Feed(source: "The Guardian", url: "https://www.theguardian.com/sport/cycling/rss"),
                                      Feed(source: "VeloNews", url: "https://velo.outsideonline.com/feed/")]),
-        "biathlon": FeedSet(english: [Feed(source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/winter-sports/rss.xml", keywords: ["biathl"])],
-                            fallback: [Feed(source: "Sportschau", url: "https://www.sportschau.de/wintersport/biathlon/index~rss2.xml")]),
         "bl3": FeedSet(fallback: [Feed(source: "kicker", url: "https://newsfeed.kicker.de/news/3-liga")]),
         "bbl": FeedSet(fallback: [Feed(source: "Sportschau", url: "https://www.sportschau.de/basketball/index~rss2.xml",
                                        keywords: ["BBL", "Basketball-Bundesliga", "Alba", "Bayern München", "Ulm", "Bamberg", "Würzburg", "Chemnitz",

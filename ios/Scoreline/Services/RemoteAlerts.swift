@@ -50,6 +50,17 @@ final class RemoteAlertBackend: AlertBackend {
         return text[open.upperBound..<close.lowerBound] == "development" ? "sandbox" : "production"
     }
 
+    /// Where the push server reads a league from: the ESPN path, "openliga/bl3" or "bbl/bbl"; nil = not covered.
+    static func path(for league: League?) -> String? {
+        guard let l = league else { return nil }
+        switch l.provider {
+        case .espn: return l.espn
+        case .openliga: return "openliga/\(l.id)"
+        case .bbl: return "bbl/bbl"
+        default: return nil
+        }
+    }
+
     private var deviceToken: String? { UserDefaults.standard.string(forKey: tokenKey) }
 
     func register(deviceToken: Data) async {
@@ -64,7 +75,7 @@ final class RemoteAlertBackend: AlertBackend {
         struct Body: Codable { let token: String; let env: String; let subs: [Sub] }
         let subs: [Sub] = subscriptions.compactMap { s in
             guard s.kind == .team || s.kind == .competition,
-                  let l = League.byId(s.leagueId), l.provider == .espn, let path = l.espn else { return nil }
+                  let path = Self.path(for: League.byId(s.leagueId)) else { return nil }
             return Sub(kind: s.kind.rawValue, leagueId: s.leagueId, entityId: s.entityId, name: s.name, espn: path, prefs: s.prefs)
         }.sorted { ($0.leagueId, $0.entityId) < ($1.leagueId, $1.entityId) }
         let body = Body(token: token, env: Self.environment, subs: subs)
@@ -80,7 +91,7 @@ final class RemoteAlertBackend: AlertBackend {
     }
 
     func liveActivityStarted(gameId: String, leagueId: String, pushToken: Data?) async {
-        guard isConfigured, let pushToken, let l = League.byId(leagueId), l.provider == .espn, let path = l.espn else { return }
+        guard isConfigured, let pushToken, let path = Self.path(for: League.byId(leagueId)) else { return }
         struct Body: Codable { let gameId: String; let leagueId: String; let espn: String; let pushToken: String; let env: String }
         let hex = pushToken.map { String(format: "%02x", $0) }.joined()
         guard let data = try? JSONEncoder().encode(Body(gameId: gameId, leagueId: leagueId, espn: path, pushToken: hex, env: Self.environment)) else { return }

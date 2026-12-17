@@ -113,7 +113,7 @@ final class AlertEngine: ObservableObject {
         for (game, prefs) in games {
             let key = "\(game.state.rawValue)|\(game.home.score ?? "")|\(game.away.score ?? "")|\(game.statusText)"
             // The push server sends these alerts for ESPN leagues once it is registered.
-            let pushed = backend.deliversRemotely && game.league.provider == .espn
+            let pushed = backend.deliversRemotely && RemoteAlertBackend.path(for: game.league) != nil
             if let old = snapshot[game.id], old != key, authorized, !pushed {
                 notifyChanges(game: game, old: old, prefs: prefs)
             }

@@ -3,7 +3,8 @@
 // Every minute the Worker reads the ESPN scoreboards of the followed leagues and sends APNs pushes:
 // Live Activity updates / ends, and alerts (kick-off, goals, half-time, final).
 
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
+import { loadGames } from "./sources.js";
+
 const MAX_SUBREQUESTS = 45; // the free plan allows 50 per invocation
 
 export default {
@@ -79,39 +80,8 @@ async function tick(env) {
   }
 }
 
-async function scoreboard(path, date, budget) {
-  budget.left--;
-  const q = date ? `?dates=${date}` : "";
-  const r = await fetch(`${ESPN}/${path}/scoreboard${q}`, { cf: { cacheTtl: 20 } });
-  if (!r.ok) return [];
-  const d = await r.json();
-  return d.events || [];
-}
-
-function parseEvent(e) {
-  const comp = (e.competitions || [])[0] || {};
-  const cs = comp.competitors || [];
-  const side = (c) => c && {
-    id: String(c.team?.id ?? c.id ?? ""),
-    name: c.team?.shortDisplayName || c.team?.name || c.team?.displayName || "",
-    abbr: c.team?.abbreviation || "",
-    score: c.score ?? "0",
-  };
-  const home = side(cs.find((c) => c.homeAway === "home") || cs[0]);
-  const away = side(cs.find((c) => c.homeAway === "away") || cs[1]);
-  if (!home || !away) return null;
-  const t = (comp.status || e.status || {}).type || {};
-  const state = t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
-  return { id: String(e.id), date: Date.parse(e.date) || 0, state, status: t.shortDetail || t.detail || "", home, away };
-}
-
 async function handleLeague(env, path, budget, now) {
-  let events = await scoreboard(path, null, budget);
-  if (new Date().getUTCHours() < 6 && budget.left > 10) {
-    const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10).replaceAll("-", "");
-    events = events.concat(await scoreboard(path, y, budget));
-  }
-  const games = events.map(parseEvent).filter(Boolean);
+  const games = await loadGames(path, budget);
   if (!games.length) return;
   const keys = games.map((g) => `${path}:${g.id}`);
   const prev = new Map();
@@ -143,7 +113,7 @@ async function handleLeague(env, path, budget, now) {
 
 // ---------- Alerts ----------
 
-function soccerLike(path) { return path.startsWith("soccer/"); }
+function soccerLike(path) { return path.startsWith("soccer/") || path.startsWith("openliga/"); }
 
 function alertsFor(path, g, old, subs) {
   const out = [];
@@ -164,7 +134,7 @@ function alertsFor(path, g, old, subs) {
     const add = (title, body, id) => out.push({ ...to, title, body, id });
     if (oldState === "pre" && g.state === "in" && p.start) add(`${left.name} vs ${right.name} has started`, "", `start-${g.id}`);
     const homeChanged = oldHome !== g.home.score, awayChanged = oldAway !== g.away.score;
-    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && (homeChanged || awayChanged)) {
+    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && !path.startsWith("bbl/") && (homeChanged || awayChanged)) {
       const team = homeChanged ? g.home.name : g.away.name;
       const emoji = soccerLike(path) ? "⚽ " : path.startsWith("rugby") ? "🏉 " : path.startsWith("baseball") ? "⚾ " : "";
       add(`${emoji}${team} score${soccerLike(path) ? "s!" : "s"}`, `${line} · ${g.status}`, `score-${g.id}-${g.home.score}-${g.away.score}`);
