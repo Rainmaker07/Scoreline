@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ScorelineApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         // Generous image cache so team logos and flags survive relaunches.

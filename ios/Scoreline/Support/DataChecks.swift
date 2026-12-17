@@ -222,6 +222,12 @@ enum DataChecks {
             try dcExpect(wiki.contains { !$0.tables.isEmpty }, "no tables in \(Biathlon.wikiTitle)")
             return "\(wiki.count) sections in \(Biathlon.wikiTitle)"
         }
+        add("Push server", "Cloudflare Worker reachable") {
+            guard let host = RemoteAlertBackend.shared.host, let url = URL(string: "https://\(host)/") else { return "not set up yet (PUSH_HOST is empty)" }
+            let text = try await HTTP.shared.text(url, maxAge: 0)
+            try dcExpect(text.contains("scoreline push ok"), "unexpected answer from \(host)")
+            return "\(host) answers"
+        }
         add("Formula 1", "Calendar, results, standings (Jolpica)") {
             let races = try await F1.races()
             try dcExpect(races.count >= 15, "only \(races.count) races")

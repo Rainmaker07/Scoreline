@@ -1,0 +1,118 @@
+name: Push server
+
+# Deploys the Cloudflare Worker in worker/ (live score pushes for Live Activities and alerts).
+# Runs when worker/ changes or by hand (Actions tab, "Run workflow").
+# Needs the repository secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, APNS_KEY_ID, APNS_KEY_P8 and APPLE_TEAM_ID.
+# Without them the job stops with a notice.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/push-server.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: push-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+      APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        id: cfg
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID APNS_KEY_ID APNS_KEY_P8 APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::notice::Push server skipped: the secret $v is missing."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 20
+
+      - name: Database
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          npx --yes wrangler@4 --version
+          id=$(npx wrangler@4 d1 list --json | jq -r '.[] | select(.name=="scoreline-push") | .uuid' | head -1)
+          if [ -z "$id" ]; then
+            npx wrangler@4 d1 create scoreline-push
+            id=$(npx wrangler@4 d1 list --json | jq -r '.[] | select(.name=="scoreline-push") | .uuid' | head -1)
+          fi
+          [ -n "$id" ] || { echo "::error::could not create or find the D1 database"; exit 1; }
+          echo "DB_ID=$id" >> "$GITHUB_ENV"
+
+      - name: workers.dev address
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          sub=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then
+            sub="scoreline-$(openssl rand -hex 4)"
+            curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"subdomain\":\"$sub\"}" "$api" | jq -c '{success, errors}'
+            sub=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -r '.result.subdomain // empty')
+          fi
+          [ -n "$sub" ] || { echo "::error::no workers.dev subdomain (the API token may lack the Workers Scripts permission)"; exit 1; }
+          echo "SUBDOMAIN=$sub" >> "$GITHUB_ENV"
+
+      - name: Deploy
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          bundle=$(sed -n 's/^PRODUCT_BUNDLE_IDENTIFIER *= *//p' ../ios/Config/Base.xcconfig | head -1)
+          cat > wrangler.toml <<EOF
+          name = "scoreline-push"
+          main = "src/index.js"
+          compatibility_date = "2025-01-01"
+          workers_dev = true
+
+          [vars]
+          BUNDLE_ID = "$bundle"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "scoreline-push"
+          database_id = "$DB_ID"
+
+          [triggers]
+          crons = ["* * * * *"]
+          EOF
+          npx wrangler@4 d1 execute scoreline-push --remote --file=schema.sql
+          npx wrangler@4 deploy
+          printf '%s' "$APNS_KEY_P8" | npx wrangler@4 secret put APNS_KEY_P8
+          printf '%s' "$APNS_KEY_ID" | npx wrangler@4 secret put APNS_KEY_ID
+          printf '%s' "$APPLE_TEAM_ID" | npx wrangler@4 secret put APPLE_TEAM_ID
+
+      - name: Test
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          host="scoreline-push.$SUBDOMAIN.workers.dev"
+          for i in 1 2 3 4 5 6; do
+            out=$(curl -s -m 20 "https://$host/" || true)
+            echo "$out" | grep -q "scoreline push ok" && break
+            sleep 10
+          done
+          echo "PUSH_HOST=$host"
+          echo "Response: $out"
+          echo "PUSH_HOST=$host" >> "$GITHUB_STEP_SUMMARY"
+          echo "$out" | grep -q "scoreline push ok"

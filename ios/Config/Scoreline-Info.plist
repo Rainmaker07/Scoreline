@@ -4,6 +4,8 @@
 <dict>
 	<key>AppGroup</key>
 	<string>$(APP_GROUP)</string>
+	<key>PushHost</key>
+	<string>$(PUSH_HOST)</string>
 	<key>APIFootballKey</key>
 	<string>$(API_FOOTBALL_KEY)</string>
 	<key>CFBundleURLTypes</key>
@@ -20,6 +22,8 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
 	<key>UIBackgroundModes</key>
 	<array>

@@ -2,27 +2,14 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// One game of a followed team, as the widget shows it.
-struct WidgetGame: Identifiable {
-    let id: String
-    let leagueId: String
-    let state: Int            // 0 upcoming, 1 live, 2 finished
-    let date: Date
-    let status: String
-    let leftAbbr: String, rightAbbr: String
-    let leftScore: String, rightScore: String
-    let leftLogo: UIImage?, rightLogo: UIImage?
-    var link: URL? { URL(string: "scoreline://game/\(leagueId)/\(id)") }
-}
-
 struct FavouritesEntry: TimelineEntry {
     let date: Date
-    let games: [WidgetGame]
+    let games: [WidgetGameData]
     let hasFavorites: Bool
 }
 
 private struct ScoreboardResponse: Decodable {
-    struct Team: Decodable { let id: String?; let abbreviation: String?; let logo: String? }
+    struct Team: Decodable { let id: String?; let abbreviation: String?; let logo: String?; let displayName: String?; let shortDisplayName: String?; let name: String? }
     struct Competitor: Decodable { let homeAway: String?; let score: String?; let team: Team? }
     struct Competition: Decodable { let competitors: [Competitor]? }
     struct StatusType: Decodable { let state: String?; let shortDetail: String? }
@@ -66,7 +53,7 @@ struct FavouritesProvider: TimelineProvider {
     private func load() async -> FavouritesEntry {
         let favs = Array(WidgetShare.load().prefix(12))
         if favs.isEmpty { return FavouritesEntry(date: Date(), games: [], hasFavorites: false) }
-        let paths = Array(Set(favs.map(\.espn))).prefix(4)
+        let paths = Array(Set(favs.compactMap(\.espn))).prefix(4)
         let days = (-1...5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
         var events: [String: [(path: String, ev: ScoreboardResponse.Event)]] = [:]
         await withTaskGroup(of: (String, [ScoreboardResponse.Event]).self) { group in
@@ -79,10 +66,17 @@ struct FavouritesProvider: TimelineProvider {
                 for e in list { events[path, default: []].append((path, e)) }
             }
         }
-        var picked: [(Int, Date, WidgetGame)] = []
+        var picked: [(Int, Date, WidgetGameData)] = []
+        let snapshot = WidgetShare.loadGames()
         var seen = Set<String>()
         for fav in favs {
-            guard let list = events[fav.espn] else { continue }
+            if fav.espn == nil {
+                if let g = snapshot.first(where: { $0.favKey == fav.key }), seen.insert(g.leagueId + g.id).inserted {
+                    picked.append((g.state == 1 ? 0 : g.state == 0 ? 1 : 2, g.date, g))
+                }
+                continue
+            }
+            guard let path = fav.espn, let list = events[path] else { continue }
             let mine = list.filter { item in
                 (item.ev.competitions?.first?.competitors ?? []).contains { $0.team?.id == fav.teamId }
             }
@@ -95,7 +89,7 @@ struct FavouritesProvider: TimelineProvider {
                 picked.append((g.state == 1 ? 0 : g.state == 0 ? 1 : 2, g.date, g))
             }
         }
-        picked.sort { (x: (Int, Date, WidgetGame), y: (Int, Date, WidgetGame)) -> Bool in
+        picked.sort { (x: (Int, Date, WidgetGameData), y: (Int, Date, WidgetGameData)) -> Bool in
             if x.0 != y.0 { return x.0 < y.0 }
             return x.0 == 2 ? x.1 > y.1 : x.1 < y.1
         }
@@ -112,7 +106,7 @@ struct FavouritesProvider: TimelineProvider {
         return r.events ?? []
     }
 
-    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite) -> WidgetGame? {
+    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite) -> WidgetGameData? {
         guard let comps = ev.competitions?.first?.competitors, comps.count == 2,
               let me = comps.first(where: { $0.team?.id == fav.teamId }),
               let other = comps.first(where: { $0.team?.id != fav.teamId }) else { return nil }
@@ -133,56 +127,72 @@ struct FavouritesProvider: TimelineProvider {
             status = ev.status?.type?.shortDetail ?? (state == 1 ? "Live" : "Final")
         }
         // Football lists the home side first, US sports the away side.
-        let soccer = fav.espn.hasPrefix("soccer")
+        let soccer = (fav.espn ?? "").hasPrefix("soccer")
         let myHome = me.homeAway == "home"
         let myLeft = soccer ? myHome : !myHome
         let myScore = state == 0 ? "" : (me.score ?? "0")
         let otherScore = state == 0 ? "" : (other.score ?? "0")
-        let myLogo = SharedStore.logo(file: fav.logoFile)
+        let myName = ClubNames.fix(name: fav.name, short: fav.name, abbr: fav.abbr).short
+        let otherName = clubName(other.team)
+        let myLogo = fav.logoFile
         let otherLogo = logo(other.team?.logo)
-        let otherAbbr = other.team?.abbreviation ?? "—"
-        return WidgetGame(
+        return WidgetGameData(
             id: ev.id, leagueId: fav.leagueId, state: state, date: date, status: status,
-            leftAbbr: myLeft ? fav.abbr : otherAbbr, rightAbbr: myLeft ? otherAbbr : fav.abbr,
+            leftName: myLeft ? myName : otherName, rightName: myLeft ? otherName : myName,
             leftScore: myLeft ? myScore : otherScore, rightScore: myLeft ? otherScore : myScore,
-            leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo)
+            leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo,
+            favKey: fav.key)
     }
 
-    /// Opponent logos are cached in the App Group folder after the first download.
-    private static func logo(_ urlString: String?) -> UIImage? {
+    /// The club's name in its own language (same rules as the app).
+    private static func clubName(_ t: ScoreboardResponse.Team?) -> String {
+        let full = t?.displayName ?? t?.name ?? t?.abbreviation ?? "—"
+        var short = t?.shortDisplayName ?? t?.name ?? full
+        // ESPN shortens some clubs to an initial ("S Bratislava"): use the real name instead.
+        if short.range(of: #"^[A-Z]\.? [A-Z]"#, options: .regularExpression) != nil {
+            var n = full
+            for p in ["1. FC ", "FC ", "AFC ", "SK ", "SC "] where n.hasPrefix(p) { n.removeFirst(p.count) }
+            for x in [" FC", " AFC", " F.C."] where n.hasSuffix(x) { n.removeLast(x.count) }
+            short = n
+        }
+        return ClubNames.fix(name: full, short: short, abbr: t?.abbreviation ?? "").short
+    }
+
+    /// Opponent logos are cached in the App Group folder after the first download; returns the file name.
+    private static func logo(_ urlString: String?) -> String? {
         guard let s = urlString, let url = URL(string: s) else { return nil }
         let name = SharedStore.logoName(for: url)
-        if let img = SharedStore.logo(file: name) { return img }
+        if SharedStore.logo(file: name) != nil { return name }
         guard let data = try? Data(contentsOf: url), let img = UIImage(data: data) else { return nil }
         let side: CGFloat = 120
         let scale = min(1, side / max(img.size.width, img.size.height))
         let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
         let small = UIGraphicsImageRenderer(size: size).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
-        if let png = small.pngData() { _ = SharedStore.saveLogo(png, name: name) }
-        return small
+        guard let png = small.pngData(), SharedStore.saveLogo(png, name: name) else { return nil }
+        return name
     }
 }
 
 private struct TeamMark: View {
-    let image: UIImage?
+    let file: String?
     let abbr: String
     let size: CGFloat
     var body: some View {
-        if let image {
+        if let file, let image = SharedStore.logo(file: file) {
             Image(uiImage: image).resizable().scaledToFit().frame(width: size, height: size)
         } else {
-            Text(abbr).font(.system(size: size * 0.4, weight: .heavy)).minimumScaleFactor(0.5)
+            Text(String(abbr.prefix(3)).uppercased()).font(.system(size: size * 0.4, weight: .heavy)).minimumScaleFactor(0.5)
                 .frame(width: size, height: size).background(Circle().fill(.white.opacity(0.15)))
         }
     }
 }
 
 private struct GameRow: View {
-    let game: WidgetGame
+    let game: WidgetGameData
     var body: some View {
         HStack(spacing: 6) {
-            TeamMark(image: game.leftLogo, abbr: game.leftAbbr, size: 26)
-            Text(game.leftAbbr).font(.subheadline.weight(.semibold)).lineLimit(1)
+            TeamMark(file: game.leftLogo, abbr: game.leftName, size: 26)
+            Text(game.leftName).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
             Spacer(minLength: 4)
             VStack(spacing: 0) {
                 if game.state == 0 {
@@ -193,8 +203,8 @@ private struct GameRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(game.rightAbbr).font(.subheadline.weight(.semibold)).lineLimit(1)
-            TeamMark(image: game.rightLogo, abbr: game.rightAbbr, size: 26)
+            Text(game.rightName).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
+            TeamMark(file: game.rightLogo, abbr: game.rightName, size: 26)
         }
         .foregroundStyle(.white)
     }
@@ -221,11 +231,11 @@ struct FavouritesView: View {
     @ViewBuilder private var content: some View {
         switch family {
         case .accessoryInline:
-            if let g = entry.games.first { Text("\(g.leftAbbr) \(g.leftScore)–\(g.rightScore) \(g.rightAbbr)") }
+            if let g = entry.games.first { Text("\(g.leftName) \(g.leftScore)–\(g.rightScore) \(g.rightName)") }
         case .accessoryRectangular:
             if let g = entry.games.first {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(g.leftAbbr)  \(g.state == 0 ? "vs" : "\(g.leftScore)–\(g.rightScore)")  \(g.rightAbbr)").font(.headline)
+                    Text("\(g.leftName)  \(g.state == 0 ? "vs" : "\(g.leftScore)–\(g.rightScore)")  \(g.rightName)").font(.headline).lineLimit(1).minimumScaleFactor(0.5)
                     Text(g.status).font(.caption)
                 }
             }
@@ -233,14 +243,14 @@ struct FavouritesView: View {
             if let g = entry.games.first {
                 VStack(spacing: 6) {
                     HStack {
-                        TeamMark(image: g.leftLogo, abbr: g.leftAbbr, size: 38)
+                        TeamMark(file: g.leftLogo, abbr: g.leftName, size: 38)
                         Spacer()
-                        TeamMark(image: g.rightLogo, abbr: g.rightAbbr, size: 38)
+                        TeamMark(file: g.rightLogo, abbr: g.rightName, size: 38)
                     }
                     HStack {
-                        Text(g.leftAbbr).font(.caption.weight(.bold))
+                        Text(g.leftName).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.5)
                         Spacer()
-                        Text(g.rightAbbr).font(.caption.weight(.bold))
+                        Text(g.rightName).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.5)
                     }
                     Text(g.state == 0 ? g.status : "\(g.leftScore) – \(g.rightScore)")
                         .font(.title3.weight(.heavy)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)

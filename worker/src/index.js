@@ -1,0 +1,257 @@
+// Scoreline push server: a Cloudflare Worker with a one-minute cron.
+// The app registers its device token, subscriptions and Live Activity push tokens (POST /register, /activity).
+// Every minute the Worker reads the ESPN scoreboards of the followed leagues and sends APNs pushes:
+// Live Activity updates / ends, and alerts (kick-off, goals, half-time, final).
+
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
+const MAX_SUBREQUESTS = 45; // the free plan allows 50 per invocation
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "GET") return new Response("scoreline push ok\n");
+    if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
+    let body;
+    try { body = await request.json(); } catch { return new Response("bad json", { status: 400 }); }
+    try {
+      if (url.pathname === "/register") return await register(env, body);
+      if (url.pathname === "/activity") return await activity(env, body);
+    } catch (e) {
+      return new Response("error: " + e.message, { status: 500 });
+    }
+    return new Response("not found", { status: 404 });
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(tick(env));
+  },
+};
+
+const hex = (s) => typeof s === "string" && /^[0-9a-fA-F]{32,400}$/.test(s);
+const envName = (s) => (s === "sandbox" ? "sandbox" : "production");
+
+async function register(env, b) {
+  if (!hex(b.token)) return new Response("bad token", { status: 400 });
+  const now = Math.floor(Date.now() / 1000);
+  const subs = Array.isArray(b.subs) ? b.subs.slice(0, 200) : [];
+  const stmts = [
+    env.DB.prepare("INSERT INTO devices (token, env, updated) VALUES (?1, ?2, ?3) ON CONFLICT(token) DO UPDATE SET env = ?2, updated = ?3")
+      .bind(b.token, envName(b.env), now),
+    env.DB.prepare("DELETE FROM subs WHERE token = ?1").bind(b.token),
+  ];
+  for (const s of subs) {
+    if (!s || !s.espn || !s.leagueId || !s.entityId) continue;
+    stmts.push(
+      env.DB.prepare("INSERT OR REPLACE INTO subs (token, kind, league, entity, name, espn, prefs) VALUES (?1,?2,?3,?4,?5,?6,?7)")
+        .bind(b.token, String(s.kind), String(s.leagueId), String(s.entityId), String(s.name || ""), String(s.espn), JSON.stringify(s.prefs || {}))
+    );
+  }
+  await env.DB.batch(stmts);
+  return new Response("ok");
+}
+
+async function activity(env, b) {
+  if (!hex(b.pushToken) || !b.gameId || !b.espn) return new Response("bad request", { status: 400 });
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("INSERT OR REPLACE INTO activities (push_token, game_id, league, espn, env, created) VALUES (?1,?2,?3,?4,?5,?6)")
+    .bind(b.pushToken, String(b.gameId), String(b.leagueId || ""), String(b.espn), envName(b.env), now).run();
+  return new Response("ok");
+}
+
+// ---------- Cron ----------
+
+async function tick(env) {
+  const budget = { left: MAX_SUBREQUESTS };
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await env.DB.prepare(
+    "SELECT espn FROM subs UNION SELECT espn FROM activities WHERE created > ?1"
+  ).bind(now - 12 * 3600).all();
+  const paths = rows.results.map((r) => r.espn).slice(0, 14);
+  for (const path of paths) {
+    if (budget.left < 8) break;
+    try { await handleLeague(env, path, budget, now); } catch (e) { console.log("league failed", path, e.message); }
+  }
+  if (new Date().getUTCMinutes() === 0) {
+    await env.DB.prepare("DELETE FROM activities WHERE created < ?1").bind(now - 12 * 3600).run();
+    await env.DB.prepare("DELETE FROM games WHERE updated < ?1").bind(now - 3 * 86400).run();
+    await env.DB.prepare("DELETE FROM devices WHERE updated < ?1").bind(now - 60 * 86400).run();
+    await env.DB.prepare("DELETE FROM subs WHERE token NOT IN (SELECT token FROM devices)").run();
+  }
+}
+
+async function scoreboard(path, date, budget) {
+  budget.left--;
+  const q = date ? `?dates=${date}` : "";
+  const r = await fetch(`${ESPN}/${path}/scoreboard${q}`, { cf: { cacheTtl: 20 } });
+  if (!r.ok) return [];
+  const d = await r.json();
+  return d.events || [];
+}
+
+function parseEvent(e) {
+  const comp = (e.competitions || [])[0] || {};
+  const cs = comp.competitors || [];
+  const side = (c) => c && {
+    id: String(c.team?.id ?? c.id ?? ""),
+    name: c.team?.shortDisplayName || c.team?.name || c.team?.displayName || "",
+    abbr: c.team?.abbreviation || "",
+    score: c.score ?? "0",
+  };
+  const home = side(cs.find((c) => c.homeAway === "home") || cs[0]);
+  const away = side(cs.find((c) => c.homeAway === "away") || cs[1]);
+  if (!home || !away) return null;
+  const t = (comp.status || e.status || {}).type || {};
+  const state = t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
+  return { id: String(e.id), date: Date.parse(e.date) || 0, state, status: t.shortDetail || t.detail || "", home, away };
+}
+
+async function handleLeague(env, path, budget, now) {
+  let events = await scoreboard(path, null, budget);
+  if (new Date().getUTCHours() < 6 && budget.left > 10) {
+    const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10).replaceAll("-", "");
+    events = events.concat(await scoreboard(path, y, budget));
+  }
+  const games = events.map(parseEvent).filter(Boolean);
+  if (!games.length) return;
+  const keys = games.map((g) => `${path}:${g.id}`);
+  const prev = new Map();
+  for (let i = 0; i < keys.length; i += 80) {
+    const part = keys.slice(i, i + 80);
+    const res = await env.DB.prepare(`SELECT id, sig FROM games WHERE id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+    for (const r of res.results) prev.set(r.id, r.sig);
+  }
+  const subs = (await env.DB.prepare("SELECT s.token, s.kind, s.entity, s.prefs, d.env FROM subs s JOIN devices d ON d.token = s.token WHERE s.espn = ?1").bind(path).all()).results;
+  const acts = (await env.DB.prepare("SELECT push_token, game_id, env FROM activities WHERE espn = ?1 AND created > ?2").bind(path, now - 12 * 3600).all()).results;
+
+  for (const g of games) {
+    const key = `${path}:${g.id}`;
+    const sig = [g.state, g.home.score, g.away.score, g.status].join("|");
+    const old = prev.get(key);
+    if (old === sig) continue;
+    const gameActs = acts.filter((a) => a.game_id === g.id);
+    const gameSubs = subs.filter((s) => s.entity === g.home.id || s.entity === g.away.id || s.kind === "competition");
+    const needed = gameActs.length + (old ? gameSubs.length : 0);
+    if (needed > budget.left) continue; // try again next minute
+    const oldParts = old ? old.split("|") : null;
+    const scoreChanged = oldParts && (oldParts[1] !== g.home.score || oldParts[2] !== g.away.score);
+    const stateChanged = !oldParts || oldParts[0] !== g.state;
+    await Promise.all(gameActs.map((a) => pushActivity(env, a, g, !!scoreChanged || stateChanged, budget)));
+    if (oldParts) await Promise.all(alertsFor(path, g, oldParts, gameSubs).map((a) => pushAlert(env, a, budget)));
+    await env.DB.prepare("INSERT INTO games (id, sig, updated) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET sig = ?2, updated = ?3").bind(key, sig, now).run();
+  }
+}
+
+// ---------- Alerts ----------
+
+function soccerLike(path) { return path.startsWith("soccer/"); }
+
+function alertsFor(path, g, old, subs) {
+  const out = [];
+  const [oldState, oldHome, oldAway, oldStatus] = old;
+  const left = soccerLike(path) || path.startsWith("rugby") ? g.home : g.away;
+  const right = left === g.home ? g.away : g.home;
+  const line = `${left.name} ${left.score}–${right.score} ${right.name}`;
+  const perToken = new Map();
+  for (const s of subs) {
+    const cur = perToken.get(s.token);
+    // A team subscription wins over a competition subscription.
+    if (!cur || (cur.kind === "competition" && s.kind === "team")) perToken.set(s.token, s);
+  }
+  for (const s of perToken.values()) {
+    let p = {};
+    try { p = JSON.parse(s.prefs); } catch {}
+    const to = { token: s.token, env: s.env };
+    const add = (title, body, id) => out.push({ ...to, title, body, id });
+    if (oldState === "pre" && g.state === "in" && p.start) add(`${left.name} vs ${right.name} has started`, "", `start-${g.id}`);
+    const homeChanged = oldHome !== g.home.score, awayChanged = oldAway !== g.away.score;
+    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && (homeChanged || awayChanged)) {
+      const team = homeChanged ? g.home.name : g.away.name;
+      const emoji = soccerLike(path) ? "⚽ " : path.startsWith("rugby") ? "🏉 " : path.startsWith("baseball") ? "⚾ " : "";
+      add(`${emoji}${team} score${soccerLike(path) ? "s!" : "s"}`, `${line} · ${g.status}`, `score-${g.id}-${g.home.score}-${g.away.score}`);
+    }
+    if (g.state === "in" && p.periods && oldStatus !== g.status) {
+      const st = g.status.toLowerCase();
+      if (st === "ht" || st.includes("half") || st.startsWith("end of")) add(st === "ht" ? "Half-time" : g.status, line, `period-${g.id}-${g.status}`);
+    }
+    if (oldState !== "post" && g.state === "post" && p.final) add(`Final: ${line}`, "", `final-${g.id}`);
+  }
+  return out;
+}
+
+// ---------- APNs ----------
+
+let jwtCache = { token: "", at: 0 };
+
+function b64url(buf) {
+  const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+async function apnsJwt(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (jwtCache.token && now - jwtCache.at < 40 * 60) return jwtCache.token;
+  const pem = env.APNS_KEY_P8.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: "ES256", kid: env.APNS_KEY_ID })));
+  const claims = b64url(new TextEncoder().encode(JSON.stringify({ iss: env.APPLE_TEAM_ID, iat: now })));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${header}.${claims}`));
+  jwtCache = { token: `${header}.${claims}.${b64url(sig)}`, at: now };
+  return jwtCache.token;
+}
+
+async function apns(env, { token, env: where, topic, type, priority, payload, collapse }, budget) {
+  budget.left--;
+  const host = where === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
+  const headers = {
+    authorization: `bearer ${await apnsJwt(env)}`,
+    "apns-topic": topic,
+    "apns-push-type": type,
+    "apns-priority": String(priority),
+    "content-type": "application/json",
+  };
+  if (collapse) headers["apns-collapse-id"] = collapse.slice(0, 64);
+  const r = await fetch(`https://${host}/3/device/${token}`, { method: "POST", headers, body: JSON.stringify(payload) });
+  if (r.ok) return { ok: true };
+  let reason = "";
+  try { reason = (await r.json()).reason || ""; } catch {}
+  console.log("apns", r.status, reason, type);
+  return { ok: false, status: r.status, reason };
+}
+
+async function pushActivity(env, a, g, important, budget) {
+  const now = Math.floor(Date.now() / 1000);
+  const done = g.state === "post";
+  const aps = {
+    timestamp: now,
+    event: done ? "end" : "update",
+    "content-state": {
+      homeScore: String(g.home.score), awayScore: String(g.away.score),
+      status: done ? "Final" : g.status, state: g.state,
+    },
+    "stale-date": now + 600,
+  };
+  if (done) aps["dismissal-date"] = now + 15 * 60;
+  const res = await apns(env, {
+    token: a.push_token, env: a.env, topic: `${env.BUNDLE_ID}.push-type.liveactivity`, type: "liveactivity",
+    priority: important ? 10 : 5, payload: { aps },
+  }, budget);
+  if (!res.ok && (res.status === 410 || res.reason === "BadDeviceToken" || res.reason === "Unregistered")) {
+    await env.DB.prepare("DELETE FROM activities WHERE push_token = ?1").bind(a.push_token).run();
+  }
+}
+
+async function pushAlert(env, a, budget) {
+  const res = await apns(env, {
+    token: a.token, env: a.env, topic: env.BUNDLE_ID, type: "alert", priority: 10, collapse: a.id,
+    payload: { aps: { alert: a.body ? { title: a.title, body: a.body } : { title: a.title }, sound: "default", "thread-id": "scores" } },
+  }, budget);
+  if (!res.ok && (res.status === 410 || res.reason === "BadDeviceToken" || res.reason === "Unregistered")) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM subs WHERE token = ?1").bind(a.token),
+      env.DB.prepare("DELETE FROM devices WHERE token = ?1").bind(a.token),
+    ]);
+  }
+}

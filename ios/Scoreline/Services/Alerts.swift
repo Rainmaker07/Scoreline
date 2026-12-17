@@ -40,14 +40,14 @@ protocol AlertBackend {
     var deliversRemotely: Bool { get }
     func register(deviceToken: Data) async
     func sync(_ subscriptions: [AlertSubscription]) async
-    func liveActivityStarted(gameId: String, pushToken: Data?) async
+    func liveActivityStarted(gameId: String, leagueId: String, pushToken: Data?) async
 }
 
 struct LocalAlertBackend: AlertBackend {
     var deliversRemotely: Bool { false }
     func register(deviceToken: Data) async {}
     func sync(_ subscriptions: [AlertSubscription]) async {}
-    func liveActivityStarted(gameId: String, pushToken: Data?) async {}
+    func liveActivityStarted(gameId: String, leagueId: String, pushToken: Data?) async {}
 }
 
 // MARK: - Engine
@@ -58,7 +58,7 @@ final class AlertEngine: ObservableObject {
     static let refreshTaskId = "com.scoreline.refresh"
 
     /// Replace with a remote backend once a push server exists.
-    var backend: AlertBackend = LocalAlertBackend()
+    var backend: AlertBackend = RemoteAlertBackend.shared.isConfigured ? RemoteAlertBackend.shared : LocalAlertBackend()
 
     @Published private(set) var authorized = false
 
@@ -103,6 +103,7 @@ final class AlertEngine: ObservableObject {
     /// and schedules start reminders.
     func refresh() async {
         // Every running Live Activity is kept current, also for games you don't follow.
+        if backend.deliversRemotely { for a in Activity<ScoreActivityAttributes>.activities { observePushTokens(a) } }
         await refreshRunningActivities()
         let subs = subscriptions
         await backend.sync(subs)
@@ -111,7 +112,9 @@ final class AlertEngine: ObservableObject {
         var snapshot = (UserDefaults.standard.dictionary(forKey: snapshotKey) as? [String: String]) ?? [:]
         for (game, prefs) in games {
             let key = "\(game.state.rawValue)|\(game.home.score ?? "")|\(game.away.score ?? "")|\(game.statusText)"
-            if let old = snapshot[game.id], old != key, authorized {
+            // The push server sends these alerts for ESPN leagues once it is registered.
+            let pushed = backend.deliversRemotely && game.league.provider == .espn
+            if let old = snapshot[game.id], old != key, authorized, !pushed {
                 notifyChanges(game: game, old: old, prefs: prefs)
             }
             snapshot[game.id] = key
@@ -123,6 +126,7 @@ final class AlertEngine: ObservableObject {
         UserDefaults.standard.set(snapshot, forKey: snapshotKey)
         await scheduleReminders(games)
         await endFinishedActivities()
+        await WidgetSync.refreshGames()
     }
 
     /// Today's (and soon-starting) games for followed teams and competitions, with the prefs that apply.
@@ -334,14 +338,21 @@ final class AlertEngine: ObservableObject {
             let a = try Activity.request(attributes: attrs,
                                          content: ActivityContent(state: Self.content(for: g), staleDate: Date().addingTimeInterval(10 * 60)),
                                          pushType: backend.deliversRemotely ? .token : nil)
-            if backend.deliversRemotely {
-                Task {
-                    for await token in a.pushTokenUpdates { await backend.liveActivityStarted(gameId: g.id, pushToken: token) }
-                }
-            }
+            if backend.deliversRemotely { observePushTokens(a) }
             return true
         } catch {
             return false
+        }
+    }
+
+    private var observed = Set<String>()
+
+    /// Sends each Live Activity's push token to the push server (once per activity).
+    private func observePushTokens(_ a: Activity<ScoreActivityAttributes>) {
+        guard observed.insert(a.id).inserted else { return }
+        let gameId = a.attributes.gameId, leagueId = a.attributes.leagueId
+        Task {
+            for await token in a.pushTokenUpdates { await backend.liveActivityStarted(gameId: gameId, leagueId: leagueId, pushToken: token) }
         }
     }
 
