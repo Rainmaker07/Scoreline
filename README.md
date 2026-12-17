@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.25 (build 41)**. The installed version is shown under Settings → About.
+**Version 1.9.26 (build 42)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -87,6 +87,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.23 (39) | Build fix for iCloud sync (1.9.22 did not compile) |
 | 1.9.24 (40) | Home Screen and Lock Screen widget "My teams" (small, medium, large, lock screen rectangular and inline): live score, next game or last result of the teams you follow |
 | 1.9.25 (41) | Push server groundwork (Cloudflare Worker + APNs: Live Activity updates and goal / kick-off / half-time / final alerts while the app is closed; goes live once the server address is set); widget: club names in their own language instead of abbreviations, followed 3. Liga and BBL teams |
+| 1.9.26 (42) | Push server switched on: the app registers with it, Live Activities update by push and alerts arrive with the app closed (ESPN leagues) |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
