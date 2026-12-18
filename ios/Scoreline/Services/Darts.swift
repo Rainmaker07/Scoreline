@@ -84,6 +84,34 @@ enum Darts {
         return y.allSatisfy(\.isNumber) ? y : "Current"
     }
 
+    /// "3–1" → (3, 1); nil when the cell is not a score yet.
+    static func legs(_ s: String) -> (Int, Int)? {
+        guard let re = try? NSRegularExpression(pattern: #"(\d+)\s*[–\-]\s*(\d+)"#),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), m.numberOfRanges == 3,
+              let ra = Range(m.range(at: 1), in: s), let rb = Range(m.range(at: 2), in: s),
+              let a = Int(s[ra]), let b = Int(s[rb]) else { return nil }
+        return (a, b)
+    }
+
+    /// "Evening session (19:00 GMT)" → "Evening session (20:00 your time)".
+    static func localSession(_ caption: String) -> String {
+        guard let re = try? NSRegularExpression(pattern: #"\((\d{1,2}):(\d{2}) (?:GMT|UTC)\)"#),
+              let m = re.firstMatch(in: caption, range: NSRange(caption.startIndex..., in: caption)),
+              let whole = Range(m.range, in: caption),
+              let h = Range(m.range(at: 1), in: caption).flatMap({ Int(caption[$0]) }),
+              let mi = Range(m.range(at: 2), in: caption).flatMap({ Int(caption[$0]) }) else { return caption }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        var comps = utc.dateComponents([.year, .month, .day], from: Date())
+        comps.hour = h
+        comps.minute = mi
+        guard let date = utc.date(from: comps) else { return caption }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = "HH:mm"
+        return caption.replacingCharacters(in: whole, with: "(\(f.string(from: date)) your time)")
+    }
+
     /// Flag emoji for a three-letter country code (England, Scotland, Wales and Northern Ireland get their own flags).
     static func flag(_ code: String) -> String {
         let sub: [String: String] = ["ENG": "gbeng", "SCO": "gbsct", "WAL": "gbwls"]

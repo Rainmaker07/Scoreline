@@ -177,6 +177,8 @@ struct DartsEventPage: View {
                             }
                         }
                     }
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .padding(.horizontal, -16)
                 }
                 if sections.indices.contains(selected) {
                     let sec = sections[selected]
@@ -190,7 +192,7 @@ struct DartsEventPage: View {
                 Text("From Wikipedia (CC BY-SA).").font(.caption2).foregroundStyle(Theme.tertiary).padding(.horizontal, 4)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 40)
+            .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
         .background(PageBackground(color: "14402a"))
@@ -244,57 +246,154 @@ private struct DartsResultRow: View {
     }
 }
 
-/// A Wikipedia table where every cell that looks like a player's name opens that player.
+/// A Wikipedia table shown natively: matches as score cards, player tables as ranked rows,
+/// everything else as stacked rows (never a wide table that scrolls sideways).
 private struct DartsTableCard: View {
     let table: WikiTable
+    @State private var expanded = false
+
+    private var header: [String] { table.rows.first ?? [] }
+    private var rows: [[String]] {
+        Array(table.rows.dropFirst()).filter { $0 != header && $0.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    }
+
+    private func cell(_ r: [String], _ i: Int?) -> String {
+        guard let i, r.indices.contains(i) else { return "" }
+        return r[i].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var body: some View {
-        let header = table.rows.first ?? []
-        let rows = Array(table.rows.dropFirst()).filter { $0 != header }
-        let widths = columnWidths(header, rows)
-        VStack(alignment: .leading, spacing: 6) {
-            if !table.caption.isEmpty { CardTitle(table.caption) }
-            ScrollView(.horizontal, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    row(header, widths, isHeader: true)
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
-                        Divider().overlay(Theme.separator)
-                        row(r, widths, isHeader: false)
-                    }
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            if !table.caption.isEmpty { CardTitle(Darts.localSession(table.caption)) }
+            if let m = matchColumns { matches(m) }
+            else if let n = nameColumn { players(n) }
+            else { stacked }
         }
         .card()
     }
 
-    private func columnWidths(_ header: [String], _ rows: [[String]]) -> [CGFloat] {
-        let count = max(header.count, rows.map(\.count).max() ?? 0)
-        return (0..<count).map { i in
-            let longest = ([header] + rows).map { i < $0.count ? $0[i].count : 0 }.max() ?? 0
-            return min(max(CGFloat(longest) * 7.2 + 6, 30), 150)
-        }
+    // MARK: Matches
+
+    private struct MatchCols { let p1: Int; let p2: Int; let score: Int; let round: Int?; let number: Int? }
+
+    private var matchColumns: MatchCols? {
+        let low = header.map { $0.lowercased() }
+        let players = low.indices.filter { low[$0].hasPrefix("player") }
+        guard players.count >= 2, let score = low.firstIndex(where: { $0.contains("score") || $0.contains("result") }) else { return nil }
+        return MatchCols(p1: players[0], p2: players[1], score: score,
+                         round: low.firstIndex { $0.contains("round") }, number: low.firstIndex { $0.contains("match") })
     }
 
-    private func row(_ cells: [String], _ widths: [CGFloat], isHeader: Bool) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(cells.enumerated()), id: \.offset) { i, c in
-                cell(c, isHeader: isHeader).frame(width: i < widths.count ? widths[i] : 60, alignment: .leading)
+    @ViewBuilder private func matches(_ m: MatchCols) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+            if i > 0 { Divider().overlay(Theme.separator) }
+            let sc = Darts.legs(cell(r, m.score))
+            VStack(alignment: .leading, spacing: 2) {
+                let label = [cell(r, m.round).isEmpty ? "" : "Round \(cell(r, m.round))", cell(r, m.number).isEmpty ? "" : "Match \(cell(r, m.number))"]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                if !label.isEmpty { Text(label).font(.caption2.weight(.semibold)).foregroundStyle(Theme.tertiary).padding(.top, 8) }
+                playerLine(cell(r, m.p1), sc?.0, win: (sc?.0 ?? 0) > (sc?.1 ?? 0))
+                playerLine(cell(r, m.p2), sc?.1, win: (sc?.1 ?? 0) > (sc?.0 ?? 0))
+                    .padding(.bottom, 4)
             }
         }
-        .font(isHeader ? .caption2.weight(.semibold) : .footnote)
-        .foregroundStyle(isHeader ? Theme.secondary : .white)
-        .monospacedDigit()
-        .padding(.vertical, 6)
     }
 
-    @ViewBuilder private func cell(_ c: String, isHeader: Bool) -> some View {
-        if !isHeader && Darts.looksLikePlayer(c) {
-            NavigationLink { DartsPlayerPage(name: Darts.clean(c)) } label: {
-                Text(Darts.clean(c)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.75)
+    @ViewBuilder private func playerLine(_ raw: String, _ score: Int?, win: Bool) -> some View {
+        let n = Darts.clean(raw)
+        HStack(spacing: 10) {
+            nameLink(n, bold: win, dim: score != nil && !win)
+            Spacer(minLength: 6)
+            if let score {
+                Text("\(score)").font(.title3.weight(win ? .heavy : .regular)).monospacedDigit()
+                    .foregroundStyle(win ? Color.white : Theme.secondary)
+            }
+        }
+        .padding(.vertical, 5)
+    }
+
+    @ViewBuilder private func nameLink(_ n: String, bold: Bool, dim: Bool) -> some View {
+        let label = ViewThatFits(in: .horizontal) {
+            Text(n).font(.body.weight(bold ? .bold : .medium)).lineLimit(1)
+            Text(n).font(.subheadline.weight(bold ? .bold : .medium)).lineLimit(1)
+        }
+        .foregroundStyle(dim ? Theme.secondary : Color.white)
+        if Darts.looksLikePlayer(n) {
+            NavigationLink { DartsPlayerPage(name: n) } label: { label }.buttonStyle(.plain)
+        } else {
+            label
+        }
+    }
+
+    // MARK: Player tables
+
+    private var nameColumn: Int? {
+        let low = header.map { $0.lowercased() }
+        return low.firstIndex { $0 == "player" || $0 == "name" || $0.hasPrefix("player") || $0.contains("name") }
+    }
+
+    private func players(_ n: Int) -> some View {
+        let low = header.map { $0.lowercased() }
+        let rankCol = low.indices.first { $0 != n && (low[$0].contains("rank") || low[$0] == "pos" || low[$0] == "#" || low[$0] == "no." || low[$0] == "no") }
+        let shown = expanded ? rows : Array(rows.prefix(12))
+        return VStack(spacing: 0) {
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                if i > 0 { Divider().overlay(Theme.separator) }
+                let other = r.indices.filter { $0 != n && $0 != rankCol }.map { cell(r, $0) }.filter { !$0.isEmpty }
+                HStack(spacing: 10) {
+                    if let rankCol { Text(cell(r, rankCol)).font(.headline).monospacedDigit().foregroundStyle(Theme.secondary).frame(width: 30) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        nameLink(Darts.clean(cell(r, n)), bold: false, dim: false)
+                        if other.count > 1 {
+                            Text(other.dropFirst().joined(separator: " · ")).font(.caption).foregroundStyle(Theme.secondary).lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 6)
+                    if let first = other.first {
+                        Text(first).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                .padding(.vertical, 9)
+            }
+            showAll(rows.count, shown.count)
+        }
+    }
+
+    // MARK: Everything else
+
+    private var stacked: some View {
+        let shown = expanded ? rows : Array(rows.prefix(8))
+        return VStack(spacing: 0) {
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                if i > 0 { Divider().overlay(Theme.separator) }
+                let cells = r.indices.filter { !cell(r, $0).isEmpty }
+                VStack(alignment: .leading, spacing: 3) {
+                    if let first = cells.first {
+                        Text(cell(r, first)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(Array(cells.dropFirst()), id: \.self) { c in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            if header.indices.contains(c), !header[c].isEmpty {
+                                Text(header[c]).font(.caption).foregroundStyle(Theme.tertiary)
+                            }
+                            Text(cell(r, c)).font(.caption).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 9)
+            }
+            showAll(rows.count, shown.count)
+        }
+    }
+
+    @ViewBuilder private func showAll(_ total: Int, _ shown: Int) -> some View {
+        if total > shown || expanded && total > 8 {
+            Button { withAnimation { expanded.toggle() } } label: {
+                Text(expanded ? "Show less" : "Show all \(total)")
+                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.top, 10)
             }
             .buttonStyle(.plain)
-        } else {
-            Text(c).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
 }

@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.27 (build 43)**. The installed version is shown under Settings → About.
+**Version 1.9.28 (build 44)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -88,6 +88,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.25 (41) | Push server groundwork (Cloudflare Worker + APNs: Live Activity updates and goal / kick-off / half-time / final alerts while the app is closed; goes live once the server address is set); widget: club names in their own language instead of abbreviations, followed 3. Liga and BBL teams |
 | 1.9.26 (42) | Push server switched on: the app registers with it, Live Activities update by push and alerts arrive with the app closed (ESPN leagues) |
 | 1.9.27 (43) | Push server also covers 3. Liga (OpenLigaDB) and the BBL (Live Activity updates and alerts with the app closed); biathlon removed completely; darts redesigned (hero card, top-10 Order of Merit with flags and "show all", event tiles, round chips and score cards on event pages) |
+| 1.9.28 (44) | Darts event pages in the app's style: schedule and draw tables as match cards (winner in bold, session times in your time zone), player tables as ranked rows, other tables as stacked rows with "Show all" instead of sideways scrolling; chips and bottom padding fixed |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
