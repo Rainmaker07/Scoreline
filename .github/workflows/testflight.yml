@@ -56,6 +56,10 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
 
+      - name: Remove old CI development certificates
+        if: steps.cfg.outputs.ready == 'true'
+        run: ruby .github/scripts/asc-cleanup-certificates.rb || echo "::warning::Certificate cleanup did not finish; see the log above."
+
       - name: Archive (signed)
         if: steps.cfg.outputs.ready == 'true'
         working-directory: ios
