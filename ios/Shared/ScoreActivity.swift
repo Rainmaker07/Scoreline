@@ -67,7 +67,7 @@ enum SharedStore {
     static func logoName(for url: URL) -> String {
         var h: UInt64 = 14_695_981_039_346_656_037
         for b in url.absoluteString.utf8 { h = (h ^ UInt64(b)) &* 1_099_511_628_211 }
-        return String(format: "logo-%016llx.png", h)
+        return String(format: "logo2-%016llx.png", h)
     }
 
     static func saveLogo(_ data: Data, name: String) -> Bool {

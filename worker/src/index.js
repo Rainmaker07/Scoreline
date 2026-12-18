@@ -5,7 +5,6 @@
 
 import { loadGames } from "./sources.js";
 
-const MAX_SUBREQUESTS = 45; // the free plan allows 50 per invocation
 
 export default {
   async fetch(request, env) {
@@ -23,8 +22,15 @@ export default {
     return new Response("not found", { status: 404 });
   },
 
+  // The cron runs once a minute; each run checks three times, 20 seconds apart.
+  // The 50-subrequest limit of the free plan is shared, so the later checks get a smaller share.
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(tick(env));
+    ctx.waitUntil((async () => {
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 20000));
+        try { await tick(env, i === 0 ? 20 : 12, i === 0); } catch (e) { console.log("tick failed", e.message); }
+      }
+    })());
   },
 };
 
@@ -61,18 +67,18 @@ async function activity(env, b) {
 
 // ---------- Cron ----------
 
-async function tick(env) {
-  const budget = { left: MAX_SUBREQUESTS };
+async function tick(env, limit, cleanup) {
+  const budget = { left: limit };
   const now = Math.floor(Date.now() / 1000);
   const rows = await env.DB.prepare(
     "SELECT espn FROM subs UNION SELECT espn FROM activities WHERE created > ?1"
   ).bind(now - 12 * 3600).all();
   const paths = rows.results.map((r) => r.espn).slice(0, 14);
   for (const path of paths) {
-    if (budget.left < 8) break;
+    if (budget.left < 4) break;
     try { await handleLeague(env, path, budget, now); } catch (e) { console.log("league failed", path, e.message); }
   }
-  if (new Date().getUTCMinutes() === 0) {
+  if (cleanup && new Date().getUTCMinutes() === 0) {
     await env.DB.prepare("DELETE FROM activities WHERE created < ?1").bind(now - 12 * 3600).run();
     await env.DB.prepare("DELETE FROM games WHERE updated < ?1").bind(now - 3 * 86400).run();
     await env.DB.prepare("DELETE FROM devices WHERE updated < ?1").bind(now - 60 * 86400).run();

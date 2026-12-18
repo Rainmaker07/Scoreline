@@ -232,14 +232,14 @@ final class AlertEngine: ObservableObject {
         return a
     }
 
-    /// Saves a 160 px copy of the logo in the shared App Group folder; returns its file name (nil without the App Group).
+    /// Saves a 320 px copy of the logo in the shared App Group folder; returns its file name (nil without the App Group).
     static func shareLogo(_ url: URL?) async -> String? {
         guard let url, let dir = SharedStore.directory else { return nil }
         let name = SharedStore.logoName(for: url)
         if FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { return name }
         var image: UIImage?
         for u in LogoURL.candidates(url) { if let i = await ImageStore.shared.image(u) { image = i; break } }
-        guard let image, let png = logoPNG(image, side: 160, levels: 0), SharedStore.saveLogo(png, name: name) else { return nil }
+        guard let image, let png = logoPNG(image, side: 320, levels: 0), SharedStore.saveLogo(png, name: name) else { return nil }
         return name
     }
 

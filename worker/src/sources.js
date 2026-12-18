@@ -19,7 +19,7 @@ export async function loadGames(path, budget) {
 async function scoreboard(path, date, budget) {
   budget.left--;
   const q = date ? `?dates=${date}` : "";
-  const r = await fetch(`${ESPN}/${path}/scoreboard${q}`, { cf: { cacheTtl: 20 } });
+  const r = await fetch(`${ESPN}/${path}/scoreboard${q}`, { cf: { cacheTtl: 5 } });
   if (!r.ok) return [];
   const d = await r.json();
   return d.events || [];
@@ -54,7 +54,7 @@ async function openliga(code, budget) {
   const c = new Date();
   const season = c.getUTCMonth() + 1 >= 7 ? c.getUTCFullYear() : c.getUTCFullYear() - 1;
   budget.left--;
-  const r = await fetch(`https://api.openligadb.de/getmatchdata/${code}/${season}`, { cf: { cacheTtl: 25 } });
+  const r = await fetch(`https://api.openligadb.de/getmatchdata/${code}/${season}`, { cf: { cacheTtl: 8 } });
   if (!r.ok) return [];
   const list = await r.json();
   const now = Date.now();
@@ -99,7 +99,7 @@ function bblShort(name, tlc) {
 
 async function bblProps(path, budget) {
   budget.left--;
-  const r = await fetch(BBL + path, { cf: { cacheTtl: 20 } });
+  const r = await fetch(BBL + path, { cf: { cacheTtl: 5 } });
   if (!r.ok) return null;
   const html = await r.text();
   const marker = '<script id="__NEXT_DATA__" type="application/json">';
@@ -144,7 +144,7 @@ async function bbl(budget) {
   for (const item of items) {
     const g = bblGame(item);
     if (!g.date || g.date < now - DAY || g.date > now + DAY) continue;
-    if (g.state === "in" && budget.left > 12) {
+    if (g.state === "in" && budget.left > 5) {
       const detail = await bblProps(`/spiele/${g.id}`, budget);
       if (detail?.initialGameData) out.push(bblGame(detail.initialGameData));
       else out.push(g);
