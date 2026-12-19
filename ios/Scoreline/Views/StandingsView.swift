@@ -180,6 +180,41 @@ struct LiveInfo: Hashable {
     var margin: Int = 0
 }
 
+/// Adds finished matches that ESPN's table has not counted yet (points 3/1/0, goals).
+func applyFinished(_ rows: [StandingRow], pending: [String: [Game]]) -> [StandingRow] {
+    guard !pending.isEmpty else { return rows }
+    var updated = rows.map { row -> StandingRow in
+        guard let games = pending[row.id] else { return row }
+        var s = row.stats
+        func bump(_ k: String, _ by: Int) { s[k] = String((Int(s[k] ?? "") ?? 0) + by) }
+        for g in games {
+            let me = g.home.id == row.id ? g.home : g.away
+            let other = g.home.id == row.id ? g.away : g.home
+            let gf = Int(me.score ?? "") ?? 0, ga = Int(other.score ?? "") ?? 0
+            bump("gamesPlayed", 1); bump("pointsFor", gf); bump("pointsAgainst", ga)
+            if gf > ga { bump("wins", 1); bump("points", 3) } else if gf == ga { bump("ties", 1); bump("points", 1) } else { bump("losses", 1) }
+        }
+        let gd = (Int(s["pointsFor"] ?? "") ?? 0) - (Int(s["pointsAgainst"] ?? "") ?? 0)
+        s["pointDifferential"] = gd > 0 ? "+\(gd)" : "\(gd)"
+        return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
+                           stats: s, noteColor: row.noteColor, noteText: row.noteText)
+    }
+    func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
+    updated.sort {
+        let a = (n($0, "points"), n($0, "pointDifferential"), n($0, "pointsFor"))
+        let b = (n($1, "points"), n($1, "pointDifferential"), n($1, "pointsFor"))
+        return a > b
+    }
+    let zones = rows.map { ($0.noteText, $0.noteColor) }
+    return updated.enumerated().map { i, r in
+        var s = r.stats
+        s["rank"] = String(i + 1)
+        let z = i < zones.count ? zones[i] : (nil, nil)
+        return StandingRow(id: r.id, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo,
+                           stats: s, noteColor: z.1, noteText: z.0)
+    }
+}
+
 /// Adds in-progress matches to the standings as if they ended at the current score.
 func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], live: [String: LiveInfo]) {
     let live = games.filter { $0.state == .live }
@@ -235,6 +270,7 @@ func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], li
 struct StandingsData {
     let groups: [StandingGroup]
     let liveGames: [Game]
+    var includesResults = false
 }
 
 struct StandingsSection: View {
@@ -259,12 +295,28 @@ struct StandingsSection: View {
                        if league.family == .soccer {
                            live = ((try? await ESPN.scoreboard(league, date: Date())) ?? []).filter { $0.state == .live }
                        }
-                       return StandingsData(groups: groups, liveGames: live)
+                       var fixed = groups
+                       var extra = false
+                       if league.family == .soccer && league.provider == .espn {
+                           var out: [StandingGroup] = []
+                           for g in groups {
+                               let pending = await ESPN.uncountedResults(league, rows: g.rows)
+                               if pending.isEmpty { out.append(g); continue }
+                               extra = true
+                               out.append(StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending)))
+                           }
+                           fixed = out
+                       }
+                       return StandingsData(groups: fixed, liveGames: live, includesResults: extra)
                    }) { data in
                 if data.groups.isEmpty {
                     MessageCard(text: "No standings available.")
                 } else {
                     VStack(spacing: 14) {
+                        if data.includesResults {
+                            Text("Includes results ESPN hasn't counted yet")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         ForEach(data.groups) { g in
                             StandingsTable(league: league, group: g, divisions: divisions, liveGames: data.liveGames)
                         }

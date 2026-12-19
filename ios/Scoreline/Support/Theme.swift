@@ -156,7 +156,8 @@ struct LogoView: View {
                     case .failure:
                         Color.clear.onAppear { attempt += 1 }
                     default:
-                        Color.clear
+                        // Still loading (or retrying): a soft circle instead of empty space.
+                        Circle().fill(Theme.card2.opacity(0.45)).padding(size * 0.08)
                     }
                 }
                 .id(urls[attempt])

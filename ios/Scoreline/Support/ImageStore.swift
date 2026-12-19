@@ -16,7 +16,7 @@ final class ImageStore: @unchecked Sendable {
     private let inflight = InFlight()
     private let maxAge: TimeInterval = 86_400 * 30
     private let lock = NSLock()
-    private var missing = Set<URL>()   // 4xx responses this session (e.g. absent dark logos)
+    private var missing = [URL: Date]()   // images the server said don't exist, until the date
 
     /// UIImage wrapper so it can cross tasks.
     final class Box: @unchecked Sendable {
@@ -43,7 +43,7 @@ final class ImageStore: @unchecked Sendable {
         let config = URLSessionConfiguration.default
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.urlCache = nil
-        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForRequest = 12
         config.httpMaximumConnectionsPerHost = 8
         config.httpAdditionalHeaders = ["User-Agent": "Scoreline/1.0 (iOS; personal non-commercial app)"]
         session = URLSession(configuration: config)
@@ -53,9 +53,15 @@ final class ImageStore: @unchecked Sendable {
         dir.appendingPathComponent(SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined())
     }
 
-    /// True if the server said this image doesn't exist (checked once per launch).
-    func isMissing(_ url: URL) -> Bool { lock.lock(); defer { lock.unlock() }; return missing.contains(url) }
-    private func markMissing(_ url: URL) { lock.lock(); missing.insert(url); lock.unlock() }
+    /// True if the server said this image doesn't exist (a 404 is remembered for 10 minutes, other refusals for 1 minute).
+    func isMissing(_ url: URL) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let until = missing[url] else { return false }
+        if until > Date() { return true }
+        missing[url] = nil
+        return false
+    }
+    private func markMissing(_ url: URL, for ttl: TimeInterval = 600) { lock.lock(); missing[url] = Date().addingTimeInterval(ttl); lock.unlock() }
 
     /// The image if it is already decoded in memory.
     func cached(_ url: URL) -> UIImage? { memory.object(forKey: url as NSURL) }
@@ -93,7 +99,7 @@ final class ImageStore: @unchecked Sendable {
 
     private func fetch(_ url: URL) async -> UIImage? {
         if url.scheme == WikiLogo.scheme {
-            guard let real = await WikiLogo.resolve(url), let img = await image(real) else { markMissing(url); return nil }
+            guard let real = await WikiLogo.resolve(url), let img = await image(real) else { markMissing(url, for: 60); return nil }
             store(img, url)
             return img
         }
@@ -104,24 +110,31 @@ final class ImageStore: @unchecked Sendable {
             store(img, url)
             return img
         }
-        do {
-            let (data, response) = try await session.data(from: url)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                if (400..<500).contains(http.statusCode) { markMissing(url) }
-                throw FetchError.status(http.statusCode)
-            }
-            guard let img = decode(data) else { markMissing(url); return nil }
-            try? data.write(to: f, options: .atomic)
-            store(img, url)
-            return img
-        } catch {
-            // Offline: an expired copy is better than nothing.
-            if let data = try? Data(contentsOf: f), let img = decode(data) {
+        // Timeouts, rate limits (429) and server errors are retried; only a real 404 / 410 means "no such image".
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: attempt == 1 ? 600_000_000 : 1_500_000_000) }
+            do {
+                let (data, response) = try await session.data(from: url)
+                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    let code = http.statusCode
+                    if code == 404 || code == 410 { markMissing(url); break }
+                    if (400..<500).contains(code) && code != 408 && code != 429 { markMissing(url, for: 60); break }
+                    continue
+                }
+                guard let img = decode(data) else { markMissing(url); break }
+                try? data.write(to: f, options: .atomic)
                 store(img, url)
                 return img
+            } catch {
+                continue
             }
-            return nil
         }
+        // Offline: an expired copy is better than nothing.
+        if let data = try? Data(contentsOf: f), let img = decode(data) {
+            store(img, url)
+            return img
+        }
+        return nil
     }
 
     func clear() {
@@ -165,7 +178,16 @@ struct CachedImage<Content: View>: View {
         content(phase)
             .task(id: url) {
                 guard let url, ImageStore.shared.cached(url) == nil else { return }
-                let img = await ImageStore.shared.image(url)
+                var img = await ImageStore.shared.image(url)
+                // A transient failure is retried a few times before the view gives up.
+                if img == nil && !ImageStore.shared.isMissing(url) {
+                    for delay in [3.0, 8.0, 20.0] {
+                        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                        if Task.isCancelled { return }
+                        img = await ImageStore.shared.image(url)
+                        if img != nil || ImageStore.shared.isMissing(url) { break }
+                    }
+                }
                 if !Task.isCancelled { loaded = (url, img) }
             }
     }

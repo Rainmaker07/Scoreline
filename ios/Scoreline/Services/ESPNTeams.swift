@@ -363,6 +363,33 @@ extension ESPN {
         )
     }
 
+    /// Finished league matches of the last two days that ESPN's table has not counted yet, by team id.
+    /// The table lags after full time: a team's schedule shows more finished games than its "games played".
+    static func uncountedResults(_ league: League, rows: [StandingRow]) async -> [String: [Game]] {
+        guard league.espn != nil, league.family == .soccer, let path = league.espn else { return [:] }
+        let cal = Calendar.current
+        var recent: [Game] = []
+        for back in 0...1 {
+            guard let d = cal.date(byAdding: .day, value: -back, to: Date()) else { continue }
+            recent += ((try? await scoreboard(league, date: d)) ?? []).filter { $0.state == .post }
+        }
+        let ids = Set(recent.flatMap { [$0.home.id, $0.away.id] })
+        var out: [String: [Game]] = [:]
+        for row in rows where ids.contains(row.id) {
+            let played = Int(row.stats["gamesPlayed"] ?? "") ?? 0
+            guard let url = URL(string: "\(site)/\(path)/teams/\(row.id)/schedule"),
+                  let j = try? await HTTP.shared.json(url, maxAge: 120) else { continue }
+            let finished = j["events"].array.map { scheduleGame($0, league: league) }
+                .filter { $0.state == .post }.sorted { $0.date < $1.date }
+            let missing = finished.count - played
+            guard missing > 0 else { continue }
+            // Only matches from the recent scoreboards (so the count can't pull in old games).
+            let mine = finished.suffix(missing).filter { g in recent.contains { $0.id == g.id } }
+            if !mine.isEmpty { out[row.id] = Array(mine) }
+        }
+        return out
+    }
+
     /// Team schedule events have scores as objects instead of strings.
     private static func scheduleGame(_ e: J, league: League) -> Game {
         var g = game(e, league: league)
