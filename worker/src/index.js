@@ -80,6 +80,7 @@ async function tick(env, limit, cleanup) {
   }
   if (cleanup && new Date().getUTCMinutes() === 0) {
     await env.DB.prepare("DELETE FROM activities WHERE created < ?1").bind(now - 12 * 3600).run();
+    await env.DB.prepare("DELETE FROM sent_alerts WHERE at < ?1").bind(now - 3 * 86400).run();
     await env.DB.prepare("DELETE FROM games WHERE updated < ?1").bind(now - 3 * 86400).run();
     await env.DB.prepare("DELETE FROM devices WHERE updated < ?1").bind(now - 60 * 86400).run();
     await env.DB.prepare("DELETE FROM subs WHERE token NOT IN (SELECT token FROM devices)").run();
@@ -96,7 +97,7 @@ async function handleLeague(env, path, budget, now) {
     const res = await env.DB.prepare(`SELECT id, sig FROM games WHERE id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
     for (const r of res.results) prev.set(r.id, r.sig);
   }
-  const subs = (await env.DB.prepare("SELECT s.token, s.kind, s.entity, s.prefs, d.env FROM subs s JOIN devices d ON d.token = s.token WHERE s.espn = ?1").bind(path).all()).results;
+  const subs = (await env.DB.prepare("SELECT s.token, s.kind, s.league, s.entity, s.prefs, d.env FROM subs s JOIN devices d ON d.token = s.token WHERE s.espn = ?1").bind(path).all()).results;
   const acts = (await env.DB.prepare("SELECT push_token, game_id, env FROM activities WHERE espn = ?1 AND created > ?2").bind(path, now - 12 * 3600).all()).results;
 
   for (const g of games) {
@@ -104,6 +105,9 @@ async function handleLeague(env, path, budget, now) {
     const sig = [g.state, g.home.score, g.away.score, g.status].join("|");
     const old = prev.get(key);
     if (old === sig) continue;
+    // A source that lags (BBL's list still says "scheduled" after tip-off) must not drag a game backwards.
+    const rank = { pre: 0, in: 1, post: 2 };
+    if (old && (rank[old.split("|")[0]] ?? 0) > (rank[g.state] ?? 0)) continue;
     const gameActs = acts.filter((a) => a.game_id === g.id);
     const gameSubs = subs.filter((s) => s.entity === g.home.id || s.entity === g.away.id || s.kind === "competition");
     const needed = gameActs.length + (old ? gameSubs.length : 0);
@@ -136,7 +140,7 @@ function alertsFor(path, g, old, subs) {
   for (const s of perToken.values()) {
     let p = {};
     try { p = JSON.parse(s.prefs); } catch {}
-    const to = { token: s.token, env: s.env };
+    const to = { token: s.token, env: s.env, url: `scoreline://game/${s.league}/${g.id}` };
     const add = (title, body, id) => out.push({ ...to, title, body, id });
     if (oldState === "pre" && g.state === "in" && p.start) add(`${left.name} vs ${right.name} has started`, "", `start-${g.id}`);
     const homeChanged = oldHome !== g.home.score, awayChanged = oldAway !== g.away.score;
@@ -220,10 +224,18 @@ async function pushActivity(env, a, g, important, budget) {
 }
 
 async function pushAlert(env, a, budget) {
+  // Every alert is sent once per device, however often a flaky source flips the game's state.
+  const now = Math.floor(Date.now() / 1000);
+  const ins = await env.DB.prepare("INSERT OR IGNORE INTO sent_alerts (token, id, at) VALUES (?1,?2,?3)").bind(a.token, a.id, now).run();
+  if (ins.meta && ins.meta.changes === 0) return;
   const res = await apns(env, {
     token: a.token, env: a.env, topic: env.BUNDLE_ID, type: "alert", priority: 10, collapse: a.id,
-    payload: { aps: { alert: a.body ? { title: a.title, body: a.body } : { title: a.title }, sound: "default", "thread-id": "scores" } },
+    payload: { aps: { alert: a.body ? { title: a.title, body: a.body } : { title: a.title }, sound: "default", "thread-id": "scores" }, url: a.url },
   }, budget);
+  if (!res.ok && !(res.status === 410 || res.reason === "BadDeviceToken" || res.reason === "Unregistered")) {
+    // A failed send may be retried next time.
+    await env.DB.prepare("DELETE FROM sent_alerts WHERE token = ?1 AND id = ?2").bind(a.token, a.id).run();
+  }
   if (!res.ok && (res.status === 410 || res.reason === "BadDeviceToken" || res.reason === "Unregistered")) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM subs WHERE token = ?1").bind(a.token),

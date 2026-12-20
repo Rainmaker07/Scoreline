@@ -29,7 +29,13 @@ final class AppStore: ObservableObject {
     /// Competitions followed for alerts (league ids).
     @Published var followedCompetitions: Set<String> { didSet { save(Array(followedCompetitions), "followedCompetitions") } }
 
+    /// Master switches (per device): all alert notifications, and Live Activities started automatically.
+    @Published var alertsEnabled: Bool { didSet { UserDefaults.standard.set(alertsEnabled, forKey: "alertsEnabled") } }
+    @Published var liveActivitiesEnabled: Bool { didSet { UserDefaults.standard.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
+
     private init() {
+        alertsEnabled = UserDefaults.standard.object(forKey: "alertsEnabled") as? Bool ?? true
+        liveActivitiesEnabled = UserDefaults.standard.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
         favorites = Self.load("favorites") ?? []
         let order: [String] = Self.load("leagueOrder") ?? League.all.map(\.id)
         // Add leagues introduced after the user saved an order.

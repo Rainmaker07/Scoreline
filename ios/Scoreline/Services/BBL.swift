@@ -126,8 +126,11 @@ enum BBL {
         var out: [Game] = []
         for item in items where seen.insert(item["id"].str).inserted {
             var g = game(item)
-            if g.state == .live, let detail = try? await page("/spiele/\(g.id)", maxAge: 20) {
-                g = game(detail["initialGameData"])
+            // The list lags behind the game: a game that should be on (or just over) is read from its own page.
+            let due = g.state == .pre && g.date <= Date() && g.date > Date().addingTimeInterval(-4 * 3600)
+            if g.state == .live || due, let detail = try? await page("/spiele/\(g.id)", maxAge: 20) {
+                let fresh = game(detail["initialGameData"])
+                if g.state == .live || fresh.state != .pre { g = fresh }
             }
             out.append(g)
         }

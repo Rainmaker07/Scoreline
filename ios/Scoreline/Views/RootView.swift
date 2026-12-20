@@ -13,6 +13,24 @@ struct RootView: View {
 
     private var league: League? { League.byId(selected) }
 
+    /// scoreline://game/<league>/<game id> from a Live Activity or a notification.
+    private func openLink(_ url: URL) {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard url.host == "game", parts.count == 2, League.byId(parts[0]) != nil else { return }
+        CrashLog.crumb("Open link \(url.absoluteString)")
+        let game = stubGame(id: parts[1], leagueId: parts[0], date: Date())
+        if sheet != nil {
+            // Close Settings (or another sheet) first, then show the match.
+            sheet = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                openGame = game
+            }
+        } else {
+            openGame = game
+        }
+    }
+
     var body: some View {
         TabView(selection: $mainTab) {
             scoresTab
@@ -24,11 +42,12 @@ struct RootView: View {
         }
         .environment(\.pageColor, league?.color ?? "1c2a4a")
         // Live Activity tap: scoreline://game/<league>/<game id>
-        .onOpenURL { url in
-            let parts = url.pathComponents.filter { $0 != "/" }
-            guard url.host == "game", parts.count == 2, League.byId(parts[0]) != nil else { return }
-            CrashLog.crumb("Open link \(url.absoluteString)")
-            openGame = stubGame(id: parts[1], leagueId: parts[0], date: Date())
+        .onOpenURL { url in openLink(url) }
+        // Notification taps (also when the app was closed) arrive through DeepLink.
+        .onReceive(DeepLink.shared.$url) { url in
+            guard let url else { return }
+            DeepLink.shared.url = nil
+            openLink(url)
         }
         .onChange(of: selected) { _, id in CrashLog.crumb("League menu → \(id)") }
         .onChange(of: openGame?.id) { _, id in if let id, let g = openGame { CrashLog.crumb("Game sheet \(g.leagueId)/\(id)") } }

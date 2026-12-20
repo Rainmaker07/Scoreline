@@ -11,3 +11,4 @@ CREATE TABLE IF NOT EXISTS activities (
 );
 CREATE INDEX IF NOT EXISTS activities_game ON activities (espn, game_id);
 CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, sig TEXT NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sent_alerts (token TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (token, id));

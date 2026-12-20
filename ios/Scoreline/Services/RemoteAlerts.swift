@@ -1,11 +1,36 @@
 import Foundation
 import UIKit
+import UserNotifications
+
+/// A link waiting to be opened (a notification tapped while the app was closed arrives before the UI exists).
+@MainActor
+final class DeepLink: ObservableObject {
+    static let shared = DeepLink()
+    @Published var url: URL?
+}
 
 /// Receives the APNs device token so the push server can reach this iPhone.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         application.registerForRemoteNotifications()
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// Tapping a notification opens the match it was about.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        if let s = info["url"] as? String, let url = URL(string: s) {
+            Task { @MainActor in DeepLink.shared.url = url }
+        }
+        completionHandler()
+    }
+
+    /// In the foreground notifications stay silent, as before.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([])
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

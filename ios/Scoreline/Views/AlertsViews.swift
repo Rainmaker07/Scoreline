@@ -161,8 +161,12 @@ struct NotificationSettingsSection: View {
 
     var body: some View {
         Section {
+            Toggle("Alert notifications", isOn: $store.alertsEnabled)
+                .onChange(of: store.alertsEnabled) { _, _ in Task { await engine.masterSwitchesChanged() } }
+            Toggle("Live Activities", isOn: $store.liveActivitiesEnabled)
+                .onChange(of: store.liveActivitiesEnabled) { _, _ in Task { await engine.masterSwitchesChanged() } }
             HStack {
-                Text("Notifications")
+                Text("iOS permission")
                 Spacer()
                 Text(engine.authorized ? "Allowed" : "Off").foregroundStyle(Theme.secondary)
             }
@@ -194,7 +198,7 @@ struct NotificationSettingsSection: View {
         } header: {
             Text("Alerts & Live Activities")
         } footer: {
-            Text("Follow teams with the star or bell on their page, and competitions with the bell on the league page.")
+            Text("The two switches turn all alerts or all automatic Live Activities off without losing your team settings. Follow teams with the star or bell on their page, and competitions with the bell on the league page.")
         }
     }
 }

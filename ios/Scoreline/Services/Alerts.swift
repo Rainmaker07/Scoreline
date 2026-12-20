@@ -81,15 +81,31 @@ final class AlertEngine: ObservableObject {
 
     // MARK: Subscriptions
 
+    /// The master switches applied to one subscription's preferences.
+    func effective(_ p: AlertPrefs) -> AlertPrefs {
+        var p = p
+        if !store.alertsEnabled { p.reminder = false; p.start = false; p.scores = false; p.periods = false; p.final = false }
+        if !store.liveActivitiesEnabled { p.liveActivity = false }
+        return p
+    }
+
+    /// Called when a master switch changes: pushes the new state to the server and ends Live Activities if turned off.
+    func masterSwitchesChanged() async {
+        if !store.liveActivitiesEnabled {
+            for a in Activity<ScoreActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+        await refresh()
+    }
+
     var subscriptions: [AlertSubscription] {
         var out: [AlertSubscription] = store.favorites.map { f in
             let kind: AlertSubscription.Kind = f.kind == .team ? .team : f.kind == .rider ? .rider : .tennisPlayer
             return AlertSubscription(kind: kind, leagueId: f.leagueId, entityId: f.entityId, name: f.name,
-                                     prefs: store.alertPrefs[f.id] ?? AlertPrefs())
+                                     prefs: effective(store.alertPrefs[f.id] ?? AlertPrefs()))
         }
         for id in store.followedCompetitions {
             out.append(AlertSubscription(kind: .competition, leagueId: id, entityId: id, name: League.byId(id)?.name ?? id,
-                                         prefs: store.alertPrefs["league:\(id)"] ?? .competitionDefault))
+                                         prefs: effective(store.alertPrefs["league:\(id)"] ?? .competitionDefault)))
         }
         // Alerts for hidden (unfollowed) leagues pause; their settings stay saved.
         // Tennis players and riders belong to the "atp" / "cycling" leagues.
@@ -164,7 +180,7 @@ final class AlertEngine: ObservableObject {
         let fam = g.league.family
 
         if oldState == "pre" && g.state == .live && prefs.start {
-            post(id: "start-\(g.id)", title: "\(l.short) vs \(r.short) has started", body: g.league.name)
+            post(id: "start-\(g.id)", title: "\(l.short) vs \(r.short) has started", body: g.league.name, url: g.deepLink)
         }
         let homeChanged = oldHome != (g.home.score ?? "")
         let awayChanged = oldAway != (g.away.score ?? "")
@@ -174,25 +190,26 @@ final class AlertEngine: ObservableObject {
             let emoji = fam == .soccer ? "⚽ " : fam == .rugby ? "🏉 " : fam == .baseball ? "⚾ " : ""
             post(id: "score-\(g.id)-\(g.home.score ?? "")-\(g.away.score ?? "")",
                  title: "\(emoji)\(team) score\(fam == .soccer ? "" : "s")" + (fam == .soccer ? "s!" : ""),
-                 body: [line, detail].compactMap { $0 }.joined(separator: " · "))
+                 body: [line, detail].compactMap { $0 }.joined(separator: " · "), url: g.deepLink)
         }
         if g.state == .live && prefs.periods && oldStatus != g.statusText {
             let s = g.statusText.lowercased()
             if s == "ht" || s.contains("half") || s.hasPrefix("end of") {
-                post(id: "period-\(g.id)-\(g.statusText)", title: "\(g.statusText == "HT" ? "Half-time" : g.statusText)", body: line)
+                post(id: "period-\(g.id)-\(g.statusText)", title: "\(g.statusText == "HT" ? "Half-time" : g.statusText)", body: line, url: g.deepLink)
             }
         }
         if oldState != "post" && g.state == .post && prefs.final {
-            post(id: "final-\(g.id)", title: "Final: \(line)", body: g.league.name)
+            post(id: "final-\(g.id)", title: "Final: \(line)", body: g.league.name, url: g.deepLink)
         }
     }
 
-    private func post(id: String, title: String, body: String) {
+    private func post(id: String, title: String, body: String, url: String? = nil) {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         c.sound = .default
         c.threadIdentifier = "scores"
+        if let url { c.userInfo = ["url": url] }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
     }
 
@@ -201,6 +218,10 @@ final class AlertEngine: ObservableObject {
         guard authorized else { return }
         let center = UNUserNotificationCenter.current()
         let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
+        if !store.alertsEnabled {
+            center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix("reminder-") })
+            return
+        }
         for (g, prefs) in games where prefs.reminder && g.state == .pre {
             let fire = g.date.addingTimeInterval(-15 * 60)
             let id = "reminder-\(g.id)"
@@ -209,6 +230,7 @@ final class AlertEngine: ObservableObject {
             c.title = "\(g.ordered.left.short) vs \(g.ordered.right.short)"
             c.body = "Starts in 15 minutes · \(g.league.name)"
             c.sound = .default
+            c.userInfo = ["url": g.deepLink]
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             try? await center.add(UNNotificationRequest(identifier: id, content: c,
                                                          trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
@@ -397,4 +419,9 @@ final class AlertEngine: ObservableObject {
         req.earliestBeginDate = Date().addingTimeInterval(live ? 4 * 60 : 15 * 60)
         try? BGTaskScheduler.shared.submit(req)
     }
+}
+
+extension Game {
+    /// Link that opens this game inside the app (notifications and Live Activities).
+    var deepLink: String { "scoreline://game/\(leagueId)/\(id)" }
 }

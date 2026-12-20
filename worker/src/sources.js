@@ -144,9 +144,13 @@ async function bbl(budget) {
   for (const item of items) {
     const g = bblGame(item);
     if (!g.date || g.date < now - DAY || g.date > now + DAY) continue;
-    if (g.state === "in" && budget.left > 5) {
+    // The list lags: a game that should have started is checked on its own page.
+    if ((g.state === "in" || (g.state === "pre" && g.date <= now && g.date > now - 4 * 3600000)) && budget.left > 5) {
       const detail = await bblProps(`/spiele/${g.id}`, budget);
-      if (detail?.initialGameData) out.push(bblGame(detail.initialGameData));
+      if (detail?.initialGameData) {
+        const d = bblGame(detail.initialGameData);
+        out.push(g.state === "pre" && d.state === "pre" ? g : d);
+      }
       else out.push(g);
     } else out.push(g);
   }

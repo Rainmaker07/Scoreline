@@ -287,7 +287,9 @@ private struct BBLGameDetailContent: View {
         VStack(spacing: 14) {
             GameHero(game: g, left: left, right: right, note: g.note, embedded: embedded, dismiss: dismiss)
             Group {
-                DetailTabs(tabs: detail.plays.isEmpty ? [.summary, .box, .stats] : [.summary, .plays, .box, .stats], selection: $tab)
+                if g.state != .pre {
+                    DetailTabs(tabs: detail.plays.isEmpty ? [.summary, .box, .stats] : [.summary, .plays, .box, .stats], selection: $tab)
+                }
                 if tab == .plays {
                     PlaysSection(league: league, left: left, right: right, plays: detail.plays, points: detail.winProb,
                                  live: g.state == .live, estimated: true)
