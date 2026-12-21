@@ -3,9 +3,10 @@ import SwiftUI
 struct LaverCupView: View {
     let year: Int
     let finished: Bool
+    var after: Date? = nil
 
     var body: some View {
-        Loader(id: "laver-\(year)", load: { try await LaverCup.load(year: year, finished: finished) }) { d in
+        Loader(id: "laver-\(year)", load: { try await LaverCup.load(year: year, finished: finished, after: after) }) { d in
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(spacing: 4) {
@@ -60,11 +61,12 @@ struct LaverCupView: View {
 struct DavisCupView: View {
     let title: String
     let finished: Bool
+    var after: Date? = nil
 
     var body: some View {
         // During the Finals week Wikipedia is re-read every few minutes.
         Loader(id: "davis-\(title)", poll: { _ in finished ? nil : 300 },
-               load: { try await DavisCup.load(title, finished: finished) }) { ties in
+               load: { try await DavisCup.load(title, finished: finished, after: after) }) { ties in
             VStack(alignment: .leading, spacing: 14) {
                 if ties.isEmpty { MessageCard(text: "The draw isn’t on Wikipedia yet.") }
                 let rounds = ties.map(\.round).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }

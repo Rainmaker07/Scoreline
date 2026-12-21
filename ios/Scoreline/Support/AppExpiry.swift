@@ -14,6 +14,17 @@ enum AppExpiry {
     }
 
     static let remindersKey = "expiryReminders"
+
+    /// TestFlight builds have no provisioning profile; their receipt is named "sandboxReceipt".
+    /// (The simulator's is too, so it's excluded.)
+    static var isTestFlight: Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") == nil
+            && Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
     /// Hours before the expiry that a reminder fires.
     static let reminderHours = [24, 3]
     private static let idPrefix = "app-expiry-"
@@ -35,6 +46,8 @@ enum AppExpiry {
            let data = try? Data(contentsOf: url), let date = expiry(inProfile: data) {
             return Info(date: date, estimated: false)
         }
+        // TestFlight builds last 90 days from their upload, which the app can't know: no date.
+        if isTestFlight { return nil }
         // No profile: the app file's creation date is when it was installed (or built).
         if let exe = Bundle.main.executableURL,
            let created = (try? FileManager.default.attributesOfItem(atPath: exe.path))?[.creationDate] as? Date {
@@ -95,13 +108,18 @@ struct AppExpirySection: View {
                         }
                     }
                 }
+            } else if AppExpiry.isTestFlight {
+                Text("Installed through TestFlight. TestFlight shows how many days are left.")
+                    .foregroundStyle(Theme.secondary)
             } else {
                 Text("Expiry date not available.").foregroundStyle(Theme.secondary)
             }
         } header: {
             Text("App expiry")
         } footer: {
-            Text(info?.estimated == true
+            Text(AppExpiry.isTestFlight
+                 ? "A TestFlight build works for 90 days after it was uploaded. Update it in TestFlight before then."
+                 : info?.estimated == true
                  ? "No provisioning profile found (simulator or test build): the date is install time plus 7 days."
                  : "An app installed from Xcode with a free developer account stops opening after 7 days. Reinstall it from Xcode before this time; the reminders then move to the new date.")
         }

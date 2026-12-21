@@ -53,7 +53,7 @@ struct Game: Identifiable, Hashable {
     var scorers: [Scorer]
     var events: [ScoringEvent] = []
 
-    var league: League { League.byId(leagueId)! }
+    var league: League { League.byId(leagueId) ?? League.all[0] }
 
     /// European football lists the home side first, US sports the away side.
     var ordered: (left: Side, right: Side) {
@@ -106,6 +106,10 @@ struct StatusInfo {
 func statusInfo(_ st: J, family: Family) -> StatusInfo {
     let type = st["type"]
     let state = GameState(rawValue: type["state"].str) ?? .pre
+    // ESPN files a postponed or cancelled game under "post" with a 0-0 score. It hasn't been played.
+    if let off = calledOff(type["name"].str), type["completed"].bool != true {
+        return StatusInfo(state: .pre, text: off)
+    }
     switch state {
     case .live:
         if family == .soccer {
@@ -119,6 +123,17 @@ func statusInfo(_ st: J, family: Family) -> StatusInfo {
     case .pre:
         return StatusInfo(state: state, text: type["shortDetail"].str)
     }
+}
+
+/// "Postponed" / "Canceled" for a game that wasn't played, from ESPN's status name.
+func calledOff(_ statusName: String) -> String? {
+    if statusName.contains("POSTPONED") || statusName.contains("SUSPENDED") { return "Postponed" }
+    if statusName.contains("CANCEL") || statusName.contains("ABANDONED") { return "Canceled" }
+    return nil
+}
+
+extension Game {
+    var isCalledOff: Bool { state == .pre && (statusText == "Postponed" || statusText == "Canceled") }
 }
 
 // MARK: - Client
@@ -169,7 +184,7 @@ enum ESPN {
             score: c["score"].string,
             winner: c["winner"].bool,
             record: realRecord(c["records"][0]["summary"].string ?? c["record"][0]["displayValue"].string ?? c["record"][0]["summary"].string),
-            linescores: c["linescores"].array.map { $0["displayValue"].string ?? $0["value"].double.map { String(Int($0)) } ?? "" },
+            linescores: c["linescores"].array.map { $0["displayValue"].string ?? $0["value"].double.map { String(format: "%.0f", $0.rounded(.towardZero)) } ?? "" },
             isHome: c["homeAway"].str == "home"
         )
     }
@@ -222,7 +237,10 @@ enum ESPN {
         let settled = date < Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: Date()))!
         // Days beyond tomorrow only change when games are added or moved: 5 minutes is plenty.
         let farAhead = date > Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: Date()))!
-        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : farAhead ? 300 : 15)
+        // A settled day's copy must be from after that day's late games ended.
+        let dayOver = Calendar.current.startOfDay(for: date).addingTimeInterval(36 * 3600)
+        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : farAhead ? 300 : 15,
+                                           notBefore: settled ? dayOver : nil)
         return d["events"].array.map { game($0, league: league) }
             .sorted { ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date) }
     }
@@ -346,7 +364,7 @@ enum ESPN {
                             team: team["displayName"].string,
                             teamLogo: team["logos"][0]["href"].url,
                             headshot: nil,
-                            value: l["value"].double.map { String(Int($0)) } ?? "",
+                            value: l["value"].double.map { String(format: "%.0f", $0.rounded(.towardZero)) } ?? "",
                             // "Matches: 10, Goals: 9" -> "10 matches" (the number is already on the right)
                             detail: matchesText(l["displayValue"].str)
                         )
@@ -422,7 +440,7 @@ enum ESPN {
         if c.contains("pergame") || c.hasPrefix("avg") || c == "per" || c.contains("rating") || c.contains("war") || c.contains("score") {
             return String(format: "%.1f", v)
         }
-        if v.rounded() == v { return String(Int(v)) }
+        if v.rounded() == v { return String(format: "%.0f", v) }
         return String(format: "%.1f", v)
     }
 }
@@ -522,7 +540,8 @@ extension ESPN {
     static func slam(_ slam: Slam, year: Int, grouping: String) async throws -> TennisEvent? {
         guard let url = URL(string: "\(site)/tennis/atp/scoreboard?dates=\(slam.probe(year))") else { return nil }
         let isPast = year < Calendar.current.component(.year, from: Date())
-        let d = try await HTTP.shared.json(url, maxAge: isPast ? 86_400 * 30 : 60)
+        let d = try await HTTP.shared.json(url, maxAge: isPast ? 86_400 * 30 : 60,
+                                           notBefore: isPast ? HTTP.afterSeason(year) : nil)
         let first = slam.name.split(separator: " ").first.map(String.init)?.lowercased() ?? ""
         let events = d["events"].array
         guard let ev = events.first(where: { $0["major"].bool == true && $0["name"].str.lowercased().contains(first) })

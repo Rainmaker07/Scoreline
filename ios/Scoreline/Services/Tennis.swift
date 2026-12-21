@@ -210,7 +210,8 @@ enum Tennis {
         if let c = indexCache[year], Date().timeIntervalSince(c.date) < 3600 { return c.list }
         guard let url = URL(string: "\(ESPN.site)/tennis/atp/scoreboard?dates=\(year)") else { return [] }
         let past = year < Calendar.current.component(.year, from: Date())
-        let data = try await HTTP.shared.data(url, maxAge: past ? 86_400 * 60 : 43_200, permanent: past)
+        let data = try await HTTP.shared.data(url, maxAge: past ? 86_400 * 60 : 43_200, permanent: past,
+                                              notBefore: past ? HTTP.afterSeason(year) : nil)
         let list = try await Task.detached(priority: .userInitiated) { () throws -> [TournamentSummary] in
             let d = try J(data: data)
             var out: [TournamentSummary] = d["events"].array.compactMap { e in
@@ -287,7 +288,8 @@ enum Tennis {
     static func playerSeason(id: String, year: Int) async throws -> PlayerSeason {
         guard let url = URL(string: "\(ESPN.site)/tennis/atp/scoreboard?dates=\(year)") else { throw FetchError.parse("Bad URL") }
         let past = year < Calendar.current.component(.year, from: Date())
-        let data = try await HTTP.shared.data(url, maxAge: past ? 86_400 * 60 : 43_200, permanent: past)
+        let data = try await HTTP.shared.data(url, maxAge: past ? 86_400 * 60 : 43_200, permanent: past,
+                                              notBefore: past ? HTTP.afterSeason(year) : nil)
         return try await Task.detached(priority: .userInitiated) { () throws -> PlayerSeason in
             let d = try J(data: data)
             var matches: [PlayerMatch] = []
@@ -389,7 +391,8 @@ enum Tennis {
         let probe = min(cal.date(byAdding: .day, value: 2, to: t.start) ?? t.start, t.end)
         guard let url = URL(string: "\(ESPN.site)/tennis/atp/scoreboard?dates=\(ESPNDate.ymd(probe))") else { return nil }
         let finished = Date() > t.end.addingTimeInterval(86_400 * 2)
-        let d = try await HTTP.shared.json(url, maxAge: finished ? 86_400 * 30 : 60)
+        let d = try await HTTP.shared.json(url, maxAge: finished ? 86_400 * 30 : 60,
+                                           notBefore: finished ? t.end.addingTimeInterval(86_400 * 2) : nil)
         guard let ev = d["events"].array.first(where: { $0["id"].str == t.id }) else { return nil }
         return ESPN.tennisEvent(ev, grouping: grouping)
     }

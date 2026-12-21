@@ -93,6 +93,8 @@ final class AlertEngine: ObservableObject {
     func masterSwitchesChanged() async {
         if !store.liveActivitiesEnabled {
             for a in Activity<ScoreActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            // Switching them back on starts them again.
+            UserDefaults.standard.removeObject(forKey: startedKey)
         }
         await refresh()
     }
@@ -182,14 +184,15 @@ final class AlertEngine: ObservableObject {
         if oldState == "pre" && g.state == .live && prefs.start {
             post(id: "start-\(g.id)", title: "\(l.short) vs \(r.short) has started", body: g.league.name, url: g.deepLink)
         }
-        let homeChanged = oldHome != (g.home.score ?? "")
-        let awayChanged = oldAway != (g.away.score ?? "")
-        if oldState == "in" && g.state == .live && prefs.scores && fam != .basketball && (homeChanged || awayChanged) {
-            let team = homeChanged ? g.home.short : g.away.short
+        // Only a score that went up is news: one that goes down is a goal ruled out again.
+        let homeUp = (Int(g.home.score ?? "") ?? 0) > (Int(oldHome) ?? 0)
+        let awayUp = (Int(g.away.score ?? "") ?? 0) > (Int(oldAway) ?? 0)
+        if oldState == "in" && g.state == .live && prefs.scores && fam != .basketball && (homeUp || awayUp) {
+            let team = homeUp && awayUp ? "\(l.short) & \(r.short)" : homeUp ? g.home.short : g.away.short
             let detail = g.scorers.last?.text ?? g.events.last.map { "\($0.kind) · \($0.player) \($0.minute)" }
             let emoji = fam == .soccer ? "⚽ " : fam == .rugby ? "🏉 " : fam == .baseball ? "⚾ " : ""
             post(id: "score-\(g.id)-\(g.home.score ?? "")-\(g.away.score ?? "")",
-                 title: "\(emoji)\(team) score\(fam == .soccer ? "" : "s")" + (fam == .soccer ? "s!" : ""),
+                 title: "\(emoji)\(team) score\(homeUp && awayUp ? "" : "s")\(fam == .soccer ? "!" : "")",
                  body: [line, detail].compactMap { $0 }.joined(separator: " · "), url: g.deepLink)
         }
         if g.state == .live && prefs.periods && oldStatus != g.statusText {
@@ -222,7 +225,9 @@ final class AlertEngine: ObservableObject {
             center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix("reminder-") })
             return
         }
-        for (g, prefs) in games where prefs.reminder && g.state == .pre {
+        // A game that has been called off needs no reminder.
+        center.removePendingNotificationRequests(withIdentifiers: games.filter { $0.0.isCalledOff }.map { "reminder-\($0.0.id)" })
+        for (g, prefs) in games where prefs.reminder && g.state == .pre && !g.isCalledOff {
             let fire = g.date.addingTimeInterval(-15 * 60)
             let id = "reminder-\(g.id)"
             guard fire > Date(), !pending.contains(id) else { continue }
@@ -341,25 +346,35 @@ final class AlertEngine: ObservableObject {
     func updateLiveActivity(for g: Game, autoStart: Bool) async {
         let state = Self.content(for: g)
         if let a = activity(for: g.id) {
-            if g.state == .post {
+            if g.state == .post || g.isCalledOff {
                 await a.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
             } else {
                 await a.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(10 * 60)))
             }
             return
         }
-        guard autoStart, g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 15 * 60) else { return }
+        guard autoStart, !g.isCalledOff, g.state == .live || (g.state == .pre && g.date.timeIntervalSinceNow < 15 * 60) else { return }
+        // Started by itself only once per game: one you stopped or swiped away stays gone.
+        guard !startedGames.contains(g.id) else { return }
         _ = await startActivity(for: g)
     }
 
+    private let startedKey = "liveActivityGames"
+    private var startedGames: [String] { UserDefaults.standard.stringArray(forKey: startedKey) ?? [] }
+    /// Games whose activity is being set up (loading logos takes a moment).
+    private var starting = Set<String>()
+
     @discardableResult
     func startActivity(for g: Game) async -> Bool {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, activity(for: g.id) == nil, g.state != .post else { return false }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, activity(for: g.id) == nil, g.state != .post, !g.isCalledOff,
+              starting.insert(g.id).inserted else { return false }
+        defer { starting.remove(g.id) }
         let attrs = await Self.attributes(for: g)
         do {
             let a = try Activity.request(attributes: attrs,
                                          content: ActivityContent(state: Self.content(for: g), staleDate: Date().addingTimeInterval(10 * 60)),
                                          pushType: backend.deliversRemotely ? .token : nil)
+            UserDefaults.standard.set(Array((startedGames.filter { $0 != g.id } + [g.id]).suffix(100)), forKey: startedKey)
             if backend.deliversRemotely { observePushTokens(a) }
             return true
         } catch {
@@ -379,7 +394,9 @@ final class AlertEngine: ObservableObject {
     }
 
     func stopActivity(gameId: String) async {
-        await activity(for: gameId)?.end(nil, dismissalPolicy: .immediate)
+        for a in Activity<ScoreActivityAttributes>.activities where a.attributes.gameId == gameId {
+            await a.end(nil, dismissalPolicy: .immediate)
+        }
     }
 
     /// Re-reads the games of all running Live Activities and updates them.

@@ -37,7 +37,8 @@ struct J {
         return nil
     }
 
-    var int: Int? { double.map { Int($0) } }
+    /// nil for values Int can't hold (NaN, infinity, huge): converting those would crash.
+    var int: Int? { double.flatMap { $0.isFinite && abs($0) < 9e15 ? Int($0) : nil } }
 
     var bool: Bool? {
         if let b = raw as? Bool { return b }

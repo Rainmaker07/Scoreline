@@ -313,15 +313,20 @@ struct TournamentView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let wiki = t.wikiTitle {
                     if wiki.contains("Laver") {
-                        LaverCupView(year: Calendar.current.component(.year, from: t.start), finished: Date() > t.end)
+                        LaverCupView(year: Calendar.current.component(.year, from: t.start), finished: Date() > t.end, after: t.end.addingTimeInterval(86_400))
                     } else if wiki.contains("Davis") {
-                        DavisCupView(title: wiki, finished: Date() > t.end)
+                        DavisCupView(title: wiki, finished: Date() > t.end, after: t.end.addingTimeInterval(86_400))
                     } else {
-                        WikiEventView(title: wiki, finished: Date() > t.end)
+                        WikiEventView(title: wiki, finished: Date() > t.end, after: t.end.addingTimeInterval(86_400))
                     }
                 } else {
                     Loader(id: "\(t.id)-\(draw)",
-                           poll: { (ev: TennisEvent?) in (ev?.matches.contains(where: { $0.state == .live }) ?? false) ? 30 : nil },
+                           poll: { (ev: TennisEvent?) in
+                               if ev?.matches.contains(where: { $0.state == .live }) ?? false { return 30 }
+                               // While the tournament is on, look for matches starting.
+                               let on = Date() > t.start.addingTimeInterval(-86_400) && Date() < t.end.addingTimeInterval(86_400)
+                               return on ? 180 : nil
+                           },
                            load: { try await Tennis.tournament(t, grouping: draw) }) { ev in
                         if let ev {
                             DrawBody(event: ev, summary: t, round: $round)
@@ -440,9 +445,10 @@ private struct GroupTable: View {
 struct WikiEventView: View {
     let title: String
     var finished = false
+    var after: Date? = nil
 
     var body: some View {
-        Loader(id: "wiki-\(title)", load: { try await WikiEvents.sections(title, finished: finished) }) { sections in
+        Loader(id: "wiki-\(title)", load: { try await WikiEvents.sections(title, finished: finished, after: after) }) { sections in
             VStack(alignment: .leading, spacing: 14) {
                 if sections.isEmpty {
                     MessageCard(text: "No results on Wikipedia for \(title) yet.")

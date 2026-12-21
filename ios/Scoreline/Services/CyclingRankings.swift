@@ -34,7 +34,8 @@ enum CyclingRankings {
         for title in articles(year) {
             guard let url = CyclingService.wikiURL(title) else { continue }
             do {
-                let html = try await HTTP.shared.text(url, maxAge: past ? 86_400 * 60 : 21_600, permanent: past)
+                let html = try await HTTP.shared.text(url, maxAge: past ? 86_400 * 60 : 21_600, permanent: past,
+                                                      notBefore: past ? HTTP.afterSeason(year) : nil)
                 let r = parse(WikiHTML.tables(in: html))
                 if !r.riders.isEmpty { return r }
             } catch { lastError = error }

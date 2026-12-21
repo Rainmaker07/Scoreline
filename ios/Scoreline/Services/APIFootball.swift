@@ -27,9 +27,9 @@ enum APIFootball {
 
     struct APIError: LocalizedError { let message: String; var errorDescription: String? { message } }
 
-    private static func get(_ path: String, maxAge: TimeInterval) async throws -> J {
+    private static func get(_ path: String, maxAge: TimeInterval, notBefore: Date? = nil) async throws -> J {
         guard let key, let url = URL(string: "\(base)/\(path)") else { throw APIError(message: "No API-Football key") }
-        let d = try await HTTP.shared.json(url, maxAge: maxAge, headers: ["x-apisports-key": key])
+        let d = try await HTTP.shared.json(url, maxAge: maxAge, headers: ["x-apisports-key": key], notBefore: notBefore)
         // Errors come back as HTTP 200 with an "errors" object; don't keep those.
         let errors = d["errors"]
         let message = errors.array.map(\.str).first ?? errors.dict.values.first?.str
@@ -83,20 +83,28 @@ enum APIFootball {
 
     // MARK: Match data (as FotMobMatch.Data, so the existing cards show it)
 
-    private static let dataCache = LockedCache<String, (Date, FotMobMatch.Data)>()
+    private static let dataCache = LockedCache<String, (Date, GameState, FotMobMatch.Data)>()
 
     static func load(_ game: Game) async -> FotMobMatch.Data? {
         guard hasKey, leagueIds[game.leagueId] != nil else { return nil }
         let ttl: TimeInterval = game.state == .live ? 90 : game.state == .post ? 86_400 * 365 : 3600
-        if let hit = dataCache[game.id], Date().timeIntervalSince(hit.0) < min(ttl, 3600) { return hit.1 }
+        // A copy made while the match was live doesn't count once it has finished.
+        if let hit = dataCache[game.id], hit.1 == game.state, Date().timeIntervalSince(hit.0) < min(ttl, 3600) { return hit.2 }
         guard let fid = try? await fixtureId(for: game) else { return nil }
         let live = game.state == .live
         let age: TimeInterval = live ? 90 : game.state == .post ? 86_400 * 365 : 3600
 
-        async let statsJ = try? get("fixtures/statistics?fixture=\(fid)", maxAge: age)
-        async let playersJ = try? get("fixtures/players?fixture=\(fid)", maxAge: age)
-        async let eventsJ = try? get("fixtures/events?fixture=\(fid)", maxAge: age)
+        let after: Date? = game.state == .post ? game.date.addingTimeInterval(3 * 3600) : nil
+        async let statsJ = try? get("fixtures/statistics?fixture=\(fid)", maxAge: age, notBefore: after)
+        async let playersJ = try? get("fixtures/players?fixture=\(fid)", maxAge: age, notBefore: after)
+        async let eventsJ = try? get("fixtures/events?fixture=\(fid)", maxAge: age, notBefore: after)
         let stats = await statsJ ?? J(nil), players = await playersJ ?? J(nil), events = await eventsJ ?? J(nil)
+        // Just after the whistle the figures can still be missing: don't keep that answer for a year.
+        if after != nil, Date().timeIntervalSince(game.date) < 86_400 {
+            for (name, answer) in [("statistics", stats), ("players", players), ("events", events)] where answer.array.isEmpty {
+                if let url = URL(string: "\(base)/fixtures/\(name)?fixture=\(fid)") { await HTTP.shared.invalidate(url) }
+            }
+        }
 
         let teams = stats.array
         let homeTeamId = teams.first?["team"]["id"].int
@@ -182,7 +190,7 @@ enum APIFootball {
         let data = FotMobMatch.Data(matchId: fid, homeName: homeName, awayName: awayName, xg: xg, groups: groups, shots: [],
                                     momentum: momentum, ratings: ratings, playerOfTheMatch: ratings.first?.name,
                                     h2h: nil, h2hMatches: [], events: evs)
-        if !groups.isEmpty || !ratings.isEmpty { dataCache[game.id] = (Date(), data) }
+        if !groups.isEmpty || !ratings.isEmpty { dataCache[game.id] = (Date(), game.state, data) }
         return groups.isEmpty && ratings.isEmpty && evs.isEmpty ? nil : data
     }
 

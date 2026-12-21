@@ -39,7 +39,8 @@ enum WorldTour {
     static func calendar(_ year: Int) async throws -> [WTRace] {
         let past = year < Calendar.current.component(.year, from: Date())
         guard let url = CyclingService.wikiURL("\(year) UCI World Tour") else { return [] }
-        let html = try await HTTP.shared.text(url, maxAge: past ? 86_400 * 60 : 21_600, permanent: past)
+        let html = try await HTTP.shared.text(url, maxAge: past ? 86_400 * 60 : 21_600, permanent: past,
+                                              notBefore: past ? HTTP.afterSeason(year) : nil)
         return await Task.detached(priority: .userInitiated) { () -> [WTRace] in
             let tables = WikiHTML.tables(in: html)
             guard let t = tables.first(where: { ($0.column("race") != nil || $0.column("event") != nil) && $0.column("date") != nil }) else { return [] }
@@ -84,7 +85,8 @@ enum WorldTour {
     static func oneDay(_ race: WTRace) async throws -> OneDayResult {
         guard let url = CyclingService.wikiURL(race.wikiTitle) else { throw FetchError.parse("Bad title") }
         let finished = (race.end ?? Date()) < Date().addingTimeInterval(-86_400 * 3)
-        let html = try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 365 : 1800, permanent: finished)
+        let html = try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 365 : 1800, permanent: finished,
+                                              notBefore: finished ? race.end?.addingTimeInterval(86_400 * 2) : nil)
         return await Task.detached(priority: .userInitiated) { () -> OneDayResult in
             let tables = WikiHTML.tables(in: html)
             let result = tables.first { t in

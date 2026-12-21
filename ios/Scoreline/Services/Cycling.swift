@@ -159,23 +159,25 @@ enum CyclingService {
         return year < y || (year == y && m > def.endMonth)
     }
 
-    private static func fetch(_ title: String, finished: Bool) async throws -> String {
+    private static func fetch(_ title: String, finished: Bool, after: Date?) async throws -> String {
         guard let url = wikiURL(title) else { throw FetchError.parse("Bad title") }
         // Finished races never change: keep them forever. Running races: 10 min.
-        return try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 365 : 600, permanent: finished)
+        return try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 365 : 600, permanent: finished, notBefore: finished ? after : nil)
     }
 
     static func load(_ def: TourDef, year: Int) async throws -> Edition {
         let finished = isFinished(def, year)
         let title = "\(year) \(def.wiki)"
-        let html = try await fetch(title, finished: finished)
+        // The first day the race counts as finished: copies saved during the race don't count.
+        let after = Calendar.current.date(from: DateComponents(year: year, month: def.endMonth + 1, day: 1))
+        let html = try await fetch(title, finished: finished, after: after)
 
         // Stage articles (e.g. "2025 Tour de France, Stage 1 to Stage 11")
         let prefix = "\(year)_\(def.wiki.replacingOccurrences(of: " ", with: "_")),_Stage"
         let stageTitles = WikiHTML.links(in: html, containing: prefix).map { $0.replacingOccurrences(of: "_", with: " ") }
         var stageHTML: [String] = []
         for t in stageTitles {
-            if let h = try? await fetch(t, finished: finished) { stageHTML.append(h) }
+            if let h = try? await fetch(t, finished: finished, after: after) { stageHTML.append(h) }
         }
 
         return await Task.detached(priority: .userInitiated) {

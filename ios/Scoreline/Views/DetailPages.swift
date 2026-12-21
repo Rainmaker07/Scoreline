@@ -203,7 +203,7 @@ struct TeamView: View {
     @State private var competition: String?
 
     var body: some View {
-        let league = League.byId(leagueId)!
+        let league = League.byId(leagueId) ?? League.all[0]
         ScrollView {
             Loader(id: "team-\(leagueId)-\(teamId)",
                    load: { () async throws -> TeamPage in
@@ -533,7 +533,7 @@ struct PlayerView: View {
     @State private var competition: String?
 
     var body: some View {
-        let league = League.byId(leagueId)!
+        let league = League.byId(leagueId) ?? League.all[0]
         ScrollView {
             Loader(id: "player-\(leagueId)-\(playerId)",
                    load: { () async throws -> PlayerPage in

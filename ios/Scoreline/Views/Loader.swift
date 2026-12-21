@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// How often a page about one game looks again: often while it's live and around the start,
+/// now and then on match day, otherwise not at all.
+func gamePoll(_ state: GameState, start: Date, live: TimeInterval) -> TimeInterval? {
+    switch state {
+    case .live: return live
+    case .post: return nil
+    case .pre:
+        let wait = start.timeIntervalSinceNow
+        if wait < -4 * 3600 || wait > 12 * 3600 { return nil }
+        return wait < 600 ? 30 : 300
+    }
+}
+
 /// Loads a value when `id` changes, optionally re-polling on an interval that
 /// depends on the last result (e.g. faster while a game is live).
 struct Loader<T, Content: View>: View {
@@ -11,6 +24,10 @@ struct Loader<T, Content: View>: View {
     @State private var value: T?
     @State private var failure: String?
     @State private var loadedID: String?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var wasAway = false
+    /// Counts returns from the background: each one loads again.
+    @State private var returns = 0
 
     var body: some View {
         Group {
@@ -25,7 +42,11 @@ struct Loader<T, Content: View>: View {
                     .padding(30)
             }
         }
-        .task(id: id) {
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { wasAway = true }
+            if phase == .active && wasAway { wasAway = false; returns += 1 }
+        }
+        .task(id: "\(id)#\(returns)") {
             if loadedID != id {
                 // Show the last result for this page at once, then refresh it.
                 value = LoaderMemory.get(id) as? T

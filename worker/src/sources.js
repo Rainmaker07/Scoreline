@@ -39,7 +39,9 @@ function parseEvent(e) {
   if (!home || !away) return null;
   const t = (comp.status || e.status || {}).type || {};
   const state = t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
-  return { id: String(e.id), date: Date.parse(e.date) || 0, state, status: t.shortDetail || t.detail || "", home, away };
+  // Postponed or cancelled games are filed under "post" but were never played.
+  const off = t.completed !== true && /POSTPONED|SUSPENDED|CANCEL|ABANDONED/.test(t.name || "");
+  return { id: String(e.id), date: Date.parse(e.date) || 0, state, off, status: t.shortDetail || t.detail || "", home, away };
 }
 
 
@@ -63,16 +65,21 @@ async function openliga(code, budget) {
     const kickoff = utc(m.matchDateTimeUTC);
     if (!kickoff || kickoff < now - DAY || kickoff > now + DAY) continue;
     const finished = m.matchIsFinished === true;
-    const started = now >= kickoff;
-    const state = finished ? "post" : started && now < kickoff + 2.5 * 3600000 ? "in" : "pre";
     const results = m.matchResults || [];
-    const final = results.find((x) => x.resultTypeID === 2) || results[results.length - 1];
     const goals = m.goals || [];
-    const lastGoal = goals[goals.length - 1];
-    const s1 = final?.pointsTeam1 ?? lastGoal?.scoreTeam1 ?? 0;
-    const s2 = final?.pointsTeam2 ?? lastGoal?.scoreTeam2 ?? 0;
+    const elapsed = now - kickoff;
+    const played = results.length > 0 || goals.length > 0;
+    const state = finished || (elapsed >= 4 * 3600000 && played) ? "post" : elapsed >= 0 && elapsed < 4 * 3600000 ? "in" : "pre";
+    // The latest score is the goal with the most goals in it; while a match runs, "matchResults" only holds half-time.
+    const total = (g) => (g.scoreTeam1 ?? 0) + (g.scoreTeam2 ?? 0);
+    const lastGoal = goals.reduce((best, g) => (!best || total(g) >= total(best) ? g : best), null);
+    const end = results.find((x) => x.resultTypeID === 2);
+    const half = results[results.length - 1];
+    const useGoal = lastGoal && (!half || total(lastGoal) >= (half.pointsTeam1 ?? 0) + (half.pointsTeam2 ?? 0));
+    const s1 = end?.pointsTeam1 ?? (useGoal ? lastGoal.scoreTeam1 : half?.pointsTeam1) ?? 0;
+    const s2 = end?.pointsTeam2 ?? (useGoal ? lastGoal.scoreTeam2 : half?.pointsTeam2) ?? 0;
     const minute = Math.floor((now - kickoff) / 60000);
-    const status = finished ? "FT" : state === "in" ? (minute > 45 && minute < 62 ? "HT" : `${Math.min(90, minute > 61 ? minute - 15 : minute)}'`) : "";
+    const status = state === "post" ? "FT" : state === "in" ? (minute > 45 && minute < 62 ? "HT" : `${Math.min(90, minute > 61 ? minute - 15 : minute)}'`) : "";
     const side = (t, score) => ({ id: String(t.teamId), name: t.shortName || t.teamName || "", abbr: (t.shortName || t.teamName || "").slice(0, 3).toUpperCase(), score: String(state === "pre" ? 0 : score) });
     out.push({ id: String(m.matchID), date: kickoff, state, status, home: side(m.team1 || {}, s1), away: side(m.team2 || {}, s2) });
   }

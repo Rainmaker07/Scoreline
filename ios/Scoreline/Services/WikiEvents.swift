@@ -10,14 +10,15 @@ struct WikiSectionTables: Identifiable {
 }
 
 enum WikiEvents {
-    static func page(_ title: String, finished: Bool) async throws -> String {
+    static func page(_ title: String, finished: Bool, after: Date? = nil) async throws -> String {
         guard let url = CyclingService.wikiURL(title) else { throw FetchError.parse("Bad title") }
-        return try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 30 : 1800, permanent: finished)
+        return try await HTTP.shared.text(url, maxAge: finished ? 86_400 * 30 : 1800, permanent: finished,
+                                          notBefore: finished ? after : nil)
     }
 
     /// Sections with standings-like tables and game results ("Team A 110, Team B 94").
-    static func sections(_ title: String, finished: Bool) async throws -> [WikiSectionTables] {
-        let html = try await page(title, finished: finished)
+    static func sections(_ title: String, finished: Bool, after: Date? = nil) async throws -> [WikiSectionTables] {
+        let html = try await page(title, finished: finished, after: after)
         return await Task.detached(priority: .userInitiated) { () -> [WikiSectionTables] in
             WikiHTML.chunks(in: html).compactMap { chunk -> WikiSectionTables? in
                 let t = chunk.title.lowercased()
@@ -71,8 +72,8 @@ struct LaverCupData {
 }
 
 enum LaverCup {
-    static func load(year: Int, finished: Bool) async throws -> LaverCupData {
-        let html = try await WikiEvents.page("\(year) Laver Cup", finished: finished)
+    static func load(year: Int, finished: Bool, after: Date? = nil) async throws -> LaverCupData {
+        let html = try await WikiEvents.page("\(year) Laver Cup", finished: finished, after: after)
         return await Task.detached(priority: .userInitiated) { () -> LaverCupData in
             let tables = WikiHTML.tables(in: html)
             guard let t = tables.first(where: { $0.column("team europe") != nil && $0.column("team world") != nil }) else {
@@ -201,8 +202,8 @@ enum DavisCup {
         codes[country.lowercased()].flatMap { URL(string: "https://a.espncdn.com/i/teamlogos/countries/500/\($0).png") }
     }
 
-    static func load(_ title: String, finished: Bool) async throws -> [DavisTie] {
-        let html = try await WikiEvents.page(title, finished: finished)
+    static func load(_ title: String, finished: Bool, after: Date? = nil) async throws -> [DavisTie] {
+        let html = try await WikiEvents.page(title, finished: finished, after: after)
         return await Task.detached(priority: .userInitiated) { () -> [DavisTie] in
             var ties: [DavisTie] = []
             for chunk in WikiHTML.chunks(in: html) {

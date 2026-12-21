@@ -38,14 +38,14 @@ enum RugbyStats {
             var next = 0
             while next < min(6, games.count) {
                 let g = games[next]
-                group.addTask { try? await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 86_400 * 30) }
+                group.addTask { try? await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 86_400 * 30, notBefore: g.date.addingTimeInterval(4 * 3600)) }
                 next += 1
             }
             for await s in group {
                 if let s { out.append(s) }
                 if next < games.count {
                     let g = games[next]
-                    group.addTask { try? await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 86_400 * 30) }
+                    group.addTask { try? await HTTP.shared.json(URL(string: "\(ESPN.site)/\(path)/summary?event=\(g.id)")!, maxAge: 86_400 * 30, notBefore: g.date.addingTimeInterval(4 * 3600)) }
                     next += 1
                 }
             }

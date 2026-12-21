@@ -75,6 +75,8 @@ enum CrashLog {
         return p
     }()
     nonisolated(unsafe) private static var pendingFD: Int32 = -1
+    /// Set once an exception report is on disk, so the abort signal that follows doesn't write over it.
+    nonisolated(unsafe) private static var exceptionWritten = false
 
     static func crumb(_ s: String) {
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
@@ -103,13 +105,15 @@ enum CrashLog {
             let text = "EXCEPTION \(e.name.rawValue): \(e.reason ?? "")\n"
                 + e.callStackSymbols.prefix(40).joined(separator: "\n")
                 + "\n---\n" + CrashLog.lastScreens.joined(separator: "\n")
-            if let data = text.data(using: .utf8) { try? data.write(to: CrashLog.pendingFile) }
+            if let data = text.data(using: .utf8), (try? data.write(to: CrashLog.pendingFile)) != nil {
+                CrashLog.exceptionWritten = true
+            }
         }
         for sig in [SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE] {
             signal(sig) { s in
                 // Async-signal-safe: plain write() of prepared buffers.
                 let fd = CrashLog.pendingFD
-                if fd >= 0 {
+                if fd >= 0 && !CrashLog.exceptionWritten {
                     var header = "SIGNAL \(s)\n---\n"
                     header.withUTF8 { _ = write(fd, $0.baseAddress, $0.count) }
                     _ = write(fd, CrashLog.crumbBuffer, strlen(CrashLog.crumbBuffer))

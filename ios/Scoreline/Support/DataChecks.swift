@@ -384,6 +384,26 @@ enum DataChecks {
             guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
             return await APIFootball.quota()
         }
+        add("ESPN", "Postponed games") {
+            let off = statusInfo(J(["type": ["state": "post", "name": "STATUS_POSTPONED", "completed": false]] as [String: Any]), family: .baseball)
+            try dcExpect(off.state == .pre && off.text == "Postponed", "postponed read as \(off.state.rawValue) \(off.text)")
+            let done = statusInfo(J(["type": ["state": "post", "name": "STATUS_FULL_TIME", "completed": true, "shortDetail": "FT"]] as [String: Any]), family: .soccer)
+            try dcExpect(done.state == .post, "finished game read as \(done.state.rawValue)")
+            return "postponed games are not results"
+        }
+        add("OpenLigaDB", "Score during a match") {
+            // An hour ago, not marked finished: half-time 0:1, then two more goals.
+            let kickoff = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600))
+            let match: [String: Any] = [
+                "matchID": 1, "matchDateTimeUTC": kickoff, "matchIsFinished": false,
+                "matchResults": [["resultTypeID": 1, "pointsTeam1": 0, "pointsTeam2": 1]],
+                "goals": [["goalID": 3, "scoreTeam1": 2, "scoreTeam2": 1], ["goalID": 1, "scoreTeam1": 0, "scoreTeam2": 1]],
+            ]
+            let g = OpenLiga.game(J(match), league: dcLeague("bl3"))
+            try dcExpect(g.state == .live && g.home.score == "2" && g.away.score == "1",
+                         "\(g.state.rawValue) \(g.home.score ?? "-"):\(g.away.score ?? "-")")
+            return "live score follows the goals, not the half-time result"
+        }
         add("ESPN", "Team leaders") {
             var out: [String] = []
             for (id, team, name) in [("nba", "8", "Detroit Pistons"), ("mlb", "8", "Milwaukee Brewers"), ("bl1", "132", "Bayern München")] {

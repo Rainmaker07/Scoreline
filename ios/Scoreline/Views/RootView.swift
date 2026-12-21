@@ -426,7 +426,7 @@ struct LeagueStatusText: View {
             guard let games = try? await BBL.games() else { return nil }
             let live = games.filter { $0.state == .live }.count
             if live > 0 { return "\(live) live" }
-            if let next = games.first(where: { $0.state == .pre }) { return "Next: \(Fmt.day(next.date))" }
+            if let next = games.first(where: { $0.state == .pre && !$0.isCalledOff }) { return "Next: \(Fmt.day(next.date))" }
             return nil
         case .tennis:
             return Slam.statusLine()
@@ -761,8 +761,8 @@ struct RouteView: View {
         case .nbaCup:
             NBACupView()
         case .league(let id):
-            LeagueScreen(league: League.byId(id)!)
-                .environment(\.pageColor, League.byId(id)!.color)
+            LeagueScreen(league: League.byId(id) ?? League.all[0])
+                .environment(\.pageColor, (League.byId(id) ?? League.all[0]).color)
         case .wiki(let title, let name):
             ScrollView {
                 WikiEventView(title: title).padding(16)

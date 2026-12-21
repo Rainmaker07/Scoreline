@@ -300,8 +300,8 @@ extension ESPN {
             if let s = map[k], let v = s["value"].double {
                 let text: String
                 if k.lowercased().contains("percent") { text = String(format: "%.3f", v) }
-                else if k == "streak" { text = v > 0 ? "W\(Int(v))" : "L\(Int(-v))" }
-                else if v.rounded() == v { text = String(Int(v)) }
+                else if k == "streak" { text = (v > 0 ? "W" : "L") + String(format: "%.0f", abs(v)) }
+                else if v.rounded() == v { text = String(format: "%.0f", v) }
                 else { text = String(format: "%.1f", v) }
                 stats.append(InfoRow(label: label, value: text))
             }
@@ -379,7 +379,9 @@ extension ESPN {
             let played = Int(row.stats["gamesPlayed"] ?? "") ?? 0
             guard let url = URL(string: "\(site)/\(path)/teams/\(row.id)/schedule"),
                   let j = try? await HTTP.shared.json(url, maxAge: 120) else { continue }
-            let finished = j["events"].array.map { scheduleGame($0, league: league) }
+            // The table only counts group, league-phase and regular-season games.
+            let finished = j["events"].array.filter { !isKnockout($0["seasonType"]["name"].str) }
+                .map { scheduleGame($0, league: league) }
                 .filter { $0.state == .post }.sorted { $0.date < $1.date }
             let missing = finished.count - played
             guard missing > 0 else { continue }
@@ -388,6 +390,11 @@ extension ESPN {
             if !mine.isEmpty { out[row.id] = Array(mine) }
         }
         return out
+    }
+
+    private static func isKnockout(_ stage: String) -> Bool {
+        let s = stage.lowercased()
+        return ["final", "round of", "playoff", "play-off", "knockout", "3rd-place", "third place"].contains { s.contains($0) }
     }
 
     /// Team schedule events have scores as objects instead of strings.

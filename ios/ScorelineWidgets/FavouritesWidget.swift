@@ -12,7 +12,7 @@ private struct ScoreboardResponse: Decodable {
     struct Team: Decodable { let id: String?; let abbreviation: String?; let logo: String?; let displayName: String?; let shortDisplayName: String?; let name: String? }
     struct Competitor: Decodable { let homeAway: String?; let score: String?; let team: Team? }
     struct Competition: Decodable { let competitors: [Competitor]? }
-    struct StatusType: Decodable { let state: String?; let shortDetail: String? }
+    struct StatusType: Decodable { let state: String?; let shortDetail: String?; let name: String? }
     struct Status: Decodable { let type: StatusType? }
     struct Event: Decodable { let id: String; let date: String?; let status: Status?; let competitions: [Competition]? }
     let events: [Event]?
@@ -111,33 +111,39 @@ struct FavouritesProvider: TimelineProvider {
               let me = comps.first(where: { $0.team?.id == fav.teamId }),
               let other = comps.first(where: { $0.team?.id != fav.teamId }) else { return nil }
         let state: Int
+        let typeName = ev.status?.type?.name ?? ""
+        let off = ["POSTPONED", "SUSPENDED", "CANCEL", "ABANDONED"].contains { typeName.contains($0) }
         switch ev.status?.type?.state {
         case "in": state = 1
         case "post": state = 2
         default: state = 0
         }
+        // ESPN files a postponed game under "post": it hasn't been played.
+        let shown = off ? 0 : state
         let date = ev.date.flatMap { isoParser.date(from: $0) } ?? Date()
         let status: String
-        if state == 0 {
+        if off {
+            status = typeName.contains("CANCEL") || typeName.contains("ABANDONED") ? "Canc." : "PPD"
+        } else if shown == 0 {
             let f = DateFormatter()
             f.locale = Locale(identifier: "de_DE")
             f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "E, d. MMM HH:mm"
             status = f.string(from: date)
         } else {
-            status = ev.status?.type?.shortDetail ?? (state == 1 ? "Live" : "Final")
+            status = ev.status?.type?.shortDetail ?? (shown == 1 ? "Live" : "Final")
         }
         // Football lists the home side first, US sports the away side.
         let soccer = (fav.espn ?? "").hasPrefix("soccer")
         let myHome = me.homeAway == "home"
         let myLeft = soccer ? myHome : !myHome
-        let myScore = state == 0 ? "" : (me.score ?? "0")
-        let otherScore = state == 0 ? "" : (other.score ?? "0")
+        let myScore = shown == 0 ? "" : (me.score ?? "0")
+        let otherScore = shown == 0 ? "" : (other.score ?? "0")
         let myName = ClubNames.fix(name: fav.name, short: fav.name, abbr: fav.abbr).short
         let otherName = clubName(other.team)
         let myLogo = fav.logoFile
         let otherLogo = logo(other.team?.logo)
         return WidgetGameData(
-            id: ev.id, leagueId: fav.leagueId, state: state, date: date, status: status,
+            id: ev.id, leagueId: fav.leagueId, state: shown, date: date, status: status,
             leftName: myLeft ? myName : otherName, rightName: myLeft ? otherName : myName,
             leftScore: myLeft ? myScore : otherScore, rightScore: myLeft ? otherScore : myScore,
             leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo,

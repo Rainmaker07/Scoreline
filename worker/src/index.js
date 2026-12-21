@@ -113,6 +113,11 @@ async function handleLeague(env, path, budget, now) {
     const needed = gameActs.length + (old ? gameSubs.length : 0);
     if (needed > budget.left) continue; // try again next minute
     const oldParts = old ? old.split("|") : null;
+    // A goal or try ruled out: forget that its alert was sent, so the same score can be announced again.
+    if (oldParts && (soccerLike(path) || path.startsWith("rugby")) &&
+        (Number(g.home.score) < Number(oldParts[1]) || Number(g.away.score) < Number(oldParts[2]))) {
+      await env.DB.prepare("DELETE FROM sent_alerts WHERE id = ?1").bind(`score-${g.id}-${oldParts[1]}-${oldParts[2]}`).run();
+    }
     const scoreChanged = oldParts && (oldParts[1] !== g.home.score || oldParts[2] !== g.away.score);
     const stateChanged = !oldParts || oldParts[0] !== g.state;
     await Promise.all(gameActs.map((a) => pushActivity(env, a, g, !!scoreChanged || stateChanged, budget)));
@@ -143,17 +148,18 @@ function alertsFor(path, g, old, subs) {
     const to = { token: s.token, env: s.env, url: `scoreline://game/${s.league}/${g.id}` };
     const add = (title, body, id) => out.push({ ...to, title, body, id });
     if (oldState === "pre" && g.state === "in" && p.start) add(`${left.name} vs ${right.name} has started`, "", `start-${g.id}`);
-    const homeChanged = oldHome !== g.home.score, awayChanged = oldAway !== g.away.score;
-    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && !path.startsWith("bbl/") && (homeChanged || awayChanged)) {
-      const team = homeChanged ? g.home.name : g.away.name;
+    // Only a score that went up is news: one that goes down is a goal ruled out again.
+    const homeUp = Number(g.home.score) > Number(oldHome), awayUp = Number(g.away.score) > Number(oldAway);
+    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && !path.startsWith("bbl/") && (homeUp || awayUp)) {
+      const team = homeUp && awayUp ? `${left.name} & ${right.name}` : homeUp ? g.home.name : g.away.name;
       const emoji = soccerLike(path) ? "⚽ " : path.startsWith("rugby") ? "🏉 " : path.startsWith("baseball") ? "⚾ " : "";
-      add(`${emoji}${team} score${soccerLike(path) ? "s!" : "s"}`, `${line} · ${g.status}`, `score-${g.id}-${g.home.score}-${g.away.score}`);
+      add(`${emoji}${team} score${homeUp && awayUp ? "" : "s"}${soccerLike(path) ? "!" : ""}`, `${line} · ${g.status}`, `score-${g.id}-${g.home.score}-${g.away.score}`);
     }
     if (g.state === "in" && p.periods && oldStatus !== g.status) {
       const st = g.status.toLowerCase();
       if (st === "ht" || st.includes("half") || st.startsWith("end of")) add(st === "ht" ? "Half-time" : g.status, line, `period-${g.id}-${g.status}`);
     }
-    if (oldState !== "post" && g.state === "post" && p.final) add(`Final: ${line}`, "", `final-${g.id}`);
+    if (oldState !== "post" && g.state === "post" && p.final && !g.off) add(`Final: ${line}`, "", `final-${g.id}`);
   }
   return out;
 }
@@ -209,7 +215,7 @@ async function pushActivity(env, a, g, important, budget) {
     event: done ? "end" : "update",
     "content-state": {
       homeScore: String(g.home.score), awayScore: String(g.away.score),
-      status: done ? "Final" : g.status, state: g.state,
+      status: done && !g.off ? "Final" : g.status, state: g.state,
     },
     "stale-date": now + 600,
   };

@@ -24,6 +24,8 @@ enum F1 {
         var circuitId = ""
         var circuitWiki = ""
         var isFinished: Bool { date.addingTimeInterval(3 * 3600) < Date() }
+        /// For cached results: a copy saved before this may be from during the race.
+        var resultsSettled: Date? { isFinished ? date.addingTimeInterval(4 * 3600) : nil }
         var isLive: Bool { date <= Date() && !isFinished }
     }
 
@@ -128,16 +130,16 @@ enum F1 {
         let about: String?
     }
 
-    static func get(_ path: String, maxAge: TimeInterval) async throws -> J {
+    static func get(_ path: String, maxAge: TimeInterval, notBefore: Date? = nil) async throws -> J {
         guard let url = URL(string: "\(base)/\(path)") else { throw FetchError.parse("Bad URL") }
-        return try await HTTP.shared.json(url, maxAge: maxAge)
+        return try await HTTP.shared.json(url, maxAge: maxAge, notBefore: notBefore)
     }
 
     /// Jolpica limits the request rate: one more try after a short wait before giving up.
-    static func getRetrying(_ path: String, maxAge: TimeInterval) async throws -> J {
-        do { return try await get(path, maxAge: maxAge) } catch {
+    static func getRetrying(_ path: String, maxAge: TimeInterval, notBefore: Date? = nil) async throws -> J {
+        do { return try await get(path, maxAge: maxAge, notBefore: notBefore) } catch {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            return try await get(path, maxAge: maxAge)
+            return try await get(path, maxAge: maxAge, notBefore: notBefore)
         }
     }
 
@@ -257,15 +259,15 @@ enum F1 {
         let age: TimeInterval = race.isFinished ? 86_400 : 300
         let base = "\(race.season)/\(race.round)"
         var out: [Session] = []
-        if let d = try? await get("\(base)/results.json?limit=40", maxAge: age) {
+        if let d = try? await get("\(base)/results.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["Results"].array, timed: true)
             if !rows.isEmpty { out.append(Session(name: "Race", rows: rows)) }
         }
-        if let d = try? await get("\(base)/sprint.json?limit=40", maxAge: age) {
+        if let d = try? await get("\(base)/sprint.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["SprintResults"].array, timed: true)
             if !rows.isEmpty { out.append(Session(name: "Sprint", rows: rows)) }
         }
-        if let d = try? await get("\(base)/qualifying.json?limit=40", maxAge: age) {
+        if let d = try? await get("\(base)/qualifying.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["QualifyingResults"].array, timed: false)
             if !rows.isEmpty { out.append(Session(name: "Qualifying", rows: rows)) }
         }

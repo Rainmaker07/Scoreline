@@ -43,7 +43,7 @@ extension F1 {
 
     static func pitStops(_ race: Race) async -> [PitStop] {
         let age: TimeInterval = race.isFinished ? 86_400 : 600
-        guard let d = try? await get("\(race.season)/\(race.round)/pitstops.json?limit=100", maxAge: age) else { return [] }
+        guard let d = try? await get("\(race.season)/\(race.round)/pitstops.json?limit=100", maxAge: age, notBefore: race.resultsSettled) else { return [] }
         let list = d["MRData"]["RaceTable"]["Races"][0]["PitStops"].array
         return list.map { s in
             PitStop(driverId: s["driverId"].str, stop: s["stop"].int ?? 0, lap: s["lap"].int ?? 0, duration: s["duration"].str)
@@ -60,7 +60,7 @@ extension F1 {
         var pages = 0
         while offset < total && pages < 30 {
             let path = "\(race.season)/\(race.round)/laps.json?limit=100&offset=\(offset)"
-            guard let d = try? await getRetrying(path, maxAge: 86_400 * 3) else { break }
+            guard let d = try? await getRetrying(path, maxAge: 86_400 * 3, notBefore: race.resultsSettled) else { break }
             total = d["MRData"]["total"].int ?? 0
             for lap in d["MRData"]["RaceTable"]["Races"][0]["Laps"].array {
                 guard let n = lap["number"].int else { continue }
@@ -84,7 +84,7 @@ extension F1 {
     /// Both championships after a round.
     static func standingsAfter(_ race: Race) async -> AfterRace? {
         let base = "\(race.season)/\(race.round)"
-        guard let d = try? await get("\(base)/driverStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600) else { return nil }
+        guard let d = try? await get("\(base)/driverStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600, notBefore: race.resultsSettled) else { return nil }
         let list = d["MRData"]["StandingsTable"]["StandingsLists"][0]
         let drivers: [Standing] = list["DriverStandings"].array.map { s in
             let team = s["Constructors"][0]
@@ -97,7 +97,7 @@ extension F1 {
         }
         guard !drivers.isEmpty else { return nil }
         var teams: [Standing] = []
-        if let c = try? await get("\(base)/constructorStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600) {
+        if let c = try? await get("\(base)/constructorStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600, notBefore: race.resultsSettled) {
             let cl = c["MRData"]["StandingsTable"]["StandingsLists"][0]
             teams = cl["ConstructorStandings"].array.map { s in
                 var out = Standing(id: s["Constructor"]["constructorId"].str, position: s["position"].str, name: s["Constructor"]["name"].str,
@@ -132,9 +132,9 @@ extension F1 {
 
     private static let openF1 = "https://api.openf1.org/v1"
 
-    private static func openF1Get(_ path: String, maxAge: TimeInterval) async throws -> J {
+    private static func openF1Get(_ path: String, maxAge: TimeInterval, notBefore: Date? = nil) async throws -> J {
         guard let url = URL(string: "\(openF1)/\(path)") else { throw FetchError.parse("Bad URL") }
-        return try await HTTP.shared.json(url, maxAge: maxAge)
+        return try await HTTP.shared.json(url, maxAge: maxAge, notBefore: notBefore)
     }
 
     /// Tyre stints per driver number for a finished race; nil when OpenF1 does not answer.
@@ -157,7 +157,7 @@ extension F1 {
             if best == nil || gap < best!.gap, let k = s["session_key"].string { best = (k, gap) }
         }
         guard let best, best.gap < 86_400 else { return nil }
-        guard let d = try? await openF1Get("stints?session_key=\(best.key)", maxAge: 86_400 * 3) else { return nil }
+        guard let d = try? await openF1Get("stints?session_key=\(best.key)", maxAge: 86_400 * 3, notBefore: race.resultsSettled) else { return nil }
         var out: [String: [Stint]] = [:]
         for s in d.array {
             let n = s["driver_number"].str

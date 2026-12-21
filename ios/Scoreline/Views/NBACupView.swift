@@ -43,7 +43,10 @@ struct NBACupContent: View {
                 }
                 .pickerStyle(.segmented)
                 Loader(id: "nbacup-\(year)",
-                       poll: { (d: NBACupData) in d.groups.contains { $0.games.contains { $0.state == .live } } ? 30 : nil },
+                       poll: { (d: NBACupData) in
+                           let games = d.groups.flatMap { $0.games } + d.knockout.flatMap { $0.games }
+                           return games.compactMap { gamePoll($0.state, start: $0.date, live: 30) }.min()
+                       },
                        load: { try await NBACup.load(year: year) }) { data in
                     if tab == 0 {
                         if data.groups.isEmpty { MessageCard(text: "Groups not available yet.") }

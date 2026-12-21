@@ -181,7 +181,9 @@ struct LiveInfo: Hashable {
 }
 
 /// Adds finished matches that ESPN's table has not counted yet (points 3/1/0, goals).
-func applyFinished(_ rows: [StandingRow], pending: [String: [Game]]) -> [StandingRow] {
+/// `headToHead`: leagues where level teams aren't split by goal difference (La Liga, Serie A):
+/// they then keep the order ESPN gave them.
+func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead: Bool = false) -> [StandingRow] {
     guard !pending.isEmpty else { return rows }
     var updated = rows.map { row -> StandingRow in
         guard let games = pending[row.id] else { return row }
@@ -200,7 +202,12 @@ func applyFinished(_ rows: [StandingRow], pending: [String: [Game]]) -> [Standin
                            stats: s, noteColor: row.noteColor, noteText: row.noteText)
     }
     func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
+    let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     updated.sort {
+        if headToHead {
+            let a = n($0, "points"), b = n($1, "points")
+            return a != b ? a > b : (before[$0.id] ?? 0) < (before[$1.id] ?? 0)
+        }
         let a = (n($0, "points"), n($0, "pointDifferential"), n($0, "pointsFor"))
         let b = (n($1, "points"), n($1, "pointDifferential"), n($1, "pointsFor"))
         return a > b
@@ -286,7 +293,7 @@ struct StandingsSection: View {
                 }
             }
             Loader(id: "\(league.id)-standings-\(divisions)-\(refresh)",
-                   poll: { (d: StandingsData) in d.liveGames.isEmpty ? nil : 30 },
+                   poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
                    load: { () async throws -> StandingsData in
                        let groups: [StandingGroup]
                        if league.provider == .bbl { groups = try await BBL.standings() }
@@ -303,7 +310,8 @@ struct StandingsSection: View {
                                let pending = await ESPN.uncountedResults(league, rows: g.rows)
                                if pending.isEmpty { out.append(g); continue }
                                extra = true
-                               out.append(StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending)))
+                               out.append(StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending,
+                                                                                   headToHead: ["soccer/esp.1", "soccer/ita.1"].contains(league.espn ?? ""))))
                            }
                            fixed = out
                        }

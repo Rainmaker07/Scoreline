@@ -221,7 +221,8 @@ private struct F1PostRace: View {
     let race: F1.Race
 
     var body: some View {
-        Loader(id: "f1-race-\(race.id)", load: { try await F1.sessions(race) }, content: { (sessions: [F1.Session]) in
+        Loader(id: "f1-race-\(race.id)", poll: { (_: [F1.Session]) in race.isFinished ? nil : 120 },
+               load: { try await F1.sessions(race) }, content: { (sessions: [F1.Session]) in
             content(sessions)
         })
     }

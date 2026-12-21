@@ -40,17 +40,32 @@ enum OpenLiga {
     static func game(_ m: J, league: League) -> Game {
         let kickoff = ESPNDate.parse(m["matchDateTimeUTC"].string) ?? Date()
         let finished = m["matchIsFinished"].bool == true
-        let final = m["matchResults"].array.first { $0["resultTypeID"].int == 2 } ?? m["matchResults"].array.last
-        let lastGoal = m["goals"].array.last
+        let results = m["matchResults"].array
         let started = Date() >= kickoff
-        let state: GameState = finished ? .post : (started && Date() < kickoff.addingTimeInterval(2.5 * 3600) ? .live : .pre)
-        let s1 = final?["pointsTeam1"].int ?? lastGoal?["scoreTeam1"].int ?? (state == .live ? 0 : nil)
-        let s2 = final?["pointsTeam2"].int ?? lastGoal?["scoreTeam2"].int ?? (state == .live ? 0 : nil)
+        let elapsed = Date().timeIntervalSince(kickoff)
+        // Not marked finished well after the end: still live for a while, then finished if anything was recorded.
+        let played = !results.isEmpty || !m["goals"].array.isEmpty
+        let state: GameState = finished || (elapsed >= 4 * 3600 && played) ? .post : (started && elapsed < 4 * 3600 ? .live : .pre)
+        // The latest score is the goal with the most goals in it (the list isn't always in order).
+        // While a match runs, "matchResults" only holds the half-time score.
+        let total: (J) -> Int = { ($0["scoreTeam1"].int ?? 0) + ($0["scoreTeam2"].int ?? 0) }
+        let lastGoal = m["goals"].array.max { total($0) < total($1) }
+        let end = results.first { $0["resultTypeID"].int == 2 }
+        let half = results.last
+        let halfTotal: Int = (half?["pointsTeam1"].int ?? 0) + (half?["pointsTeam2"].int ?? 0)
+        var latest: (Int?, Int?) = (half?["pointsTeam1"].int, half?["pointsTeam2"].int)
+        if let goal = lastGoal, half == nil || total(goal) >= halfTotal {
+            latest = (goal["scoreTeam1"].int, goal["scoreTeam2"].int)
+        }
+        if let end { latest = (end["pointsTeam1"].int, end["pointsTeam2"].int) }
+        let blank: Int? = state == .live ? 0 : nil
+        let s1: Int? = latest.0 ?? blank
+        let s2: Int? = latest.1 ?? blank
         var home = side(m["team1"], score: state == .pre ? nil : s1, home: true)
         var away = side(m["team2"], score: state == .pre ? nil : s2, home: false)
-        if finished, let a = s1, let b = s2 { home.winner = a > b; away.winner = b > a }
+        if state == .post, let a = s1, let b = s2 { home.winner = a > b; away.winner = b > a }
         let minute = Int(Date().timeIntervalSince(kickoff) / 60)
-        let status: String = finished ? "FT" : state == .live ? (minute > 45 && minute < 62 ? "HT" : "\(min(90, minute > 61 ? minute - 15 : minute))'") : ""
+        let status: String = state == .post ? "FT" : state == .live ? (minute > 45 && minute < 62 ? "HT" : "\(min(90, minute > 61 ? minute - 15 : minute))'") : ""
         let scorers: [Scorer] = m["goals"].array.map { g in
             let teamId: String = {
                 // The side whose score went up.

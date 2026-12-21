@@ -40,7 +40,7 @@ enum WidgetSync {
             }
             let mine = (cache[league.id] ?? []).filter { $0.home.id == f.teamId || $0.away.id == f.teamId }
             let live = mine.filter { $0.state == .live }
-            let next = mine.filter { $0.state == .pre && $0.date > Date().addingTimeInterval(-3 * 3600) }.sorted { $0.date < $1.date }
+            let next = mine.filter { $0.state == .pre && !$0.isCalledOff && $0.date > Date().addingTimeInterval(-3 * 3600) }.sorted { $0.date < $1.date }
             let done = mine.filter { $0.state == .post }.sorted { $0.date > $1.date }
             guard let g = live.first ?? next.first ?? done.first else { continue }
             let l = g.ordered.left, r = g.ordered.right

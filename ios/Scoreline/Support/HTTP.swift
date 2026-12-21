@@ -16,6 +16,8 @@ enum FetchError: LocalizedError {
 /// Fetches URLs with a two-level cache (memory + disk).
 ///
 /// - `maxAge`: how long a cached copy counts as fresh.
+/// - `notBefore`: a copy saved before this moment doesn't count, however young. For
+///   events that have finished: a copy fetched while they ran must not be kept.
 /// - `permanent`: store in Application Support instead of Caches, so iOS never
 ///   purges it (used for finished cycling races, which never change again).
 ///
@@ -54,14 +56,16 @@ actor HTTP {
 
     /// Date and location of the cached file (nothing is read yet: most lookups only need the age).
     private func diskFile(_ k: String) -> (date: Date, file: URL)? {
+        // The same URL can be in both folders (live copy, then the finished one): take the newer.
+        var best: (date: Date, file: URL)?
         for dir in [permanentDir, cacheDir] {
             let file = dir.appendingPathComponent(k)
             if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
-               let date = attrs[.modificationDate] as? Date {
-                return (date, file)
+               let date = attrs[.modificationDate] as? Date, date > (best?.date ?? .distantPast) {
+                best = (date, file)
             }
         }
-        return nil
+        return best
     }
 
     /// Keeps recent responses in memory, at most ~48 MB: the oldest go first.
@@ -77,11 +81,13 @@ actor HTTP {
         }
     }
 
-    func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:]) async throws -> Data {
+    func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:], notBefore: Date? = nil) async throws -> Data {
         let k = key(url)
-        if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge { return hit.data }
+        // Never later than a minute ago, so an end time still ahead can't force a download every call.
+        let floor = notBefore.map { min($0, Date().addingTimeInterval(-60)) } ?? .distantPast
+        if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge, hit.date >= floor { return hit.data }
         let disk = diskFile(k)
-        if let disk, Date().timeIntervalSince(disk.date) < maxAge, let d = try? Data(contentsOf: disk.file) {
+        if let disk, Date().timeIntervalSince(disk.date) < maxAge, disk.date >= floor, let d = try? Data(contentsOf: disk.file) {
             remember(k, d, date: disk.date)
             return d
         }
@@ -120,14 +126,19 @@ actor HTTP {
     }
 
     /// Parsing runs outside the actor, so one big response doesn't hold up every other request.
-    nonisolated func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:]) async throws -> J {
-        let d = try await data(url, maxAge: maxAge, headers: headers)
+    nonisolated func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:], notBefore: Date? = nil) async throws -> J {
+        let d = try await data(url, maxAge: maxAge, headers: headers, notBefore: notBefore)
         return try J(data: d)
     }
 
-    nonisolated func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false) async throws -> String {
-        let d = try await data(url, maxAge: maxAge, permanent: permanent)
+    nonisolated func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, notBefore: Date? = nil) async throws -> String {
+        let d = try await data(url, maxAge: maxAge, permanent: permanent, notBefore: notBefore)
         return String(decoding: d, as: UTF8.self)
+    }
+
+    /// 1 January of the year after `year`: a past season's copy must be from then or later.
+    nonisolated static func afterSeason(_ year: Int) -> Date? {
+        Calendar.current.date(from: DateComponents(year: year + 1, month: 1, day: 1))
     }
 
     /// Removes every cached response (memory, Caches and Application Support).

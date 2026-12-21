@@ -94,7 +94,19 @@ enum CloudPhotos {
             let indexURL = dir.appendingPathComponent("index.json")
             try? fm.startDownloadingUbiquitousItem(at: indexURL)
             var remote = Index()
-            if let d = try? Data(contentsOf: indexURL), let i = try? JSONDecoder().decode(Index.self, from: d) { remote = i }
+            var indexRead = false
+            if let d = try? Data(contentsOf: indexURL), let i = try? JSONDecoder().decode(Index.self, from: d) {
+                remote = i
+                indexRead = true
+            }
+            if !indexRead {
+                // An index that exists but hasn't been downloaded yet (new phone, reinstall) must not be
+                // taken for an empty one: writing then would wipe every photo in iCloud. Try again later.
+                let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+                let coming = fm.fileExists(atPath: indexURL.path)
+                    || names.contains { $0 == ".index.json.icloud" || $0.hasSuffix(".jpg") || $0.hasSuffix(".jpg.icloud") }
+                if coming { return nil }
+            }
             var files: [String: URL] = [:]
             for e in remote.entries {
                 let name = CloudPhotos.fileName(e.id)
@@ -125,7 +137,9 @@ enum CloudPhotos {
                 }
                 if (merged.removed[k] ?? .distantPast) < t { merged.removed[k] = t }
             }
-            if let d = try? JSONEncoder().encode(merged) { try? d.write(to: indexURL, options: .atomic) }
+            // Without an index and with nothing of our own, there is nothing to write.
+            let nothingToSay = !indexRead && merged.entries.isEmpty && merged.removed.isEmpty
+            if !nothingToSay, let d = try? JSONEncoder().encode(merged) { try? d.write(to: indexURL, options: .atomic) }
             var out: [String: URL] = [:]
             for e in merged.entries { out[e.id] = dir.appendingPathComponent(CloudPhotos.fileName(e.id)) }
             return (merged, out)

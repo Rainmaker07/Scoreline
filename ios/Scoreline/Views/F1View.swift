@@ -107,7 +107,11 @@ private struct F1StatusCard: View {
     }
 
     var body: some View {
-        Loader(id: "f1-status-\(refresh)", poll: { (i: Info) in i.races.contains { $0.isLive } ? 120 : nil },
+        Loader(id: "f1-status-\(refresh)", poll: { (i: Info) in
+                   if i.races.contains(where: { $0.isLive }) { return 120 }
+                   let soon = i.races.contains { !$0.isFinished && $0.date.timeIntervalSinceNow < 12 * 3600 }
+                   return soon ? 300 : nil
+               },
                load: { () async throws -> Info in
                    let races = try await F1.races()
                    let last = races.last(where: \.isFinished)

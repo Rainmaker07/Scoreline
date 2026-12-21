@@ -105,7 +105,7 @@ struct GameRow: View {
             .layoutPriority(1)
             VStack(spacing: 3) {
                 if game.state == .pre {
-                    Text(game.statusText.contains("Postponed") ? "PPD" : Fmt.time(game.date))
+                    Text(game.isCalledOff ? (game.statusText == "Canceled" ? "Canc." : "PPD") : Fmt.time(game.date))
                         .font(.headline.weight(.bold))
                         .monospacedDigit()
                         .lineLimit(1)

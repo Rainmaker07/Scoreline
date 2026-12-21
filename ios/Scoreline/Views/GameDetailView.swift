@@ -11,19 +11,22 @@ struct GameDetailView: View {
         ScrollView {
             if game.league.provider == .openliga {
                 Loader(id: game.id,
-                       poll: { (g: Game) in g.state == .live ? 30 : nil },
+                       poll: { (g: Game) in gamePoll(g.state, start: g.date, live: 30) },
                        load: { OpenLiga.game(try await OpenLiga.match(game.league, id: game.id), league: game.league) }) { g in
                     OpenLigaGameDetail(game: g, embedded: embedded, dismiss: { dismiss() })
                 }
             } else if game.league.provider == .bbl {
                 Loader(id: game.id,
-                       poll: { (d: BBL.GameDetail) in d.game.state == .live ? 20 : nil },
+                       poll: { (d: BBL.GameDetail) in gamePoll(d.game.state, start: d.game.date, live: 20) },
                        load: { try await BBL.gameDetail(game.id) }) { d in
                     BBLGameDetailContent(detail: d, embedded: embedded, dismiss: { dismiss() })
                 }
             } else {
                 Loader(id: game.id,
-                       poll: { (s: J) in s["header"]["competitions"][0]["status"]["type"]["state"].str == "in" ? 15 : nil },
+                       poll: { (s: J) in
+                           let st = statusInfo(s["header"]["competitions"][0]["status"], family: game.league.family)
+                           return gamePoll(game.isCalledOff ? .post : st.state, start: game.date, live: 15)
+                       },
                        load: { try await ESPN.summary(game.league, id: game.id) }) { summary in
                     GameDetailContent(game: game, summary: summary, embedded: embedded, dismiss: { dismiss() })
                 }
@@ -1075,7 +1078,8 @@ private struct MLBSummaryCards: View {
             f.timeZone = TimeZone(identifier: "America/New_York")
             for d in [game.date, game.date.addingTimeInterval(-86_400)] {
                 guard let url = URL(string: "\(ESPN.site)/baseball/mlb/scoreboard?dates=\(f.string(from: d))") else { continue }
-                let j = try await HTTP.shared.json(url, maxAge: game.state == .post ? 86_400 : 60)
+                let j = try await HTTP.shared.json(url, maxAge: game.state == .post ? 86_400 : 60,
+                                                   notBefore: game.state == .post ? game.date.addingTimeInterval(5 * 3600) : nil)
                 if let e = j["events"].array.first(where: { $0["id"].str == game.id }) { return e["competitions"][0] }
             }
             return J(nil)

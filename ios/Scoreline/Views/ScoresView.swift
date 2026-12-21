@@ -113,7 +113,7 @@ struct CupRoundsSection: View {
                     ChipRow(items: rounds.map(\.label), selected: round.label, title: { $0 }) { selected = $0 }
                     Text(Fmt.text(round.detail)).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
                     Loader(id: "\(league.id)-round-\(round.label)-\(refresh)",
-                           poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : nil },
+                           poll: { (games: [Game]) in games.compactMap { gamePoll($0.state, start: $0.date, live: 20) }.min() },
                            load: { try await ESPN.cupGames(league, round: round) }) { games in
                         if games.isEmpty {
                             MessageCard(text: round.start > Date() ? "Draw not made yet." : "No results found for this round.")
