@@ -123,16 +123,24 @@ enum BBL {
         let w = widget(try await page("/saison/aktuelle-spiele", maxAge: 30))
         let items = w["finishedGames"]["items"].array + w["scheduledGames"]["items"].array
         var seen = Set<String>()
-        var out: [Game] = []
-        for item in items where seen.insert(item["id"].str).inserted {
-            var g = game(item)
-            // The list lags behind the game: a game that should be on (or just over) is read from its own page.
-            let due = g.state == .pre && g.date <= Date() && g.date > Date().addingTimeInterval(-4 * 3600)
-            if g.state == .live || due, let detail = try? await page("/spiele/\(g.id)", maxAge: 20) {
-                let fresh = game(detail["initialGameData"])
-                if g.state == .live || fresh.state != .pre { g = fresh }
+        var base: [Game] = []
+        for item in items where seen.insert(item["id"].str).inserted { base.append(game(item)) }
+        let now = Date()
+        // The list lags behind the game: a game that should be on (or just over) is read from its own page.
+        // These pages are fetched side by side instead of one after another.
+        let out: [Game] = await withTaskGroup(of: (Int, Game).self) { group -> [Game] in
+            for (i, g) in base.enumerated() {
+                group.addTask {
+                    let due = g.state == .pre && g.date <= now && g.date > now.addingTimeInterval(-4 * 3600)
+                    guard g.state == .live || due,
+                          let detail = try? await page("/spiele/\(g.id)", maxAge: 20) else { return (i, g) }
+                    let fresh = game(detail["initialGameData"])
+                    return (i, g.state == .live || fresh.state != .pre ? fresh : g)
+                }
             }
-            out.append(g)
+            var result = base
+            for await (i, g) in group { result[i] = g }
+            return result
         }
         return out.sorted { $0.date < $1.date }
     }
