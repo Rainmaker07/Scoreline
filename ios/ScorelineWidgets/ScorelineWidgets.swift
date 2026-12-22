@@ -23,7 +23,7 @@ private extension Color {
 struct ScoreLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ScoreActivityAttributes.self) { context in
-            LockScreenScore(attributes: context.attributes, state: context.state, stale: context.isStale)
+            ActivityScore(attributes: context.attributes, state: context.state, stale: context.isStale)
                 .activityBackgroundTint(Color.black.opacity(0.6))
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(context.attributes.deepLink)
@@ -62,6 +62,88 @@ struct ScoreLiveActivity: Widget {
                 Text("\(left.1)-\(right.1)").font(.caption2.weight(.bold)).monospacedDigit()
             }
             .widgetURL(a.deepLink)
+        }
+        .withWatchLayout()
+    }
+}
+
+private extension WidgetConfiguration {
+    /// iOS 18 also shows Live Activities in the Smart Stack of a paired watch: use our own layout there.
+    func withWatchLayout() -> some WidgetConfiguration {
+        if #available(iOS 18.0, *) {
+            return self.supplementalActivityFamilies([.small])
+        } else {
+            return self
+        }
+    }
+}
+
+private struct ActivityScore: View {
+    let attributes: ScoreActivityAttributes
+    let state: ScoreActivityAttributes.ContentState
+    let stale: Bool
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            FamilyScore(attributes: attributes, state: state, stale: stale)
+        } else {
+            LockScreenScore(attributes: attributes, state: state, stale: stale)
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct FamilyScore: View {
+    @Environment(\.activityFamily) private var family
+    let attributes: ScoreActivityAttributes
+    let state: ScoreActivityAttributes.ContentState
+    let stale: Bool
+
+    var body: some View {
+        if family == .small {
+            WatchScore(attributes: attributes, state: state)
+        } else {
+            LockScreenScore(attributes: attributes, state: state, stale: stale)
+        }
+    }
+}
+
+/// The Live Activity on the watch: two logos, the score and the clock.
+private struct WatchScore: View {
+    let attributes: ScoreActivityAttributes
+    let state: ScoreActivityAttributes.ContentState
+
+    var body: some View {
+        let a = attributes
+        let homeFirst = a.homeFirst
+        VStack(spacing: 2) {
+            HStack(spacing: 6) {
+                logo(homeFirst ? a.homeLogoImage : a.awayLogoImage, homeFirst ? a.homeAbbr : a.awayAbbr)
+                Spacer(minLength: 0)
+                if state.state == "pre" {
+                    Text(a.start, style: .time).font(.title3.weight(.bold))
+                } else {
+                    Text("\(homeFirst ? state.homeScore : state.awayScore)–\(homeFirst ? state.awayScore : state.homeScore)")
+                        .font(.title2.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 0)
+                logo(homeFirst ? a.awayLogoImage : a.homeLogoImage, homeFirst ? a.awayAbbr : a.homeAbbr)
+            }
+            HStack(spacing: 4) {
+                if state.state == "in" { Circle().fill(.red).frame(width: 5, height: 5) }
+                Text(state.state == "pre" ? a.leagueName : state.status)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+    }
+
+    @ViewBuilder private func logo(_ image: UIImage?, _ abbr: String) -> some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFit().frame(width: 32, height: 32)
+        } else {
+            Text(abbr).font(.caption.weight(.heavy)).frame(width: 32, height: 32)
         }
     }
 }

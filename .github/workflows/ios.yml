@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       BUNDLE_ID: com.rainmaker07.scoreline
     steps:
@@ -22,8 +22,14 @@ jobs:
 
       - name: Select Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          # The same Xcode as the TestFlight build.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2[6-9]*.app | sort -V | tail -1)"
           xcodebuild -version
+          xcodebuild -showsdks | grep -iE "ios|watch"
+          xcrun simctl list runtimes
+
+      - name: Make sure the watchOS platform is installed
+        run: .github/scripts/watch-platform.sh
 
       - name: Check bundle IDs
         working-directory: ios
@@ -35,6 +41,8 @@ jobs:
             echo "app: $app  widgets: $ext"
             [ -n "$app" ] && [ "$ext" = "$app.widgets" ] || { echo "::error::Widget bundle ID '$ext' is not '$app.widgets'"; exit 1; }
             note=$(ids ScorelineNotifications)
+            [ "$(ids ScorelineWatch)" = "$app.watchkitapp" ] || { echo "::error::Watch app bundle ID is wrong"; exit 1; }
+            [ "$(ids ScorelineWatchWidgets)" = "$app.watchkitapp.widgets" ] || { echo "::error::Watch widget bundle ID is wrong"; exit 1; }
             [ "$note" = "$app.notifications" ] || { echo "::error::Notification bundle ID '$note' is not '$app.notifications'"; exit 1; }
           }
           check
@@ -48,9 +56,10 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project Scoreline.xcodeproj \
-            -target Scoreline \
+            -scheme Scoreline \
             -configuration Release \
-            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -66,7 +75,11 @@ jobs:
         working-directory: ios
         run: |
           mkdir -p Payload
-          cp -R build/Release-iphoneos/Scoreline.app Payload/
+          cp -R build/Build/Products/Release-iphoneos/Scoreline.app Payload/
+          watch=Payload/Scoreline.app/Watch/ScorelineWatch.app
+          ls "$watch" "$watch/PlugIns"
+          companion=$(/usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$watch/Info.plist")
+          [ "$companion" = "$BUNDLE_ID" ] || { echo "::error::The watch app belongs to '$companion', not '$BUNDLE_ID'"; exit 1; }
           zip -qry Scoreline-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v4
@@ -85,11 +98,11 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project Scoreline.xcodeproj \
-            -target Scoreline \
+            -scheme Scoreline \
             -configuration Debug \
-            -sdk iphonesimulator \
-            -arch arm64 \
-            SYMROOT="$PWD/build-sim" \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build-sim \
+            ARCHS=arm64 \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY=- \
             DEVELOPMENT_TEAM= \
@@ -105,7 +118,7 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-          xcrun simctl install "$UDID" ios/build-sim/Debug-iphonesimulator/Scoreline.app
+          xcrun simctl install "$UDID" ios/build-sim/Build/Products/Debug-iphonesimulator/Scoreline.app
 
       - name: Data source checks
         id: checks
@@ -178,6 +191,32 @@ jobs:
           shot 25-cycling-race      16 -selectedLeague cycling -shotRoute "race:Lombardia"
           shot 26-rider             16 -selectedLeague cycling -shotRoute "rider:Tadej Pogačar"
           shot 27-settings          6  -selectedLeague home -shotSettings YES
+
+      - name: Watch screenshots
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='watchOS' and x['isAvailable']]; print(r[-1]['identifier'])")
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'Watch-SE-44mm' in x['identifier']]; print(next((x for x in d if '2nd' in x), d[-1]))")
+          echo "$RUNTIME $TYPE"
+          WATCH=$(xcrun simctl create "Watch Scoreline" "$TYPE" "$RUNTIME")
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl boot "$WATCH"
+          xcrun simctl bootstatus "$WATCH" -b
+          xcrun simctl install "$WATCH" ios/build-sim/Build/Products/Debug-watchsimulator/ScorelineWatch.app
+          shot() {
+            name=$1; wait=$2; shift 2
+            xcrun simctl terminate "$WATCH" "$BUNDLE_ID.watchkitapp" 2>/dev/null || true
+            xcrun simctl launch "$WATCH" "$BUNDLE_ID.watchkitapp" -AppleLocale de_DE -watchDemo YES "$@" > /dev/null
+            sleep "$wait"
+            xcrun simctl io "$WATCH" screenshot --type=png "shots/$name.png" > /dev/null 2>&1
+            echo "shot $name"
+          }
+          shot 30-watch-home     45
+          shot 31-watch-league   20 -watchShot league:nba
+          shot 32-watch-table    20 -watchShot table:bl1:132
+          shot 33-watch-nba      25 -watchShot game:nba
+          shot 34-watch-football 25 -watchShot game:epl
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -37,7 +37,11 @@ actor HTTP {
     private var staleBefore = Date.distantPast
 
     func requireFresh() { staleBefore = Date() }
+    #if os(watchOS)
+    private let memoryLimit = 6 << 20
+    #else
     private let memoryLimit = 48 << 20
+    #endif
     private var inflight: [String: Task<Data, Error>] = [:]
     private let cacheDir: URL
     private let permanentDir: URL

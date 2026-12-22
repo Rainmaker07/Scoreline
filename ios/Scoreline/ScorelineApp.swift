@@ -10,6 +10,7 @@ struct ScorelineApp: App {
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
         CrashLog.install()
         CloudSync.start()
+        WatchLink.shared.start()
         // Navigation bar: see-through over the page colour at the top, dark blur when scrolled.
         let edge = UINavigationBarAppearance()
         edge.configureWithTransparentBackground()

@@ -273,7 +273,7 @@ struct MyTeamsCard: View {
                poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 30 : 300 },
                savedFirst: true,
                load: { () async throws -> [Game] in
-                   let games = await Self.load(favorites)
+                   let games = await MyTeams.load(favorites)
                    // Nothing saved yet isn't the same as no games.
                    if HTTP.savedOnly && games.isEmpty { throw FetchError.parse("Not saved yet") }
                    return games
@@ -285,57 +285,6 @@ struct MyTeamsCard: View {
                     .padding(.horizontal, 14)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
-        }
-    }
-
-    static func load(_ favorites: [Favorite]) async -> [Game] {
-        // All teams in parallel, then merged in the order they were followed.
-        let picks = await withTaskGroup(of: (Int, [Game]).self) { group in
-            for (i, f) in favorites.enumerated() {
-                group.addTask { (i, await Self.games(for: f)) }
-            }
-            var byIndex: [Int: [Game]] = [:]
-            for await (i, g) in group { byIndex[i] = g }
-            return favorites.indices.flatMap { byIndex[$0] ?? [] }
-        }
-        var out: [Game] = []
-        var seen = Set<String>()
-        for g in picks where seen.insert(g.id).inserted { out.append(g) }
-        return out.sorted { ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date) }
-    }
-
-    private static func games(for f: Favorite) async -> [Game] {
-        do {
-            guard let league = f.league else { return [] }
-            let games: [Game]
-            if league.provider == .bbl {
-                games = (try? await BBL.team(f.entityId).games) ?? []
-            } else {
-                games = await ESPN.teamGames(league, id: f.entityId).games
-            }
-            let today = games.filter { Calendar.current.isDateInToday($0.date) }
-            var pick = today
-            if pick.isEmpty {
-                if let last = games.last(where: { $0.state == .post }) { pick.append(last) }
-                if let next = games.first(where: { $0.state != .post && $0.date > Date().addingTimeInterval(-3 * 3600) }) { pick.append(next) }
-            }
-            // Team schedules lack records and lag behind live scores: use the
-            // scoreboard version of each game when it's within the next week.
-            if league.provider == .espn {
-                let cal = Calendar.current
-                var days = Set<Date>()
-                for g in pick where g.state != .post || cal.isDateInToday(g.date) {
-                    let d = cal.startOfDay(for: g.date)
-                    if d.timeIntervalSinceNow < 8 * 86_400 {
-                        days.insert(d)
-                        days.insert(cal.date(byAdding: .day, value: -1, to: d)!)
-                    }
-                }
-                if !days.isEmpty, let board = try? await GameFeed.days(league, Array(days)) {
-                    pick = pick.map { g in board.first { $0.id == g.id } ?? g }
-                }
-            }
-            return pick
         }
     }
 }

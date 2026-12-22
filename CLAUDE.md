@@ -49,6 +49,7 @@ below is what a fresh session needs; the README covers features for users.
   tennis/cycling views).
 - `Scoreline/Support/`: `HTTP` (actor cache, optional headers), `ImageStore`, `JSON` (`J` accessor),
   `LockedCache`, `Theme`, `Store`, `CrashLog`, `CustomPhotos`, `DataChecks`.
+- `ScorelineWatch/` + `ScorelineWatchWidgets/`: Apple Watch app and complications.
 - `Shared/ScoreActivity.swift` + `ScorelineWidgets/`: Live Activity (ActivityKit) and widget extension.
 - `Config/`: `Base.xcconfig` (version, bundle ID), `Local.xcconfig(.example)`, `Scoreline-Info.plist`
   (URL scheme `scoreline://game/<league>/<id>`, `APIFootballKey` from `API_FOOTBALL_KEY`).
@@ -99,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 1.9.35, build 51)
+## Where things stand (version 2.0, build 52)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -111,6 +112,7 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 1.9.33 (audit fixes): `HTTP.data(notBefore:)` so a finished event is never served from a mid-event copy (pass it for any long `maxAge` on finished events); ESPN postponed/canceled games are `.pre` (`calledOff`, `Game.isCalledOff`); standings catch-up skips knockout stages; `Loader` reloads on return from background and `gamePoll` keeps pre-match pages looking; score alerts only when a score goes up; Live Activities auto-start once per game; iCloud photo index not overwritten before it downloads; OpenLiga live score from goals. Not yet verified on a device.
 1.9.34 (speed): `Loader(savedFirst: true)` shows the `HTTP` disk copy first (`HTTP.savedOnly`; only for loads with no cache of their own); `\.pollingPaused` stops polling behind the News tab or a match sheet; `ESPN.teamGames` (schedules only) for My Teams; `ImageStore` decodes at most 320 px (logos) / 1200 px; `HTTP.prune` deletes downloads older than 60 days; tennis season events and OpenLiga games are kept briefly; found event logos are saved in UserDefaults for 14 days. Not measured on a device.
 1.9.35: notification logos: `ScorelineNotifications` extension target (bundle `<app>.notifications`, automatic signing) attaches `userInfo["logos"]` on pushes carrying `mutable-content`; `Shared/NotificationArt.swift` draws the picture (app's own notifications use it too); Worker sends `logos` and new wording (`Team win 136–103` / `Full time`; league names in `LEAGUES` in `worker/src/index.js`). Smaller audit fixes: `HTTP.requireFresh` on pull-to-refresh, `LookupCache` (misses expire), `GameFeed.onToday`, reminders pruned and settings pushed via Combine, API-Football live cache 10 min, rugby scoring from the summary, widget up to 6 leagues, search maps football clubs by standings. Logos in notifications not yet seen on a device.
+2.0: Apple Watch. `ScorelineWatch/` (app, `<app>.watchkitapp`, watchOS 10+: `WatchStore`, `WatchViews`, `Snapshot`) and `ScorelineWatchWidgets/` (complications). The watch loads scores itself; `Services/WatchLink.swift` sends followed teams, visible leagues and competitions through `WCSession` application context. Data files shared with both watch targets are listed in the exception sets of the `Scoreline` folder in `project.pbxproj` (a file they need must be added there; iPhone-only parts are in `#if !os(watchOS)`). Split out for that: `GameFeed`, `TeamGames`, `MyTeams`, `StandingsOrder`, `Favorite`, `Fmt`, `LogoURL`. Live Activity watch layout: `WatchScore` (`supplementalActivityFamilies`, iOS 18). CI builds with the scheme (not `-target`/`-sdk`), Xcode 26, and takes watch screenshots `30`-`34`. Not seen on a real watch.
 
 Known issues:
 - Darts has no live scores (no free API); event article titles are guesses, the check lists which load.
@@ -123,7 +125,8 @@ Known issues:
 ## Roadmap (the user's order)
 
 - **1.9:** Formula 1, darts (done). 
-- **2.0:** EuroBasket, FIBA World Cup, Africa Cup of Nations, Copa América.
+- **2.0:** Apple Watch app (done).
+- **2.1:** EuroBasket, FIBA World Cup, Africa Cup of Nations, Copa América.
 - **Not scheduled:** Home Screen widgets, tennis headshots, cycling Worlds/Euros, Live Activity push
   server (Live Activity option A, local updates, is done; the server is "option B, later").
 

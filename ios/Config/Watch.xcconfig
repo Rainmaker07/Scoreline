@@ -1,0 +1,7 @@
+// Apple Watch app and its complications. Same team and settings as the app (including your
+// Local.xcconfig). Bundle IDs, set on the targets: <app>.watchkitapp and <app>.watchkitapp.widgets.
+#include "Base.xcconfig"
+SDKROOT = watchos
+SUPPORTED_PLATFORMS = watchos watchsimulator
+WATCHOS_DEPLOYMENT_TARGET = 10.0
+TARGETED_DEVICE_FAMILY = 4

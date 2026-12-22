@@ -1,3 +1,4 @@
+#if os(iOS)
 import UIKit
 import UserNotifications
 
@@ -56,3 +57,4 @@ enum NotificationArt {
         return parts.joined(separator: "/")
     }
 }
+#endif

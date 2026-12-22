@@ -38,7 +38,11 @@ final class ImageStore: @unchecked Sendable {
 
     init() {
         memory.countLimit = 600
+        #if os(watchOS)
+        memory.totalCostLimit = 8 << 20
+        #else
         memory.totalCostLimit = 96 << 20
+        #endif
         dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("images", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let config = URLSessionConfiguration.default
@@ -92,7 +96,11 @@ final class ImageStore: @unchecked Sendable {
     /// other pictures at most about a screen wide.
     private func decode(_ data: Data, _ url: URL) -> UIImage? {
         let s = url.absoluteString
+        #if os(watchOS)
+        let side = 120
+        #else
         let side = s.contains("/teamlogos/") || s.contains("/leaguelogos/") ? 320 : 1200
+        #endif
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

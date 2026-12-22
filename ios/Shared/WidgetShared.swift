@@ -25,6 +25,9 @@ struct WidgetGameData: Codable, Identifiable, Hashable {
     let leftLogo: String?, rightLogo: String?
     /// Which favourite this game was picked for (`WidgetFavorite.key`).
     var favKey: String = ""
+    /// Codes for the smallest watch complications.
+    var leftAbbr: String? = nil
+    var rightAbbr: String? = nil
     var link: URL? { URL(string: "scoreline://game/\(leagueId)/\(id)") }
 }
 

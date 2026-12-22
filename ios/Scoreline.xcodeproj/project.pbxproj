@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		5C0000000000000000000028 /* ScorelineWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000020 /* ScorelineWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5C0000000000000000000049 /* ScorelineNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000040 /* ScorelineNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5C000000000000000000006D /* ScorelineWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 5C0000000000000000000052 /* ScorelineWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5C0000000000000000000071 /* ScorelineWatchWidgets.appex in Embed Watch Extensions */ = {isa = PBXBuildFile; fileRef = 5C000000000000000000005F /* ScorelineWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +28,20 @@
 			remoteGlobalIDString = 5C0000000000000000000041;
 			remoteInfo = ScorelineNotifications;
 		};
+		5C0000000000000000000070 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5C0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C0000000000000000000053;
+			remoteInfo = ScorelineWatch;
+		};
+		5C0000000000000000000074 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5C0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C0000000000000000000060;
+			remoteInfo = ScorelineWatchWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -41,6 +57,28 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5C000000000000000000006E /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				5C000000000000000000006D /* ScorelineWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C0000000000000000000072 /* Embed Watch Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5C0000000000000000000071 /* ScorelineWatchWidgets.appex in Embed Watch Extensions */,
+			);
+			name = "Embed Watch Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -50,13 +88,74 @@
 		5C0000000000000000000001 /* Scoreline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Scoreline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C0000000000000000000040 /* ScorelineNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScorelineNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C0000000000000000000042 /* Notifications.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Notifications.xcconfig; sourceTree = "<group>"; };
+		5C0000000000000000000051 /* Watch.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Watch.xcconfig; sourceTree = "<group>"; };
+		5C0000000000000000000052 /* ScorelineWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ScorelineWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C000000000000000000005F /* ScorelineWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScorelineWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5C0000000000000000000055 /* Exceptions for "Scoreline" folder in "ScorelineWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/BBL.swift,
+				Services/ESPN.swift,
+				Services/Favorite.swift,
+				Services/GameFeed.swift,
+				Services/Leagues.swift,
+				Services/LogoAssets.swift,
+				Services/MyTeams.swift,
+				Services/OpenLiga.swift,
+				Services/StandingsOrder.swift,
+				Services/TeamGames.swift,
+				Support/Fmt.swift,
+				Support/HTTP.swift,
+				Support/ImageStore.swift,
+				Support/JSON.swift,
+				Support/LockedCache.swift,
+				Support/LogoURL.swift,
+				Support/WikiLogo.swift,
+			);
+			target = 5C0000000000000000000053 /* ScorelineWatch */;
+		};
+		5C0000000000000000000062 /* Exceptions for "Scoreline" folder in "ScorelineWatchWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/BBL.swift,
+				Services/ESPN.swift,
+				Services/Favorite.swift,
+				Services/GameFeed.swift,
+				Services/Leagues.swift,
+				Services/LogoAssets.swift,
+				Services/MyTeams.swift,
+				Services/OpenLiga.swift,
+				Services/StandingsOrder.swift,
+				Services/TeamGames.swift,
+				Support/Fmt.swift,
+				Support/HTTP.swift,
+				Support/ImageStore.swift,
+				Support/JSON.swift,
+				Support/LockedCache.swift,
+				Support/LogoURL.swift,
+				Support/WikiLogo.swift,
+			);
+			target = 5C0000000000000000000060 /* ScorelineWatchWidgets */;
+		};
+		5C000000000000000000006C /* Exceptions for "ScorelineWatch" folder in "ScorelineWatchWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Snapshot.swift,
+			);
+			target = 5C0000000000000000000060 /* ScorelineWatchWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		5C0000000000000000000002 /* Scoreline */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Scoreline; sourceTree = "<group>"; };
+		5C0000000000000000000002 /* Scoreline */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (5C0000000000000000000055, 5C0000000000000000000062, ); path = Scoreline; sourceTree = "<group>"; };
 		5C0000000000000000000023 /* ScorelineWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScorelineWidgets; sourceTree = "<group>"; };
 		5C0000000000000000000024 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 		5C0000000000000000000043 /* ScorelineNotifications */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScorelineNotifications; sourceTree = "<group>"; };
+		5C0000000000000000000054 /* ScorelineWatch */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (5C000000000000000000006C, ); path = ScorelineWatch; sourceTree = "<group>"; };
+		5C0000000000000000000061 /* ScorelineWatchWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScorelineWatchWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +180,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5C000000000000000000005D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C000000000000000000006A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -91,6 +204,8 @@
 				5C0000000000000000000023 /* ScorelineWidgets */,
 				5C0000000000000000000024 /* Shared */,
 				5C0000000000000000000043 /* ScorelineNotifications */,
+				5C0000000000000000000054 /* ScorelineWatch */,
+				5C0000000000000000000061 /* ScorelineWatchWidgets */,
 				5C0000000000000000000011 /* Config */,
 				5C0000000000000000000005 /* Products */,
 			);
@@ -101,6 +216,7 @@
 			children = (
 				5C0000000000000000000010 /* Base.xcconfig */,
 				5C0000000000000000000022 /* Widgets.xcconfig */,
+				5C0000000000000000000051 /* Watch.xcconfig */,
 				5C0000000000000000000042 /* Notifications.xcconfig */,
 			);
 			path = Config;
@@ -112,6 +228,8 @@
 				5C0000000000000000000001 /* Scoreline.app */,
 				5C0000000000000000000020 /* ScorelineWidgets.appex */,
 				5C0000000000000000000040 /* ScorelineNotifications.appex */,
+				5C000000000000000000005F /* ScorelineWatchWidgets.appex */,
+				5C0000000000000000000052 /* ScorelineWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,12 +245,14 @@
 				5C0000000000000000000003 /* Frameworks */,
 				5C0000000000000000000008 /* Resources */,
 				5C0000000000000000000029 /* Embed Foundation Extensions */,
+				5C000000000000000000006E /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				5C000000000000000000002B /* PBXTargetDependency */,
 				5C0000000000000000000048 /* PBXTargetDependency */,
+				5C000000000000000000006F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5C0000000000000000000002 /* Scoreline */,
@@ -191,6 +311,54 @@
 			productReference = 5C0000000000000000000040 /* ScorelineNotifications.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5C0000000000000000000053 /* ScorelineWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C000000000000000000005B /* Build configuration list for PBXNativeTarget "ScorelineWatch" */;
+			buildPhases = (
+				5C000000000000000000005C /* Sources */,
+				5C000000000000000000005D /* Frameworks */,
+				5C000000000000000000005E /* Resources */,
+				5C0000000000000000000072 /* Embed Watch Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5C0000000000000000000073 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5C0000000000000000000054 /* ScorelineWatch */,
+				5C0000000000000000000024 /* Shared */,
+			);
+			name = ScorelineWatch;
+			packageProductDependencies = (
+			);
+			productName = ScorelineWatch;
+			productReference = 5C0000000000000000000052 /* ScorelineWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5C0000000000000000000060 /* ScorelineWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C0000000000000000000068 /* Build configuration list for PBXNativeTarget "ScorelineWatchWidgets" */;
+			buildPhases = (
+				5C0000000000000000000069 /* Sources */,
+				5C000000000000000000006A /* Frameworks */,
+				5C000000000000000000006B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5C0000000000000000000061 /* ScorelineWatchWidgets */,
+				5C0000000000000000000024 /* Shared */,
+			);
+			name = ScorelineWatchWidgets;
+			packageProductDependencies = (
+			);
+			productName = ScorelineWatchWidgets;
+			productReference = 5C000000000000000000005F /* ScorelineWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -208,6 +376,12 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					5C0000000000000000000041 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5C0000000000000000000060 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5C0000000000000000000053 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -229,6 +403,8 @@
 				5C0000000000000000000006 /* Scoreline */,
 				5C0000000000000000000021 /* ScorelineWidgets */,
 				5C0000000000000000000041 /* ScorelineNotifications */,
+				5C0000000000000000000053 /* ScorelineWatch */,
+				5C0000000000000000000060 /* ScorelineWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -249,6 +425,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5C0000000000000000000046 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C000000000000000000005E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C000000000000000000006B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -279,6 +469,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5C000000000000000000005C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C0000000000000000000069 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -291,6 +495,16 @@
 			isa = PBXTargetDependency;
 			target = 5C0000000000000000000041 /* ScorelineNotifications */;
 			targetProxy = 5C0000000000000000000047 /* PBXContainerItemProxy */;
+		};
+		5C000000000000000000006F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C0000000000000000000053 /* ScorelineWatch */;
+			targetProxy = 5C0000000000000000000070 /* PBXContainerItemProxy */;
+		};
+		5C0000000000000000000073 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C0000000000000000000060 /* ScorelineWatchWidgets */;
+			targetProxy = 5C0000000000000000000074 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -483,6 +697,102 @@
 			};
 			name = Release;
 		};
+		5C0000000000000000000059 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000051 /* Watch.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Scoreline;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		5C000000000000000000005A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000051 /* Watch.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Scoreline;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		5C0000000000000000000066 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000051 /* Watch.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Scoreline;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).watchkitapp.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		5C0000000000000000000067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C0000000000000000000051 /* Watch.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/Watch.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Scoreline;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).watchkitapp.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -518,6 +828,24 @@
 			buildConfigurations = (
 				5C000000000000000000004A /* Debug */,
 				5C000000000000000000004B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C000000000000000000005B /* Build configuration list for PBXNativeTarget "ScorelineWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C0000000000000000000059 /* Debug */,
+				5C000000000000000000005A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C0000000000000000000068 /* Build configuration list for PBXNativeTarget "ScorelineWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C0000000000000000000066 /* Debug */,
+				5C0000000000000000000067 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

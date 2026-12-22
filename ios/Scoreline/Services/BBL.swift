@@ -190,6 +190,14 @@ enum BBL {
 
     static func signed(_ v: Int) -> String { v > 0 ? "+\(v)" : "\(v)" }
 
+    /// A club's games.
+    static func teamGames(_ id: String) async throws -> [Game] { games(ofTeam: try await page("/teams/\(id)", maxAge: 600)) }
+
+    private static func games(ofTeam p: J) -> [Game] {
+        (p["games"]["items"].array + p["scheduledGames"]["items"].array).map { game($0) }
+    }
+
+    #if !os(watchOS)
     // MARK: Game detail
 
     struct BoxPlayer: Hashable {
@@ -369,7 +377,7 @@ enum BBL {
         let p = try await page("/teams/\(id)", maxAge: 600)
         let t = p["team"]
         let st = p["seasonTeam"]["mainRoundStanding"]
-        let games = (p["games"]["items"].array + p["scheduledGames"]["items"].array).map { game($0) }
+        let games = Self.games(ofTeam: p)
         let roster: [RosterPlayer] = p["playerStatistics"].array.map { s in
             let sp = s["seasonPlayer"]
             let line = String(format: "%.1f PTS · %.1f REB · %.1f AST",
@@ -568,4 +576,5 @@ enum BBL {
             gameLog: []
         )
     }
+    #endif
 }

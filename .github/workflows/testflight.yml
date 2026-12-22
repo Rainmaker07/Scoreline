@@ -49,6 +49,10 @@ jobs:
           sudo xcode-select -s "$x"
           xcodebuild -version
 
+      - name: Make sure the watchOS platform is installed
+        if: steps.cfg.outputs.ready == 'true'
+        run: .github/scripts/watch-platform.sh
+
       - name: Write the API key
         if: steps.cfg.outputs.ready == 'true'
         run: |

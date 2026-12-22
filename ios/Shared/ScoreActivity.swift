@@ -1,7 +1,10 @@
+#if os(iOS)
 import ActivityKit
+#endif
 import Foundation
 import UIKit
 
+#if os(iOS)
 /// A live game on the Lock Screen / Dynamic Island. Shared by the app and the
 /// widget extension. Designed so a future push server can send the same
 /// ContentState over APNs (ActivityKit push updates) without changes.
@@ -50,6 +53,8 @@ struct ScoreActivityAttributes: ActivityAttributes {
     var homeLogoImage: UIImage? { SharedStore.logo(file: homeLogoFile) ?? homeLogo.flatMap { UIImage(data: $0) } }
     var awayLogoImage: UIImage? { SharedStore.logo(file: awayLogoFile) ?? awayLogo.flatMap { UIImage(data: $0) } }
 }
+
+#endif
 
 /// Files shared between the app and the Live Activity / widget extension through the App Group.
 /// The group id comes from the "AppGroup" key in each target's Info.plist (build setting APP_GROUP).
