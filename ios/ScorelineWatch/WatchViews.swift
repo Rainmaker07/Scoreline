@@ -74,11 +74,19 @@ private struct StatusRow: View {
     var league = true
 
     var body: some View {
+        // The date and time always show in full; the league only where there is room.
+        ViewThatFits(in: .horizontal) {
+            if league { row(withLeague: true) }
+            row(withLeague: false)
+        }
+    }
+
+    private func row(withLeague: Bool) -> some View {
         HStack(spacing: 4) {
             if game.state == .live { Circle().fill(.red).frame(width: 6, height: 6) }
             Text(statusText(game)).foregroundStyle(game.state == .live ? Color.red : Color.secondary)
             Spacer(minLength: 4)
-            if league { Text(game.league.pillShort).foregroundStyle(.secondary) }
+            if withLeague { Text(game.league.pillShort).foregroundStyle(.secondary) }
         }
         .font(.caption2.weight(.semibold))
         .lineLimit(1)
@@ -344,7 +352,9 @@ struct WatchGame: View {
     private func team(_ s: Side) -> some View {
         VStack(spacing: 3) {
             WatchLogo(url: s.logo, abbr: s.abbr, size: 38)
-            Text(s.short).font(.caption2.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+            Text(s.short).font(.caption2.weight(.semibold)).multilineTextAlignment(.center)
+                // One word stays on one line instead of being hyphenated.
+                .lineLimit(s.short.contains(" ") ? 2 : 1).minimumScaleFactor(0.55)
         }
         .frame(width: 56)
     }
