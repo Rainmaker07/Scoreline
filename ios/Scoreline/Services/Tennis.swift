@@ -88,7 +88,7 @@ enum TournamentLogos {
         return titles.first { n.contains($0.0) }?.1 ?? name
     }
 
-    private static let cache = LockedCache<String, URL?>()
+    private static let cache = LookupCache()
 
     static func articleTitle(_ t: TournamentSummary) -> String { wikiTitle(t.name) }
 

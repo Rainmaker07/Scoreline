@@ -1,5 +1,6 @@
 import ActivityKit
 import BackgroundTasks
+import Combine
 import Foundation
 import UIKit
 import UserNotifications
@@ -61,6 +62,21 @@ final class AlertEngine: ObservableObject {
     var backend: AlertBackend = RemoteAlertBackend.shared.isConfigured ? RemoteAlertBackend.shared : LocalAlertBackend()
 
     @Published private(set) var authorized = false
+
+    private var settingsWatch: AnyCancellable?
+
+    /// Following, unfollowing or changing alerts is passed on a moment later, not at the next timer tick.
+    private init() {
+        let changes: [AnyPublisher<Void, Never>] = [
+            store.$favorites.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            store.$alertPrefs.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            store.$followedCompetitions.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            store.$hiddenLeagues.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+        ]
+        settingsWatch = Publishers.MergeMany(changes)
+            .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
+            .sink { _ in Task { @MainActor in await AlertEngine.shared.refresh() } }
+    }
 
     private let snapshotKey = "alertSnapshot"
     private let store = AppStore.shared
@@ -125,6 +141,7 @@ final class AlertEngine: ObservableObject {
         await refreshRunningActivities()
         let subs = subscriptions
         await backend.sync(subs)
+        await pruneReminders(subs)
         guard !subs.isEmpty else { return }
         let games = await watchedGames(subs)
         var snapshot = (UserDefaults.standard.dictionary(forKey: snapshotKey) as? [String: String]) ?? [:]
@@ -133,7 +150,7 @@ final class AlertEngine: ObservableObject {
             // The push server sends these alerts for ESPN leagues once it is registered.
             let pushed = backend.deliversRemotely && RemoteAlertBackend.path(for: game.league) != nil
             if let old = snapshot[game.id], old != key, authorized, !pushed {
-                notifyChanges(game: game, old: old, prefs: prefs)
+                await notifyChanges(game: game, old: old, prefs: prefs)
             }
             snapshot[game.id] = key
             if prefs.liveActivity { await updateLiveActivity(for: game, autoStart: true) }
@@ -173,7 +190,7 @@ final class AlertEngine: ObservableObject {
         return out
     }
 
-    private func notifyChanges(game g: Game, old: String, prefs: AlertPrefs) {
+    private func notifyChanges(game g: Game, old: String, prefs: AlertPrefs) async {
         let parts = old.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
         guard parts.count >= 4 else { return }
         let oldState = parts[0], oldHome = parts[1], oldAway = parts[2], oldStatus = parts[3]
@@ -182,7 +199,8 @@ final class AlertEngine: ObservableObject {
         let fam = g.league.family
 
         if oldState == "pre" && g.state == .live && prefs.start {
-            post(id: "start-\(g.id)", title: "\(l.short) vs \(r.short) has started", body: g.league.name, url: g.deepLink)
+            await post(id: "start-\(g.id)", title: "\(l.short) vs \(r.short)", body: "Started · \(g.league.name)",
+                       url: g.deepLink, logos: [l.logo, r.logo])
         }
         // Only a score that went up is news: one that goes down is a goal ruled out again.
         let homeUp = (Int(g.home.score ?? "") ?? 0) > (Int(oldHome) ?? 0)
@@ -191,29 +209,58 @@ final class AlertEngine: ObservableObject {
             let team = homeUp && awayUp ? "\(l.short) & \(r.short)" : homeUp ? g.home.short : g.away.short
             let detail = g.scorers.last?.text ?? g.events.last.map { "\($0.kind) · \($0.player) \($0.minute)" }
             let emoji = fam == .soccer ? "⚽ " : fam == .rugby ? "🏉 " : fam == .baseball ? "⚾ " : ""
-            post(id: "score-\(g.id)-\(g.home.score ?? "")-\(g.away.score ?? "")",
+            let scored = homeUp && awayUp ? [l.logo, r.logo] : [homeUp ? g.home.logo : g.away.logo]
+            await post(id: "score-\(g.id)-\(g.home.score ?? "")-\(g.away.score ?? "")",
                  title: "\(emoji)\(team) score\(homeUp && awayUp ? "" : "s")\(fam == .soccer ? "!" : "")",
-                 body: [line, detail].compactMap { $0 }.joined(separator: " · "), url: g.deepLink)
+                 body: [line, detail].compactMap { $0 }.joined(separator: " · "), url: g.deepLink, logos: scored)
         }
         if g.state == .live && prefs.periods && oldStatus != g.statusText {
             let s = g.statusText.lowercased()
             if s == "ht" || s.contains("half") || s.hasPrefix("end of") {
-                post(id: "period-\(g.id)-\(g.statusText)", title: "\(g.statusText == "HT" ? "Half-time" : g.statusText)", body: line, url: g.deepLink)
+                await post(id: "period-\(g.id)-\(g.statusText)", title: g.statusText == "HT" ? "Half-time" : g.statusText, body: line,
+                           url: g.deepLink, logos: [l.logo, r.logo])
             }
         }
         if oldState != "post" && g.state == .post && prefs.final {
-            post(id: "final-\(g.id)", title: "Final: \(line)", body: g.league.name, url: g.deepLink)
+            let ls = Int(l.score ?? "") ?? 0, rs = Int(r.score ?? "") ?? 0
+            let title = ls == rs ? "Full time" : ls > rs ? "\(l.short) win \(ls)–\(rs)" : "\(r.short) win \(rs)–\(ls)"
+            await post(id: "final-\(g.id)", title: title, body: "\(line) · \(g.league.name)", url: g.deepLink, logos: [l.logo, r.logo])
         }
     }
 
-    private func post(id: String, title: String, body: String, url: String? = nil) {
+    /// The team logos as the notification's picture.
+    private func attachLogos(_ urls: [URL?], to content: UNMutableNotificationContent) async {
+        var images: [UIImage] = []
+        for url in urls.compactMap({ $0 }) {
+            if let image = await ImageStore.shared.image(url) { images.append(image) }
+        }
+        NotificationArt.attach(images, to: content)
+    }
+
+    private func post(id: String, title: String, body: String, url: String? = nil, logos: [URL?] = []) async {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         c.sound = .default
         c.threadIdentifier = "scores"
         if let url { c.userInfo = ["url": url] }
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+        await attachLogos(logos, to: c)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+    }
+
+    /// Removes reminders for teams and competitions you no longer want to be reminded of.
+    private func pruneReminders(_ subs: [AlertSubscription]) async {
+        let center = UNUserNotificationCenter.current()
+        let stale = await center.pendingNotificationRequests().filter { request in
+            guard request.identifier.hasPrefix("reminder-") else { return false }
+            let info = request.content.userInfo
+            // Reminders from older versions don't say what they're for: they are scheduled again if still wanted.
+            guard let league = info["league"] as? String, let teams = info["teams"] as? [String] else { return true }
+            return !subs.contains { s in
+                s.prefs.reminder && s.leagueId == league && (s.kind == .competition || teams.contains(s.entityId))
+            }
+        }
+        center.removePendingNotificationRequests(withIdentifiers: stale.map(\.identifier))
     }
 
     /// "Starts in 15 minutes" reminders, scheduled ahead so they're on time even when the app is closed.
@@ -235,7 +282,8 @@ final class AlertEngine: ObservableObject {
             c.title = "\(g.ordered.left.short) vs \(g.ordered.right.short)"
             c.body = "Starts in 15 minutes · \(g.league.name)"
             c.sound = .default
-            c.userInfo = ["url": g.deepLink]
+            c.userInfo = ["url": g.deepLink, "league": g.leagueId, "teams": [g.home.id, g.away.id]]
+            await attachLogos([g.ordered.left.logo, g.ordered.right.logo], to: c)
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             try? await center.add(UNNotificationRequest(identifier: id, content: c,
                                                          trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))

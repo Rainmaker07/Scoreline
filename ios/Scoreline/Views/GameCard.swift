@@ -35,7 +35,7 @@ struct StatusLine: View {
         // "3:24 - 4th" fits the narrow status column as two lines: clock, then period.
         HStack(spacing: 5) {
             if state == .live { LivePulse() }
-            Text(text.replacingOccurrences(of: " - ", with: "\n"))
+            Text(text.replacingOccurrences(of: " - ", with: "\n").replacingOccurrences(of: " · ", with: "\n"))
                 .multilineTextAlignment(.center)
         }
         .font(.subheadline.weight(.semibold))
@@ -221,6 +221,12 @@ enum ScoreTab: String, CaseIterable {
 
 /// Loads games for a league: one day, or the next 10 days.
 enum GameFeed {
+    /// Today's games, plus yesterday's late ones that are still running or only just over.
+    static func onToday(_ g: Game) -> Bool {
+        Calendar.current.isDateInToday(g.date) || g.state == .live
+            || (g.state == .post && !g.isCalledOff && Date().timeIntervalSince(g.date) < 3.5 * 3600)
+    }
+
     static func load(_ league: League, tab: ScoreTab) async throws -> [Game] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
@@ -234,7 +240,7 @@ enum GameFeed {
                 // The BBL plays mostly at weekends: fall back to the last finished round.
                 return recent.isEmpty ? all.filter { $0.state == .post && $0.date < today } : recent
             case .today:
-                return all.filter { cal.isDateInToday($0.date) }
+                return all.filter(onToday)
             case .upcoming:
                 return all.filter { $0.date >= cal.date(byAdding: .day, value: 1, to: today)! }
             }
@@ -246,7 +252,7 @@ enum GameFeed {
             case .yesterday:
                 return try await days(league, [day(-2), day(-1)]).filter { cal.isDate($0.date, inSameDayAs: day(-1)) }
             case .today:
-                return try await days(league, [day(-1), day(0)]).filter { cal.isDateInToday($0.date) }
+                return try await days(league, [day(-1), day(0)]).filter(onToday)
             case .upcoming:
                 return try await days(league, (0...7).map(day)).filter { $0.date >= day(1) }
             }

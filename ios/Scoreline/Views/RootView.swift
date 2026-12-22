@@ -114,7 +114,10 @@ struct RootView: View {
                     .padding(.bottom, 40)
                 }
                 .scrollIndicators(.hidden)
-                .refreshable { refresh += 1 }
+                .refreshable {
+                    await HTTP.shared.requireFresh()
+                    refresh += 1
+                }
                 // Behind the News tab or a match sheet the page stops polling.
                 .environment(\.pollingPaused, mainTab != 0 || openGame != nil)
                 .background(PageBackground(color: league?.color ?? "1c2a4a"))

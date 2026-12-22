@@ -628,13 +628,33 @@ extension ESPN {
     private static let uidLeague: [String: String] = [
         "46": "nba", "10": "mlb", "700": "epl", "720": "bl1", "3907": "bl2", "775": "ucl",
         "776": "uel", "20296": "uecl", "3954": "dfb", "40": "fac",
+        "740": "laliga", "730": "seriea", "710": "ligue1", "3914": "champ",
     ]
+
+    /// Which domestic league each football club plays in, read from the tables.
+    static func footballClubLeagues() async -> [String: String] {
+        await withTaskGroup(of: (String, [String]).self) { group -> [String: String] in
+            for id in ["epl", "bl1", "bl2", "laliga", "seriea", "ligue1", "champ"] {
+                group.addTask {
+                    guard let league = League.byId(id),
+                          let tables = try? await standings(league, divisions: false) else { return (id, []) }
+                    return (id, tables.flatMap(\.rows).map(\.id))
+                }
+            }
+            var out: [String: String] = [:]
+            for await (league, teams) in group {
+                for team in teams { out[team] = league }
+            }
+            return out
+        }
+    }
 
     static func search(_ q: String) async -> [SearchHit] {
         guard let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "https://site.web.api.espn.com/apis/search/v2?query=\(enc)&limit=10"),
               let d = try? await HTTP.shared.json(url, maxAge: 300) else { return [] }
         var hits: [SearchHit] = []
+        var clubLeagues: [String: String]?
         for r in d["results"].array where ["player", "team"].contains(r["type"].str) {
             for c in r["contents"].array {
                 let uid = c["uid"].str
@@ -649,8 +669,11 @@ extension ESPN {
                     // Football uids carry no league: use the subtitle for teams, any
                     // football league for players (athlete endpoints are league-agnostic).
                     let sub = subtitle.lowercased()
-                    if parts["t"] != nil {
-                        if sub.contains("2. bundesliga") { leagueId = "bl2" }
+                    if let team = parts["t"] {
+                        // Football team ids are the same in every competition: the tables say where it plays.
+                        if clubLeagues == nil { clubLeagues = await footballClubLeagues() }
+                        if let found = clubLeagues?[team] { leagueId = found }
+                        else if sub.contains("2. bundesliga") { leagueId = "bl2" }
                         else if sub.contains("bundesliga") { leagueId = "bl1" }
                         else if sub == "premier league" || sub == "english premier league" { leagueId = "epl" }
                     } else {

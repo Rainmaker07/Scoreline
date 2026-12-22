@@ -232,7 +232,7 @@ private struct GameDetailContent: View {
                 case .plays:
                     PlaysSection(league: league, summary: summary, left: left, right: right)
                 case .events where rugby:
-                    RugbyEventsCard(game: game, homeId: g.home.id)
+                    RugbyEventsCard(game: game, summary: summary, homeId: g.home.id)
                     GameInfoCard(summary: summary)
                 case .lineups where rugby:
                     RugbyLineupsCard(summary: summary, left: left, right: right)
@@ -1196,15 +1196,28 @@ private struct DecisionsCard: View {
 
 private struct RugbyEventsCard: View {
     let game: Game
+    let summary: J
     let homeId: String
 
+    /// From the match page, which stays current; a game opened from a schedule or a link brings none of its own.
+    private var events: [ScoringEvent] {
+        let fresh = summary["header"]["competitions"][0]["details"].array.map { d in
+            let full = d["participants"][0]["athlete"]["displayName"].str
+            let parts = full.split(separator: " ", maxSplits: 1).map(String.init)
+            let short = parts.count == 2 ? "\(parts[0].prefix(1)). \(parts[1])" : full
+            return ScoringEvent(minute: d["clock"]["displayValue"].str, teamId: d["team"]["id"].str,
+                                kind: d["type"]["text"].str.capitalized, player: short)
+        }
+        return fresh.isEmpty ? game.events : fresh
+    }
+
     var body: some View {
-        if game.events.isEmpty {
+        if events.isEmpty {
             MessageCard(text: game.state == .pre ? "Tries, conversions and penalties appear here once the match starts." : "No scoring details available.")
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Scoring")
-                ForEach(Array(game.events.enumerated()), id: \.offset) { i, e in
+                ForEach(Array(events.enumerated()), id: \.offset) { i, e in
                     if i > 0 { Divider().overlay(Theme.separator) }
                     let isHome = e.teamId == homeId
                     let content = VStack(alignment: isHome ? .trailing : .leading, spacing: 1) {

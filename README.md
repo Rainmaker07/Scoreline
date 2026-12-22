@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 1.9.34 (build 50)**. The installed version is shown under Settings → About.
+**Version 1.9.35 (build 51)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -95,6 +95,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 1.9.32 (48) | BBL game list loads the live games' pages side by side, so busy matchdays load faster |
 | 1.9.33 (49) | Bug fixes: finished events no longer stay on a copy from mid-event; postponed games aren’t counted as 0–0; standings no longer add knockout games; match pages go live and refresh when you return; no alert for a ruled-out goal; stopped Live Activities stay stopped; iCloud photos aren’t wiped on a new phone; TestFlight expiry, crash guards, 3. Liga live score |
 | 1.9.34 (50) | Speed: saved data shows first on Home and league pages; hidden pages stop refreshing; smaller logo images; F1, cycling and bracket pages load side by side; tennis player pages and 3. Liga re-read less; old downloads are cleared out |
+| 1.9.35 (51) | Team logos in notifications and clearer wording; pull-to-refresh fetches fresh data; old reminders removed after unfollowing; late games stay on Today; missing logos are tried again; rugby scoring list, BBL status, widget leagues and team search fixed; fewer API-Football requests |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

@@ -53,7 +53,10 @@ struct FavouritesProvider: TimelineProvider {
     private func load() async -> FavouritesEntry {
         let favs = Array(WidgetShare.load().prefix(12))
         if favs.isEmpty { return FavouritesEntry(date: Date(), games: [], hasFavorites: false) }
-        let paths = Array(Set(favs.compactMap(\.espn))).prefix(4)
+        // The leagues of your first teams (not a random pick), at most six to keep the widget quick.
+        var ordered: [String] = []
+        for p in favs.compactMap(\.espn) where !ordered.contains(p) { ordered.append(p) }
+        let paths = ordered.prefix(6)
         let days = (-1...5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
         var events: [String: [(path: String, ev: ScoreboardResponse.Event)]] = [:]
         await withTaskGroup(of: (String, [ScoreboardResponse.Event]).self) { group in

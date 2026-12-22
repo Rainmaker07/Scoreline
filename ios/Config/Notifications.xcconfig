@@ -1,0 +1,4 @@
+// Notification service extension (team logos on pushes). Same team and settings as the app
+// (including your Local.xcconfig). Its bundle ID, the app's ID plus ".notifications",
+// is set on the target in the project file.
+#include "Base.xcconfig"

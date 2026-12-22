@@ -99,7 +99,10 @@ struct NewsTab: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .refreshable { refresh += 1 }
+            .refreshable {
+                await HTTP.shared.requireFresh()
+                refresh += 1
+            }
             .background(PageBackground(color: "1c2a4a"))
             .toolbar(.hidden, for: .navigationBar)
         }

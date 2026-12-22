@@ -33,6 +33,7 @@ function parseEvent(e) {
     name: c.team?.shortDisplayName || c.team?.name || c.team?.displayName || "",
     abbr: c.team?.abbreviation || "",
     score: c.score ?? "0",
+    logo: c.team?.logo || "",
   };
   const home = side(cs.find((c) => c.homeAway === "home") || cs[0]);
   const away = side(cs.find((c) => c.homeAway === "away") || cs[1]);
@@ -80,7 +81,7 @@ async function openliga(code, budget) {
     const s2 = end?.pointsTeam2 ?? (useGoal ? lastGoal.scoreTeam2 : half?.pointsTeam2) ?? 0;
     const minute = Math.floor((now - kickoff) / 60000);
     const status = state === "post" ? "FT" : state === "in" ? (minute > 45 && minute < 62 ? "HT" : `${Math.min(90, minute > 61 ? minute - 15 : minute)}'`) : "";
-    const side = (t, score) => ({ id: String(t.teamId), name: t.shortName || t.teamName || "", abbr: (t.shortName || t.teamName || "").slice(0, 3).toUpperCase(), score: String(state === "pre" ? 0 : score) });
+    const side = (t, score) => ({ id: String(t.teamId), name: t.shortName || t.teamName || "", abbr: (t.shortName || t.teamName || "").slice(0, 3).toUpperCase(), score: String(state === "pre" ? 0 : score), logo: t.teamIconUrl || "" });
     out.push({ id: String(m.matchID), date: kickoff, state, status, home: side(m.team1 || {}, s1), away: side(m.team2 || {}, s2) });
   }
   return out;
@@ -128,7 +129,7 @@ function bblGame(g) {
   const res = g.result || {};
   const side = (t, score) => ({
     id: String(t?.teamId ?? t?.id ?? ""), name: bblShort(t?.name || t?.nameFull, t?.tlc), abbr: t?.tlc || "",
-    score: String(score ?? 0),
+    score: String(score ?? 0), logo: t?.logoUrl || "",
   });
   let status = "";
   if (state === "post") status = String(res.latestPeriod || "").startsWith("OT") ? "Final/OT" : "Final";

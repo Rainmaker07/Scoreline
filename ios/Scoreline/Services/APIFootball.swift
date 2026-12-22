@@ -87,12 +87,13 @@ enum APIFootball {
 
     static func load(_ game: Game) async -> FotMobMatch.Data? {
         guard hasKey, leagueIds[game.leagueId] != nil else { return nil }
-        let ttl: TimeInterval = game.state == .live ? 90 : game.state == .post ? 86_400 * 365 : 3600
+        // Three requests each time: a live match every 10 minutes leaves room in the 100 a day.
+        let ttl: TimeInterval = game.state == .live ? 600 : game.state == .post ? 86_400 * 365 : 3600
         // A copy made while the match was live doesn't count once it has finished.
         if let hit = dataCache[game.id], hit.1 == game.state, Date().timeIntervalSince(hit.0) < min(ttl, 3600) { return hit.2 }
         guard let fid = try? await fixtureId(for: game) else { return nil }
         let live = game.state == .live
-        let age: TimeInterval = live ? 90 : game.state == .post ? 86_400 * 365 : 3600
+        let age: TimeInterval = live ? 600 : game.state == .post ? 86_400 * 365 : 3600
 
         let after: Date? = game.state == .post ? game.date.addingTimeInterval(3 * 3600) : nil
         async let statsJ = try? get("fixtures/statistics?fixture=\(fid)", maxAge: age, notBefore: after)

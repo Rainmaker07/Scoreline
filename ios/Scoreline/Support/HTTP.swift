@@ -33,6 +33,10 @@ actor HTTP {
     private let session: URLSession
     private var memory: [String: (date: Date, data: Data)] = [:]
     private var memoryBytes = 0
+    /// Short-lived copies older than this are fetched again (set by pull-to-refresh).
+    private var staleBefore = Date.distantPast
+
+    func requireFresh() { staleBefore = Date() }
     private let memoryLimit = 48 << 20
     private var inflight: [String: Task<Data, Error>] = [:]
     private let cacheDir: URL
@@ -112,7 +116,9 @@ actor HTTP {
             throw FetchError.parse("Not saved yet")
         }
         // Never later than a minute ago, so an end time still ahead can't force a download every call.
-        let floor = notBefore.map { min($0, Date().addingTimeInterval(-60)) } ?? .distantPast
+        var floor = notBefore.map { min($0, Date().addingTimeInterval(-60)) } ?? .distantPast
+        // Long-lived files (season archives, logos, profiles) are not downloaded again for a pull.
+        if maxAge <= 3600 { floor = max(floor, staleBefore) }
         if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge, hit.date >= floor { return hit.data }
         let disk = diskFile(k)
         if let disk, Date().timeIntervalSince(disk.date) < maxAge, disk.date >= floor, let d = await read(disk.file) {

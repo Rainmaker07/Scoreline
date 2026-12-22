@@ -384,6 +384,24 @@ enum DataChecks {
             guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
             return await APIFootball.quota()
         }
+        add("ESPN", "Search: football club leagues") {
+            let map = await ESPN.footballClubLeagues()
+            let leagues = Set(map.values)
+            try dcExpect(["epl", "bl1", "laliga", "seriea", "ligue1", "champ"].allSatisfy { leagues.contains($0) },
+                         "only \(leagues.sorted().joined(separator: ", "))")
+            return "\(map.count) clubs in \(leagues.count) leagues"
+        }
+        add("Notifications", "Logo picture") {
+            var images: [UIImage] = []
+            for id in ["13", "14"] {
+                let address = "https://a.espncdn.com/i/teamlogos/nba/500/\(id == "13" ? "lal" : "mia").png"
+                if let image = await NotificationArt.download(address) { images.append(image) }
+            }
+            try dcExpect(images.count == 2, "loaded \(images.count) of 2 logos")
+            let picture = NotificationArt.picture(images)
+            try dcExpect(picture.size.width == 300, "wrong size")
+            return "2 logos drawn"
+        }
         add("ESPN", "Tennis player season") {
             let ranks = try await Tennis.rankings()
             guard let top = ranks.first else { throw DataCheckFailure(message: "no rankings") }

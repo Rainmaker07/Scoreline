@@ -13,3 +13,25 @@ final class LockedCache<Key: Hashable, Value>: @unchecked Sendable {
 
     func removeAll() { lock.lock(); storage.removeAll(); lock.unlock() }
 }
+
+/// Picture and logo lookups: a result is kept, "nothing found" only for ten minutes,
+/// so a network error doesn't leave something missing until the app is restarted.
+final class LookupCache: @unchecked Sendable {
+    private let found = LockedCache<String, URL>()
+    private let missed = LockedCache<String, Date>()
+
+    subscript(key: String) -> URL?? {
+        get {
+            if let url = found[key] { return .some(url) }
+            if let at = missed[key], Date().timeIntervalSince(at) < 600 { return .some(nil) }
+            return nil
+        }
+        set {
+            guard let value = newValue else { found[key] = nil; missed[key] = nil; return }
+            found[key] = value
+            missed[key] = value == nil ? Date() : nil
+        }
+    }
+
+    func removeAll() { found.removeAll(); missed.removeAll() }
+}

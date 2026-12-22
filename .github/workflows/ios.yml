@@ -34,6 +34,8 @@ jobs:
             app=$(ids Scoreline); ext=$(ids ScorelineWidgets)
             echo "app: $app  widgets: $ext"
             [ -n "$app" ] && [ "$ext" = "$app.widgets" ] || { echo "::error::Widget bundle ID '$ext' is not '$app.widgets'"; exit 1; }
+            note=$(ids ScorelineNotifications)
+            [ "$note" = "$app.notifications" ] || { echo "::error::Notification bundle ID '$note' is not '$app.notifications'"; exit 1; }
           }
           check
           printf 'DEVELOPMENT_TEAM = ABCDE12345\nPRODUCT_BUNDLE_IDENTIFIER = com.example.scoreline\n' > Config/Local.xcconfig
