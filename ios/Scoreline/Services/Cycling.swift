@@ -175,9 +175,14 @@ enum CyclingService {
         // Stage articles (e.g. "2025 Tour de France, Stage 1 to Stage 11")
         let prefix = "\(year)_\(def.wiki.replacingOccurrences(of: " ", with: "_")),_Stage"
         let stageTitles = WikiHTML.links(in: html, containing: prefix).map { $0.replacingOccurrences(of: "_", with: " ") }
-        var stageHTML: [String] = []
-        for t in stageTitles {
-            if let h = try? await fetch(t, finished: finished, after: after) { stageHTML.append(h) }
+        // The stage articles side by side, kept in order.
+        let stageHTML = await withTaskGroup(of: (Int, String?).self) { group -> [String] in
+            for (i, t) in stageTitles.enumerated() {
+                group.addTask { (i, try? await fetch(t, finished: finished, after: after)) }
+            }
+            var pages = [String?](repeating: nil, count: stageTitles.count)
+            for await (i, html) in group { pages[i] = html }
+            return pages.compactMap { $0 }
         }
 
         return await Task.detached(priority: .userInitiated) {

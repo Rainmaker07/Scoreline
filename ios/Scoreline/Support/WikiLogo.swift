@@ -158,6 +158,8 @@ enum WikiLogo {
     static func eventLogo(english: String, germanQueries: [String]) async -> URL? {
         let key = english + "|" + germanQueries.joined(separator: "|")
         if let hit = cache[key] { return hit }
+        // Found in an earlier launch: no need to read the articles again for two weeks.
+        if let found = savedLogo(key) { cache[key] = found; return found }
         var url: URL?
         if !english.isEmpty, let u = articleURL(english, lang: "en"), let html = try? await HTTP.shared.text(u, maxAge: 86_400 * 14) {
             url = infoboxLogo(in: html, strict: true, title: english)
@@ -176,7 +178,31 @@ enum WikiLogo {
             }
         }
         cache[key] = url
+        if let url { saveLogo(url, for: key) }
         return url
+    }
+
+    private static let savedKey = "foundLogos"
+    private static let savedLock = NSLock()
+
+    private static func savedLogo(_ key: String) -> URL? {
+        savedLock.lock(); defer { savedLock.unlock() }
+        guard let entry = (UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]])?[key],
+              let at = entry["at"] as? Date, Date().timeIntervalSince(at) < 14 * 86_400,
+              let s = entry["url"] as? String else { return nil }
+        return URL(string: s)
+    }
+
+    private static func saveLogo(_ url: URL, for key: String) {
+        savedLock.lock(); defer { savedLock.unlock() }
+        var all = (UserDefaults.standard.dictionary(forKey: savedKey) as? [String: [String: Any]]) ?? [:]
+        all[key] = ["url": url.absoluteString, "at": Date()]
+        UserDefaults.standard.set(all, forKey: savedKey)
+    }
+
+    static func forgetSaved() {
+        UserDefaults.standard.removeObject(forKey: savedKey)
+        cache.removeAll()
     }
 
     /// Step-by-step report of the logo lookup (for the data checks).

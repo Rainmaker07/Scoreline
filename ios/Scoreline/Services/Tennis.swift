@@ -284,53 +284,95 @@ enum Tennis {
         var finals: Int
     }
 
-    /// One player's singles matches in a season, from the same ESPN season data as the calendar.
-    static func playerSeason(id: String, year: Int) async throws -> PlayerSeason {
+    // What a player page needs from the ~20 MB season file, read out once and kept for an hour.
+    private struct SeasonPlayer {
+        let id: String
+        let name: String
+        let flag: URL?
+        let won: Bool
+        let games: [Int]
+        let tiebreaks: [Int?]
+    }
+    private struct SeasonMatch {
+        let id: String
+        let round: String
+        let date: Date
+        let players: [SeasonPlayer]
+    }
+    private struct SeasonEvent {
+        let name: String
+        let tier: TennisTier
+        let matches: [SeasonMatch]
+    }
+    private static let eventCache = LockedCache<Int, (date: Date, events: [SeasonEvent])>()
+
+    private static func singlesEvents(_ year: Int) async throws -> [SeasonEvent] {
+        if let c = eventCache[year], Date().timeIntervalSince(c.date) < 3600 { return c.events }
         guard let url = URL(string: "\(ESPN.site)/tennis/atp/scoreboard?dates=\(year)") else { throw FetchError.parse("Bad URL") }
         let past = year < Calendar.current.component(.year, from: Date())
         let data = try await HTTP.shared.data(url, maxAge: past ? 86_400 * 60 : 43_200, permanent: past,
                                               notBefore: past ? HTTP.afterSeason(year) : nil)
-        return try await Task.detached(priority: .userInitiated) { () throws -> PlayerSeason in
+        let events = try await Task.detached(priority: .userInitiated) { () throws -> [SeasonEvent] in
             let d = try J(data: data)
+            var out: [SeasonEvent] = []
+            for e in d["events"].array {
+                guard let singles = e["groupings"].array.first(where: { $0["grouping"]["slug"].str == "mens-singles" }) else { continue }
+                var matches: [SeasonMatch] = []
+                for c in singles["competitions"].array where c["status"]["type"]["state"].str == "post" {
+                    let round = c["round"]["displayName"].str
+                    if round.lowercased().contains("qualif") { continue }
+                    let players: [SeasonPlayer] = c["competitors"].array.map { p in
+                        let lines = p["linescores"].array
+                        return SeasonPlayer(id: p["id"].str, name: p["athlete"]["displayName"].str,
+                                            flag: p["athlete"]["flag"]["href"].url, won: p["winner"].bool == true,
+                                            games: lines.map { Int($0["value"].int ?? 0) },
+                                            tiebreaks: lines.map { $0["tiebreak"].int })
+                    }
+                    matches.append(SeasonMatch(id: c["id"].str, round: round,
+                                               date: ESPNDate.parse(c["date"].string) ?? Date.distantPast, players: players))
+                }
+                out.append(SeasonEvent(name: Tennis.cleanName(e["name"].str),
+                                       tier: TennisTier.of(name: e["name"].str, major: e["major"].bool == true),
+                                       matches: matches))
+            }
+            return out
+        }.value
+        eventCache[year] = (Date(), events)
+        return events
+    }
+
+    /// One player's singles matches in a season, from the same ESPN season data as the calendar.
+    static func playerSeason(id: String, year: Int) async throws -> PlayerSeason {
+        let events = try await singlesEvents(year)
+        return await Task.detached(priority: .userInitiated) { () -> PlayerSeason in
             var matches: [PlayerMatch] = []
             var results: [(String, TennisTier, String, Date)] = []
             var titles: [String] = []
             var finals = 0
             let order = ["Round 1", "Round 2", "Round 3", "Round 4", "Quarterfinal", "Semifinal", "Final"]
-            for e in d["events"].array {
-                guard let singles = e["groupings"].array.first(where: { $0["grouping"]["slug"].str == "mens-singles" }) else { continue }
-                let name = Tennis.cleanName(e["name"].str)
-                let tier = TennisTier.of(name: e["name"].str, major: e["major"].bool == true)
+            for e in events {
                 var best = -1, bestRound = "", lastDate = Date.distantPast, wonFinal = false
-                for c in singles["competitions"].array where c["status"]["type"]["state"].str == "post" {
-                    let round = c["round"]["displayName"].str
-                    if round.lowercased().contains("qualif") { continue }
-                    let comps = c["competitors"].array
-                    guard let me = comps.first(where: { $0["id"].str == id }),
-                          let them = comps.first(where: { $0["id"].str != id }) else { continue }
-                    let date = ESPNDate.parse(c["date"].string) ?? Date.distantPast
-                    let mine = me["linescores"].array.map { Int($0["value"].double ?? 0) }
-                    let theirs = them["linescores"].array.map { Int($0["value"].double ?? 0) }
-                    let score = zip(mine, theirs).map { "\($0)-\($1)" }.joined(separator: " ")
-                    let won = me["winner"].bool == true
-                    let myTB = me["linescores"].array.map { $0["tiebreak"].int }
-                    let theirTB = them["linescores"].array.map { $0["tiebreak"].int }
-                    let sets = zip(mine, theirs).enumerated().map { i, g in
-                        SetScore(mine: g.0, theirs: g.1, tiebreak: (i < myTB.count ? myTB[i] : nil) ?? (i < theirTB.count ? theirTB[i] : nil))
+                for c in e.matches {
+                    guard let me = c.players.first(where: { $0.id == id }),
+                          let them = c.players.first(where: { $0.id != id }) else { continue }
+                    let score = zip(me.games, them.games).map { "\($0)-\($1)" }.joined(separator: " ")
+                    var sets: [SetScore] = []
+                    for (i, g) in zip(me.games, them.games).enumerated() {
+                        let mineTB = i < me.tiebreaks.count ? me.tiebreaks[i] : nil
+                        let theirTB = i < them.tiebreaks.count ? them.tiebreaks[i] : nil
+                        sets.append(SetScore(mine: g.0, theirs: g.1, tiebreak: mineTB ?? theirTB))
                     }
-                    matches.append(PlayerMatch(id: c["id"].str, date: date, tournament: name, tier: tier, round: round,
-                                               opponent: them["athlete"]["displayName"].str, won: won, score: score,
-                                               playerId: id, playerName: me["athlete"]["displayName"].str,
-                                               playerFlag: me["athlete"]["flag"]["href"].url,
-                                               opponentId: them["id"].str, opponentFlag: them["athlete"]["flag"]["href"].url,
-                                               sets: sets))
-                    let idx = order.firstIndex(of: round) ?? (round.contains("Round Robin") || round.contains("Group") ? 4 : 0)
-                    if idx >= best { best = idx; bestRound = round }
-                    if round == "Final" { finals += 1; if won { wonFinal = true; titles.append(name) } }
-                    lastDate = max(lastDate, date)
+                    matches.append(PlayerMatch(id: c.id, date: c.date, tournament: e.name, tier: e.tier, round: c.round,
+                                               opponent: them.name, won: me.won, score: score,
+                                               playerId: id, playerName: me.name, playerFlag: me.flag,
+                                               opponentId: them.id, opponentFlag: them.flag, sets: sets))
+                    let idx = order.firstIndex(of: c.round) ?? (c.round.contains("Round Robin") || c.round.contains("Group") ? 4 : 0)
+                    if idx >= best { best = idx; bestRound = c.round }
+                    if c.round == "Final" { finals += 1; if me.won { wonFinal = true; titles.append(e.name) } }
+                    lastDate = max(lastDate, c.date)
                 }
                 if best >= 0 {
-                    results.append((name, tier, wonFinal ? "Won" : bestRound, lastDate))
+                    results.append((e.name, e.tier, wonFinal ? "Won" : bestRound, lastDate))
                 }
             }
             matches.sort { $0.date > $1.date }

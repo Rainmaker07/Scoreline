@@ -384,6 +384,14 @@ enum DataChecks {
             guard APIFootball.hasKey else { return "no key on this device (cards hidden)" }
             return await APIFootball.quota()
         }
+        add("ESPN", "Tennis player season") {
+            let ranks = try await Tennis.rankings()
+            guard let top = ranks.first else { throw DataCheckFailure(message: "no rankings") }
+            var season = try await Tennis.playerSeason(id: top.playerId, year: dcYear)
+            if season.matches.isEmpty { season = try await Tennis.playerSeason(id: top.playerId, year: dcYear - 1) }
+            try dcExpect(!season.matches.isEmpty, "no matches for the number one")
+            return "\(season.matches.count) matches, \(season.titles.count) titles"
+        }
         add("ESPN", "Postponed games") {
             let off = statusInfo(J(["type": ["state": "post", "name": "STATUS_POSTPONED", "completed": false]] as [String: Any]), family: .baseball)
             try dcExpect(off.state == .pre && off.text == "Postponed", "postponed read as \(off.state.rawValue) \(off.text)")

@@ -146,19 +146,30 @@ enum F1 {
     /// The last six seasons of a driver or a team (Jolpica needs a season in the standings URL).
     private static func recentSeasons(driver: String? = nil, team: String? = nil) async -> [SeasonLine] {
         let year = Calendar.current.component(.year, from: Date())
-        var out: [SeasonLine] = []
-        for y in stride(from: year, through: year - 5, by: -1) {
-            let path: String
-            if let driver { path = "\(y)/drivers/\(driver)/driverStandings.json" } else { path = "\(y)/constructors/\(team ?? "")/constructorStandings.json" }
-            guard let d = try? await getRetrying(path, maxAge: y == year ? 1800 : 86_400 * 7) else { continue }
-            let list = d["MRData"]["StandingsTable"]["StandingsLists"][0]
-            let s = driver != nil ? list["DriverStandings"][0] : list["ConstructorStandings"][0]
-            guard let pos = s["position"].string else { continue }
-            let teams = s["Constructors"].array.map { $0["name"].str }.joined(separator: ", ")
-            out.append(SeasonLine(season: list["season"].str.isEmpty ? String(y) : list["season"].str, position: pos,
-                                  points: s["points"].str, wins: s["wins"].str, team: teams))
+        let years = (0..<6).map { year - $0 }
+        var found: [Int: SeasonLine] = [:]
+        // Two at a time: Jolpica limits the request rate.
+        for start in stride(from: 0, to: years.count, by: 2) {
+            await withTaskGroup(of: (Int, SeasonLine?).self) { group in
+                for y in years[start..<min(start + 2, years.count)] {
+                    group.addTask { (y, await seasonLine(y, current: y == year, driver: driver, team: team)) }
+                }
+                for await (y, line) in group { if let line { found[y] = line } }
+            }
         }
-        return out
+        return years.compactMap { found[$0] }
+    }
+
+    private static func seasonLine(_ y: Int, current: Bool, driver: String?, team: String?) async -> SeasonLine? {
+        let path: String
+        if let driver { path = "\(y)/drivers/\(driver)/driverStandings.json" } else { path = "\(y)/constructors/\(team ?? "")/constructorStandings.json" }
+        guard let d = try? await getRetrying(path, maxAge: current ? 1800 : 86_400 * 7) else { return nil }
+        let list = d["MRData"]["StandingsTable"]["StandingsLists"][0]
+        let s = driver != nil ? list["DriverStandings"][0] : list["ConstructorStandings"][0]
+        guard let pos = s["position"].string else { return nil }
+        let teams = s["Constructors"].array.map { $0["name"].str }.joined(separator: ", ")
+        return SeasonLine(season: list["season"].str.isEmpty ? String(y) : list["season"].str, position: pos,
+                          points: s["points"].str, wins: s["wins"].str, team: teams)
     }
 
     /// What a season request answers (for the data checks).
@@ -258,16 +269,19 @@ enum F1 {
     static func sessions(_ race: Race) async throws -> [Session] {
         let age: TimeInterval = race.isFinished ? 86_400 : 300
         let base = "\(race.season)/\(race.round)"
+        async let raceData = get("\(base)/results.json?limit=40", maxAge: age, notBefore: race.resultsSettled)
+        async let sprintData = get("\(base)/sprint.json?limit=40", maxAge: age, notBefore: race.resultsSettled)
+        async let qualifyingData = get("\(base)/qualifying.json?limit=40", maxAge: age, notBefore: race.resultsSettled)
         var out: [Session] = []
-        if let d = try? await get("\(base)/results.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
+        if let d = try? await raceData {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["Results"].array, timed: true)
             if !rows.isEmpty { out.append(Session(name: "Race", rows: rows)) }
         }
-        if let d = try? await get("\(base)/sprint.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
+        if let d = try? await sprintData {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["SprintResults"].array, timed: true)
             if !rows.isEmpty { out.append(Session(name: "Sprint", rows: rows)) }
         }
-        if let d = try? await get("\(base)/qualifying.json?limit=40", maxAge: age, notBefore: race.resultsSettled) {
+        if let d = try? await qualifyingData {
             let rows = resultRows(d["MRData"]["RaceTable"]["Races"][0]["QualifyingResults"].array, timed: false)
             if !rows.isEmpty { out.append(Session(name: "Qualifying", rows: rows)) }
         }

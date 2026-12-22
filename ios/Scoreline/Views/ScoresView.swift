@@ -202,6 +202,7 @@ struct TodaySection: View {
     var body: some View {
         Loader(id: "home-\(league.id)-\(refresh)",
                poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : 180 },
+               savedFirst: true,
                load: { try await GameFeed.load(league, tab: .today) }) { games in
             if !games.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -270,7 +271,13 @@ struct MyTeamsCard: View {
     var body: some View {
         Loader(id: "myteams-\(favorites.map(\.id).joined())-\(refresh)",
                poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 30 : 300 },
-               load: { await Self.load(favorites) }) { games in
+               savedFirst: true,
+               load: { () async throws -> [Game] in
+                   let games = await Self.load(favorites)
+                   // Nothing saved yet isn't the same as no games.
+                   if HTTP.savedOnly && games.isEmpty { throw FetchError.parse("Not saved yet") }
+                   return games
+               }) { games in
             if games.isEmpty {
                 MessageCard(text: "No recent or upcoming games for your teams.")
             } else {
@@ -304,7 +311,7 @@ struct MyTeamsCard: View {
             if league.provider == .bbl {
                 games = (try? await BBL.team(f.entityId).games) ?? []
             } else {
-                games = (try? await ESPN.team(league, id: f.entityId).games) ?? []
+                games = await ESPN.teamGames(league, id: f.entityId).games
             }
             let today = games.filter { Calendar.current.isDateInToday($0.date) }
             var pick = today

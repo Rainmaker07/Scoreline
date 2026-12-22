@@ -196,39 +196,20 @@ extension ESPN {
         return try await GameFeed.days(league, days)
     }
 
-    static func team(_ league: League, id: String) async throws -> TeamPage {
-        if league.provider == .openliga { return try await OpenLiga.team(league, id: id) }
-        guard let path = league.espn else { throw FetchError.parse("No ESPN path") }
+    /// Only a club's games (its schedules), without the table, roster and statistics of `team`.
+    static func teamGames(_ league: League, id: String) async -> (games: [Game], competitions: [League]) {
+        if league.provider == .openliga {
+            let all = (try? await OpenLiga.games(league)) ?? []
+            return (all.filter { $0.home.id == id || $0.away.id == id }, [league])
+        }
+        guard let path = league.espn else { return ([], [league]) }
         if league.family == .rugby {
-            let groups = try await standings(league, divisions: false)
-            let row = groups.flatMap(\.rows).first { $0.id == id }
-            let games = try await seasonGames(league).filter { $0.home.id == id || $0.away.id == id }
-            let form = games.filter { $0.state == .post }.suffix(5).map { g -> String in
-                let me = g.home.id == id ? g.home : g.away, them = g.home.id == id ? g.away : g.home
-                let a = Int(me.score ?? "") ?? 0, b = Int(them.score ?? "") ?? 0
-                return a > b ? "W" : a < b ? "L" : "D"
-            }
-            let s = row?.stats ?? [:]
-            let stats = [("Played", "gamesPlayed"), ("Won", "gamesWon"), ("Drawn", "gamesDrawn"), ("Lost", "gamesLost"),
-                         ("Points for", "pointsFor"), ("Points against", "pointsAgainst"), ("Tries for", "triesFor"),
-                         ("Bonus points", "bonusPoints"), ("League points", "points")]
-                .compactMap { pair in s[pair.1].map { InfoRow(label: pair.0, value: $0) } }
-            let squad = await RugbySquad.load(teamName: row?.name ?? "")
-            let extra = await RugbyStats.teamRows(league, teamId: id)
-            return TeamPage(league: league, id: id, name: row?.name ?? "", abbr: row?.abbr ?? "", logo: row?.logo,
-                            color: nil, record: s["overall"].map { _ in "\(s["gamesWon"] ?? "0")-\(s["gamesDrawn"] ?? "0")-\(s["gamesLost"] ?? "0")" },
-                            standing: s["rank"].map { "\(BBL.ordinal(Int($0) ?? 0)) in Premiership Rugby" },
-                            games: games, roster: squad, stats: stats + extra, injuries: [], form: form)
+            let all = (try? await seasonGames(league)) ?? []
+            return (all.filter { $0.home.id == id || $0.away.id == id }, [league])
         }
         let base = "\(site)/\(path)/teams/\(id)"
-        async let infoJ = HTTP.shared.json(URL(string: base)!, maxAge: 600)
         async let schedJ = HTTP.shared.json(URL(string: "\(base)/schedule")!, maxAge: 300)
-        async let rosterJ = HTTP.shared.json(URL(string: "\(base)/roster")!, maxAge: 3600)
-        // Regular season explicitly: in the off-season ESPN's default is the postseason.
-        async let teamStatsJ = HTTP.shared.json(URL(string: "\(base)/statistics?seasontype=2")!, maxAge: 3600)
-        let info = (try await infoJ)["team"]
         let events = (try? await schedJ)?["events"].array ?? []
-        let roster = (try? await rosterJ) ?? J(nil)
 
         var games = events.map { scheduleGame($0, league: league) }
         var competitions: [League] = [league]
@@ -270,6 +251,42 @@ extension ESPN {
         }
         var seen = Set<String>()
         games = games.filter { seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
+        return (games, competitions)
+    }
+
+    static func team(_ league: League, id: String) async throws -> TeamPage {
+        if league.provider == .openliga { return try await OpenLiga.team(league, id: id) }
+        guard let path = league.espn else { throw FetchError.parse("No ESPN path") }
+        if league.family == .rugby {
+            let groups = try await standings(league, divisions: false)
+            let row = groups.flatMap(\.rows).first { $0.id == id }
+            let games = try await seasonGames(league).filter { $0.home.id == id || $0.away.id == id }
+            let form = games.filter { $0.state == .post }.suffix(5).map { g -> String in
+                let me = g.home.id == id ? g.home : g.away, them = g.home.id == id ? g.away : g.home
+                let a = Int(me.score ?? "") ?? 0, b = Int(them.score ?? "") ?? 0
+                return a > b ? "W" : a < b ? "L" : "D"
+            }
+            let s = row?.stats ?? [:]
+            let stats = [("Played", "gamesPlayed"), ("Won", "gamesWon"), ("Drawn", "gamesDrawn"), ("Lost", "gamesLost"),
+                         ("Points for", "pointsFor"), ("Points against", "pointsAgainst"), ("Tries for", "triesFor"),
+                         ("Bonus points", "bonusPoints"), ("League points", "points")]
+                .compactMap { pair in s[pair.1].map { InfoRow(label: pair.0, value: $0) } }
+            let squad = await RugbySquad.load(teamName: row?.name ?? "")
+            let extra = await RugbyStats.teamRows(league, teamId: id)
+            return TeamPage(league: league, id: id, name: row?.name ?? "", abbr: row?.abbr ?? "", logo: row?.logo,
+                            color: nil, record: s["overall"].map { _ in "\(s["gamesWon"] ?? "0")-\(s["gamesDrawn"] ?? "0")-\(s["gamesLost"] ?? "0")" },
+                            standing: s["rank"].map { "\(BBL.ordinal(Int($0) ?? 0)) in Premiership Rugby" },
+                            games: games, roster: squad, stats: stats + extra, injuries: [], form: form)
+        }
+        let base = "\(site)/\(path)/teams/\(id)"
+        async let infoJ = HTTP.shared.json(URL(string: base)!, maxAge: 600)
+        async let schedule = teamGames(league, id: id)
+        async let rosterJ = HTTP.shared.json(URL(string: "\(base)/roster")!, maxAge: 3600)
+        // Regular season explicitly: in the off-season ESPN's default is the postseason.
+        async let teamStatsJ = HTTP.shared.json(URL(string: "\(base)/statistics?seasontype=2")!, maxAge: 3600)
+        let info = (try await infoJ)["team"]
+        let roster = (try? await rosterJ) ?? J(nil)
+        let (games, competitions) = await schedule
 
         var players: [RosterPlayer] = []
         var injuries: [InfoRow] = []

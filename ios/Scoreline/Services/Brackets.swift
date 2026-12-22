@@ -144,8 +144,15 @@ enum Brackets {
 
     static func football(_ league: League) async throws -> [BracketRound] {
         let rounds = try await ESPN.cupRounds(league).filter { isKnockout($0.label) || isThirdPlace($0.label) }
-        var perRound: [[Game]] = []
-        for r in rounds { perRound.append((try? await ESPN.cupGames(league, round: r)) ?? []) }
+        // All rounds at once.
+        var perRound = await withTaskGroup(of: (Int, [Game]).self) { group -> [[Game]] in
+            for (i, r) in rounds.enumerated() {
+                group.addTask { (i, (try? await ESPN.cupGames(league, round: r)) ?? []) }
+            }
+            var all = [[Game]](repeating: [], count: rounds.count)
+            for await (i, games) in group { all[i] = games }
+            return all
+        }
 
         if ["wc", "euro"].contains(league.id) {
             // One match per tie and ESPN's round windows overlap, so assign the games by order:

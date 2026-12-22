@@ -63,16 +63,20 @@ enum WikiHTML {
         return String(s[r])
     }
 
+    /// "&amp;" comes last, so "&amp;lt;" stays the text "&lt;".
+    private static let namedEntities: [(String, String)] = [
+        ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "),
+        ("&ndash;", "–"), ("&mdash;", "—"), ("&minus;", "−"), ("&prime;", "′"), ("&Prime;", "″"), ("&amp;", "&"),
+    ]
+    /// Built once: this runs for every table cell.
+    private static let reNumericEntity = regex(#"&#(x?)([0-9a-fA-F]+);"#)
+
     static func decodeEntities(_ s: String) -> String {
         guard s.contains("&") else { return s }
         var out = s
-        let named: [String: String] = [
-            "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'", "&apos;": "'",
-            "&nbsp;": " ", "&ndash;": "–", "&mdash;": "—", "&minus;": "−", "&prime;": "′", "&Prime;": "″",
-        ]
-        for (k, v) in named { out = out.replacingOccurrences(of: k, with: v) }
+        for (k, v) in namedEntities { out = out.replacingOccurrences(of: k, with: v) }
         // numeric entities
-        let re = regex(#"&#(x?)([0-9a-fA-F]+);"#)
+        let re = reNumericEntity
         var result = ""
         var last = out.startIndex
         for m in matches(re, in: out) {

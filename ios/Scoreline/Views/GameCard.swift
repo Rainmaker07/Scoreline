@@ -171,9 +171,11 @@ struct GameList: View {
 
     var body: some View {
         let cal = Calendar.current
+        // Sorted once per redraw (not again for every row).
+        let list = sortedGames
         VStack(spacing: 0) {
-            ForEach(Array(sortedGames.enumerated()), id: \.element.id) { i, g in
-                let newDay = i == 0 || !cal.isDate(g.date, inSameDayAs: sortedGames[i - 1].date)
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
+                let newDay = i == 0 || !cal.isDate(g.date, inSameDayAs: list[i - 1].date)
                 if showDayHeaders && newDay {
                     Text(Fmt.dayLong(g.date))
                         .font(.footnote.weight(.bold))
@@ -262,6 +264,7 @@ enum GameFeed {
             var next = 0
             let fetch: @Sendable (Date) async -> [Game]? = { d in
                 if let g = try? await ESPN.scoreboard(league, date: d) { return g }
+                if HTTP.savedOnly { return nil }
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 return try? await ESPN.scoreboard(league, date: d)
             }
@@ -281,6 +284,8 @@ enum GameFeed {
             return all.sorted { $0.date < $1.date }
         }
         if result.isEmpty && failures == dates.count && !dates.isEmpty { throw FetchError.status(503) }
+        // From saved data: all days or nothing, so a half list isn't shown as the whole one.
+        if failures > 0 && HTTP.savedOnly { throw FetchError.status(503) }
         return result
     }
 }
@@ -309,6 +314,7 @@ struct ScoresCard: View {
             Divider().overlay(Theme.separator)
             Loader(id: "\(league.id)-\(tab.rawValue)-\(refresh)",
                    poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : 180 },
+                   savedFirst: true,
                    load: { try await GameFeed.load(league, tab: tab) }) { games in
                 if games.isEmpty {
                     Text(emptyText)

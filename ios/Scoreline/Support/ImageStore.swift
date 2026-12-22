@@ -1,4 +1,5 @@
 import CryptoKit
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -87,7 +88,21 @@ final class ImageStore: @unchecked Sendable {
         }
     }
 
-    private func decode(_ data: Data) -> UIImage? {
+    /// Decodes no larger than needed: logos are shown small (320 px also covers Live Activities),
+    /// other pictures at most about a screen wide.
+    private func decode(_ data: Data, _ url: URL) -> UIImage? {
+        let s = url.absoluteString
+        let side = s.contains("/teamlogos/") || s.contains("/leaguelogos/") ? 320 : 1200
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: side,
+        ]
+        if let source = CGImageSourceCreateWithData(data as CFData, nil),
+           let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            return UIImage(cgImage: cg)
+        }
         guard let img = UIImage(data: data) else { return nil }
         return img.preparingForDisplay() ?? img
     }
@@ -106,7 +121,7 @@ final class ImageStore: @unchecked Sendable {
         let f = file(url)
         let attrs = try? FileManager.default.attributesOfItem(atPath: f.path)
         let age = (attrs?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
-        if let age, age < maxAge, let data = try? Data(contentsOf: f), let img = decode(data) {
+        if let age, age < maxAge, let data = try? Data(contentsOf: f), let img = decode(data, url) {
             store(img, url)
             return img
         }
@@ -121,7 +136,7 @@ final class ImageStore: @unchecked Sendable {
                     if (400..<500).contains(code) && code != 408 && code != 429 { markMissing(url, for: 60); break }
                     continue
                 }
-                guard let img = decode(data) else { markMissing(url); break }
+                guard let img = decode(data, url) else { markMissing(url); break }
                 try? data.write(to: f, options: .atomic)
                 store(img, url)
                 return img
@@ -130,7 +145,7 @@ final class ImageStore: @unchecked Sendable {
             }
         }
         // Offline: an expired copy is better than nothing.
-        if let data = try? Data(contentsOf: f), let img = decode(data) {
+        if let data = try? Data(contentsOf: f), let img = decode(data, url) {
             store(img, url)
             return img
         }

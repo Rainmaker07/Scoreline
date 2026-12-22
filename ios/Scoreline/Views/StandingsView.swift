@@ -294,6 +294,7 @@ struct StandingsSection: View {
             }
             Loader(id: "\(league.id)-standings-\(divisions)-\(refresh)",
                    poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
+                   savedFirst: true,
                    load: { () async throws -> StandingsData in
                        let groups: [StandingGroup]
                        if league.provider == .bbl { groups = try await BBL.standings() }

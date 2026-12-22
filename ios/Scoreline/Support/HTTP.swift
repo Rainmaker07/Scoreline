@@ -26,6 +26,10 @@ enum FetchError: LocalizedError {
 actor HTTP {
     static let shared = HTTP()
 
+    /// Set while a page first shows what is already saved: any stored copy counts, however old,
+    /// and nothing is downloaded (see `Loader.savedFirst`).
+    @TaskLocal static var savedOnly = false
+
     private let session: URLSession
     private var memory: [String: (date: Date, data: Data)] = [:]
     private var memoryBytes = 0
@@ -68,6 +72,25 @@ actor HTTP {
         return best
     }
 
+    /// Reads a file off the actor, so a slow disk doesn't hold up every other request.
+    private nonisolated func read(_ file: URL) async -> Data? { try? Data(contentsOf: file) }
+
+    /// Deletes downloads nobody has asked for in two months. (Finished events in
+    /// Application Support are kept.)
+    nonisolated func prune() {
+        let fm = FileManager.default
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let cutoff = Date().addingTimeInterval(-60 * 86_400)
+        for name in ["http", "images"] {
+            let dir = caches.appendingPathComponent(name, isDirectory: true)
+            for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+                if let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, d < cutoff {
+                    try? fm.removeItem(at: f)
+                }
+            }
+        }
+    }
+
     /// Keeps recent responses in memory, at most ~48 MB: the oldest go first.
     private func remember(_ k: String, _ data: Data, date: Date) {
         if let old = memory[k] { memoryBytes -= old.data.count }
@@ -83,11 +106,16 @@ actor HTTP {
 
     func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:], notBefore: Date? = nil) async throws -> Data {
         let k = key(url)
+        if HTTP.savedOnly {
+            if let hit = memory[k] { return hit.data }
+            if let disk = diskFile(k), let d = await read(disk.file) { return d }
+            throw FetchError.parse("Not saved yet")
+        }
         // Never later than a minute ago, so an end time still ahead can't force a download every call.
         let floor = notBefore.map { min($0, Date().addingTimeInterval(-60)) } ?? .distantPast
         if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge, hit.date >= floor { return hit.data }
         let disk = diskFile(k)
-        if let disk, Date().timeIntervalSince(disk.date) < maxAge, disk.date >= floor, let d = try? Data(contentsOf: disk.file) {
+        if let disk, Date().timeIntervalSince(disk.date) < maxAge, disk.date >= floor, let d = await read(disk.file) {
             remember(k, d, date: disk.date)
             return d
         }
@@ -120,7 +148,7 @@ actor HTTP {
             try? data.write(to: dir.appendingPathComponent(k), options: .atomic)
             return data
         } catch {
-            if let fallback, let old = try? Data(contentsOf: fallback) { return old } // offline fallback
+            if let fallback, let old = await read(fallback) { return old } // offline fallback
             throw error
         }
     }

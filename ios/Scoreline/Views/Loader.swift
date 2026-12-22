@@ -13,11 +13,23 @@ func gamePoll(_ state: GameState, start: Date, live: TimeInterval) -> TimeInterv
     }
 }
 
+private struct PollingPausedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var pollingPaused: Bool {
+        get { self[PollingPausedKey.self] }
+        set { self[PollingPausedKey.self] = newValue }
+    }
+}
+
 /// Loads a value when `id` changes, optionally re-polling on an interval that
 /// depends on the last result (e.g. faster while a game is live).
 struct Loader<T, Content: View>: View {
     let id: String
     var poll: (T) -> TimeInterval? = { _ in nil }
+    /// Show what is saved on the phone at once, then load. Only for loads that go through `HTTP`
+    /// and keep no cache of their own.
+    var savedFirst = false
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
 
@@ -25,6 +37,8 @@ struct Loader<T, Content: View>: View {
     @State private var failure: String?
     @State private var loadedID: String?
     @Environment(\.scenePhase) private var scenePhase
+    /// True while the page is out of sight: it stops polling.
+    @Environment(\.pollingPaused) private var paused
     @State private var wasAway = false
     /// Counts returns from the background: each one loads again.
     @State private var returns = 0
@@ -46,11 +60,17 @@ struct Loader<T, Content: View>: View {
             if phase == .background { wasAway = true }
             if phase == .active && wasAway { wasAway = false; returns += 1 }
         }
-        .task(id: "\(id)#\(returns)") {
+        .task(id: "\(id)#\(returns)#\(paused)") {
+            if paused && loadedID == id { return }
             if loadedID != id {
                 // Show the last result for this page at once, then refresh it.
                 value = LoaderMemory.get(id) as? T
                 failure = nil
+                if value == nil && savedFirst,
+                   let saved = try? await HTTP.$savedOnly.withValue(true, operation: { try await load() }) {
+                    if Task.isCancelled { return }
+                    value = saved
+                }
             }
             while !Task.isCancelled {
                 do {
@@ -60,7 +80,7 @@ struct Loader<T, Content: View>: View {
                     LoaderMemory.set(id, v)
                     failure = nil
                     loadedID = id
-                    guard let next = poll(v) else { return }
+                    guard !paused, let next = poll(v) else { return }
                     try await Task.sleep(nanoseconds: UInt64(next * 1_000_000_000))
                 } catch {
                     if Task.isCancelled { return }

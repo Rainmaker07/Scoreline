@@ -61,6 +61,7 @@ struct RootView: View {
         .task {
             if CrashLog.hasUnseen { showCrashBanner = true }
             await AppExpiry.reschedule()
+            Task.detached(priority: .background) { HTTP.shared.prune() }
             CrashLog.crumb("Launch, league \(selected)")
             // Launch options used by the GitHub build (see ScreenshotMode).
             let d = UserDefaults.standard
@@ -114,6 +115,8 @@ struct RootView: View {
                 }
                 .scrollIndicators(.hidden)
                 .refreshable { refresh += 1 }
+                // Behind the News tab or a match sheet the page stops polling.
+                .environment(\.pollingPaused, mainTab != 0 || openGame != nil)
                 .background(PageBackground(color: league?.color ?? "1c2a4a"))
 
                 if menuOpen {
@@ -593,6 +596,7 @@ struct SettingsView: View {
                             await HTTP.shared.clearAll()
                             ImageStore.shared.clear()
                             LoaderMemory.clear()
+                            WikiLogo.forgetSaved()
                             URLCache.shared.removeAllCachedResponses()
                             cleared = true
                         }

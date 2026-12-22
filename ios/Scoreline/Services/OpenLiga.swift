@@ -82,8 +82,16 @@ enum OpenLiga {
                     home: home, away: away, note: m["group"]["groupName"].string, broadcast: nil, scorers: scorers)
     }
 
+    /// The whole season (380 matches) read out once, then reused for a few seconds: a list of days
+    /// asks for it once per day.
+    private static let seasonCache = LockedCache<String, (date: Date, games: [Game])>()
+
     static func games(_ league: League) async throws -> [Game] {
-        try await matches(league).map { game($0, league: league) }.sorted { $0.date < $1.date }
+        if let c = seasonCache[league.id], Date().timeIntervalSince(c.date) < 20 { return c.games }
+        let games = try await matches(league).map { game($0, league: league) }.sorted { $0.date < $1.date }
+        // Not while showing saved data: that copy may be old.
+        if !HTTP.savedOnly { seasonCache[league.id] = (Date(), games) }
+        return games
     }
 
     static func games(_ league: League, on date: Date) async throws -> [Game] {
