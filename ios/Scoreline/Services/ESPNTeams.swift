@@ -84,7 +84,6 @@ struct PlayerPage {
 // MARK: - ESPN teams / athletes
 
 extension ESPN {
-    static let common = "https://site.web.api.espn.com/apis/common/v3/sports"
 
     /// Games across a date range (used for "Upcoming").
     static func scoreboard(_ league: League, from: Date, to: Date) async throws -> [Game] {

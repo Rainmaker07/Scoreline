@@ -112,7 +112,11 @@ final class ImageStore: @unchecked Sendable {
             return UIImage(cgImage: cg)
         }
         guard let img = UIImage(data: data) else { return nil }
+        #if os(watchOS)
+        return img
+        #else
         return img.preparingForDisplay() ?? img
+        #endif
     }
 
     private func store(_ img: UIImage, _ url: URL) {

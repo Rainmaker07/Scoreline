@@ -142,6 +142,7 @@ enum ESPN {
     static let site = "https://site.api.espn.com/apis/site/v2/sports"
     static let siteV3 = "https://site.api.espn.com/apis/site/v3/sports"
     static let core = "https://site.api.espn.com/apis/v2/sports"
+    static let common = "https://site.web.api.espn.com/apis/common/v3/sports"
 
     /// ESPN logo, or the club's logo from Wikipedia when ESPN has none (e.g. Bristol Bears).
     static func teamLogo(_ t: J) -> URL? {
