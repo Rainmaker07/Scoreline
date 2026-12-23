@@ -18,6 +18,11 @@ struct F1RacePage: View {
                     Text("\(Fmt.day(race.date)) · \(Fmt.time(race.date))").font(.subheadline.weight(.semibold))
                 }
                 .padding(.top, 8)
+                if let lat = race.latitude, let lon = race.longitude, !race.isFinished,
+                   race.date.timeIntervalSinceNow < 10 * 86400 {
+                    WeatherCard(place: .point(lat, lon), start: race.date, live: race.isLive,
+                                label: "at race start", spacing: 12)
+                }
                 if race.isFinished { F1PostRace(race: race) } else { F1Weekend(race: race) }
             }
             .padding(.horizontal, 16)

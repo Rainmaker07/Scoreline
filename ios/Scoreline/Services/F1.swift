@@ -23,6 +23,8 @@ enum F1 {
         var schedule: [ScheduleItem] = []
         var circuitId = ""
         var circuitWiki = ""
+        var latitude: Double? = nil
+        var longitude: Double? = nil
         var isFinished: Bool { date.addingTimeInterval(3 * 3600) < Date() }
         /// For cached results: a copy saved before this may be from during the race.
         var resultsSettled: Date? { isFinished ? date.addingTimeInterval(4 * 3600) : nil }
@@ -230,6 +232,8 @@ enum F1 {
                         schedule: items.sorted { $0.date < $1.date })
         race.circuitId = r["Circuit"]["circuitId"].str
         race.circuitWiki = wikiTitle(r["Circuit"]["url"].str)
+        race.latitude = Double(loc["lat"].str)
+        race.longitude = Double(loc["long"].str)
         return race
     }
 

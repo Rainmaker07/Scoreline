@@ -145,6 +145,19 @@ enum DataChecks {
             try dcExpect(!d.ratings.isEmpty, "no ratings")
             return "\(g.home.abbr) v \(g.away.abbr): xG \(String(format: "%.2f-%.2f", d.xg?.home ?? 0, d.xg?.away ?? 0)), \(d.shots.count) shots"
         }
+        add("Weather", "Venues and forecast") {
+            let races = try await F1.races()
+            try dcExpect(races.allSatisfy { $0.latitude != nil && $0.longitude != nil }, "F1 circuit without coordinates")
+            #if targetEnvironment(simulator)
+            // Neither needs to work in the unsigned simulator build.
+            let town = try? await VenueWeather.location(.town("Birmingham, England"))
+            let found = town.map { String(format: "%.1f, %.1f", $0.coordinate.latitude, $0.coordinate.longitude) }
+            return "\(races.count) circuits; town lookup \(found ?? "failed"); forecast not tested in the simulator"
+            #else
+            let f = try await VenueWeather.forecast(.town("Berlin, Germany"), at: Date(), maxAge: 0)
+            return "\(races.count) circuits; Berlin now \(Int(f.temperature.rounded()))°, \(f.condition)"
+            #endif
+        }
         add("ESPN", "Team page") {
             let l = dcLeague("nba")
             guard let row = try await ESPN.standings(l, divisions: false).flatMap(\.rows).first else {

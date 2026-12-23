@@ -39,6 +39,12 @@ struct GameDetailView: View {
     }
 }
 
+/// Weather is shown while a game runs, and before it once the forecast reaches the start.
+private func showsWeather(_ g: Game) -> Bool {
+    if g.state == .live { return true }
+    return g.state == .pre && !g.isCalledOff && g.date.timeIntervalSinceNow < 10 * 86400
+}
+
 /// Header shared by ESPN and BBL games: logos, one-line scores, status.
 struct GameHero: View {
     let game: Game
@@ -224,6 +230,10 @@ private struct GameDetailContent: View {
             GameHero(game: g, left: left, right: right, note: seriesNote,
                      embedded: embedded, dismiss: dismiss)
             Group {
+                if let place = WeatherPlace.espn(league, summary: summary), showsWeather(g) {
+                    WeatherCard(place: place, start: g.date, live: g.state == .live,
+                                label: league.family == .baseball ? "at first pitch" : "at kick-off")
+                }
                 DetailTabs(tabs: tabs, selection: Binding(get: { current }, set: { tab = $0 }))
                 switch current {
                 case .preview:
@@ -1509,6 +1519,10 @@ private struct OpenLigaGameDetail: View {
         let left = game.home, right = game.away
         VStack(spacing: 14) {
             GameHero(game: game, left: left, right: right, note: game.note, embedded: embedded, dismiss: dismiss)
+            if let place = WeatherPlace.thirdLiga(home: left.name), showsWeather(game) {
+                WeatherCard(place: place, start: game.date, live: game.state == .live, label: "at kick-off")
+                    .padding(.horizontal, 16)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Goals")
                 if game.scorers.isEmpty {
