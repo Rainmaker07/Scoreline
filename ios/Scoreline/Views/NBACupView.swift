@@ -103,17 +103,16 @@ private struct CupGroupTable: View {
     private let cols: [(String, String, CGFloat)] = [("wins", "W", 26), ("losses", "L", 26), ("pointsFor", "PF", 40),
                                                      ("pointsAgainst", "PA", 40), ("differential", "PD", 40)]
 
-    /// Provisional labels until the group stage is over; then qualified teams are Group Winner / Wild Card, the rest eliminated.
+    /// Nothing until every group game is played; then a = group winner, w = wild card, e = eliminated.
     private func zoneFor(index i: Int, id: String) -> Zone? {
-        if final {
-            if qualified.contains(id) {
-                return i == 0 ? Zone(label: "Group Winner", color: Color(hex: "30d158")) : Zone(label: "Wild Card", color: Color(hex: "64d2ff"))
-            }
-            return Zone(label: "Eliminated", color: Color(hex: "ff453a"))
-        }
-        if i == 0 { return Zone(label: "Leading", color: Color(hex: "30d158")) }
-        return qualified.contains(id) ? Zone(label: "Wild Card race", color: Color(hex: "64d2ff")) : nil
+        guard final else { return nil }
+        if !qualified.contains(id) { return Self.eliminated }
+        return i == 0 ? Self.winner : Self.wildCard
     }
+
+    private static let winner = Zone(label: "a", color: Color(hex: "30d158"))
+    private static let wildCard = Zone(label: "w", color: Color(hex: "64d2ff"))
+    private static let eliminated = Zone(label: "e", color: Color(hex: "ff453a"))
 
     var body: some View {
         let favs = store.favoriteTeamIds("nba")
@@ -128,7 +127,6 @@ private struct CupGroupTable: View {
             .foregroundStyle(Theme.secondary)
             .padding(.bottom, 6)
             ForEach(Array(group.rows.enumerated()), id: \.element.id) { i, r in
-                // Provisional labels until every group game has been played.
                 let zone: Zone? = zoneFor(index: i, id: r.id)
                 if i > 0 { Divider().overlay(Theme.separator) }
                 NavigationLink(value: Route.team(leagueId: "nba", teamId: r.id)) {
@@ -141,7 +139,7 @@ private struct CupGroupTable: View {
                         HStack(spacing: 6) {
                             LogoView(url: r.logo, fallback: r.abbr, size: 20)
                             Text(r.abbr).font(.system(size: 14, weight: .semibold))
-                            if let zone { Text(zone.label.uppercased()).font(.system(size: 8, weight: .bold)).foregroundStyle(zone.color) }
+                            if let zone { Text(zone.label).font(.system(size: 11, weight: .bold)).foregroundStyle(zone.color) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         ForEach(cols, id: \.0) { c in
@@ -165,8 +163,24 @@ private struct CupGroupTable: View {
                     }
                 }
             }
+            if final {
+                HStack(spacing: 12) {
+                    key(Self.winner, "Group winner")
+                    key(Self.wildCard, "Wild card")
+                    key(Self.eliminated, "Eliminated")
+                }
+                .font(.caption2)
+                .padding(.top, 8)
+            }
         }
         .card()
+    }
+
+    private func key(_ zone: Zone, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            Text(zone.label).fontWeight(.bold).foregroundStyle(zone.color)
+            Text(text).foregroundStyle(Theme.secondary)
+        }
     }
 }
 
