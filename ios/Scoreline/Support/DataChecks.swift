@@ -553,8 +553,8 @@ enum DataChecks {
             let riders = RosterCard.riders(roster)
             let born = riders.filter { $0.born != nil }.count
             let sample: String = roster.rows.prefix(2).map { $0.joined(separator: "/") }.joined(separator: " | ")
-            try dcExpect(riders.count >= 15 && born >= 15, "\(team): \(riders.count) riders, \(born) birthdays from: \(sample)")
-            return "\(team): \(riders.count) riders, \(born) birthdays"
+            try dcExpect(riders.count >= 20 && born >= 20, "\(team): \(riders.count) riders, \(born) birthdays from: \(sample)")
+            return "\(team): \(riders.count) riders, \(born) birthdays, wins from \(t.winsYear.map { String($0) } ?? "-")"
         }
 
         // MARK: Diagnostics (always pass; the detail shows what the sources contain)
@@ -729,7 +729,9 @@ enum DataChecks {
                 let p = try? await CyclingPeople.team(n)
                 let ok = s != nil && p?.image != nil && p?.roster != nil && p?.wins != nil
                 if !ok { bad += 1 }
-                out.append("\(ok ? "OK" : "MISSING") \(n) -> '\(title)' logo=\(p?.image?.absoluteString.removingPercentEncoding?.components(separatedBy: "/").last ?? "-") roster=\(p?.roster != nil) wins=\(p?.wins != nil)" + (ok ? "" : " [\(p?.trace ?? "")]"))
+                let count: Int = p?.roster.map { RosterCard.riders($0).count } ?? 0
+                let squad: String = "riders=\(count) winsYear=\(p?.winsYear ?? 0)"
+                out.append("\(ok ? "OK" : "MISSING") \(n) -> '\(title)' \(squad) logo=\(p?.image?.absoluteString.removingPercentEncoding?.components(separatedBy: "/").last ?? "-") roster=\(p?.roster != nil) wins=\(p?.wins != nil)" + (ok ? "" : " [\(p?.trace ?? "")]"))
             }
             out.insert("\(names.count - bad) of \(names.count) complete", at: 0)
             return out.joined(separator: " || ")

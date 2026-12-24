@@ -154,7 +154,7 @@ struct CyclingTeamView: View {
                     VStack(spacing: 14) {
                         InfoList(title: "Team", rows: t.info)
                         if let roster = t.roster { RosterCard(table: roster) }
-                        if let wins = t.wins { WikiTableCard(table: WikiTable(caption: "Season wins", rows: wins.rows)) }
+                        if let wins = t.wins { WikiTableCard(table: WikiTable(caption: t.winsYear.map { "Season wins \($0)" } ?? "Season wins", rows: wins.rows)) }
                         if t.roster == nil && t.wins == nil && t.info.isEmpty {
                             MessageCard(text: "No team details found on Wikipedia for \(name).")
                         }

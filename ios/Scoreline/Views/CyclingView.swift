@@ -76,6 +76,7 @@ struct CyclingTeamsView: View {
         let team: CyclingTeams.Team
         let logo: URL?
         let wins: Int?
+        let winsYear: Int?
     }
 
     var body: some View {
@@ -90,7 +91,7 @@ struct CyclingTeamsView: View {
                         let t = teams[next]
                         group.addTask {
                             let p = try? await CyclingPeople.team(t.name)
-                            return Row(team: t, logo: p?.image, wins: p?.wins.map { max(0, $0.rows.count - 1) })
+                            return Row(team: t, logo: p?.image, wins: p?.wins.map { max(0, $0.rows.count - 1) }, winsYear: p?.winsYear)
                         }
                         next += 1
                     }
@@ -100,7 +101,7 @@ struct CyclingTeamsView: View {
                             let t = teams[next]
                             group.addTask {
                                 let p = try? await CyclingPeople.team(t.name)
-                                return Row(team: t, logo: p?.image, wins: p?.wins.map { max(0, $0.rows.count - 1) })
+                                return Row(team: t, logo: p?.image, wins: p?.wins.map { max(0, $0.rows.count - 1) }, winsYear: p?.winsYear)
                             }
                             next += 1
                         }
@@ -122,7 +123,7 @@ struct CyclingTeamsView: View {
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 ForEach(rows) { r in
-                    NavigationLink(value: Route.cyclingTeam(r.team.name)) { TeamTile(name: r.team.name, country: r.team.country, logo: r.logo, wins: r.wins) }
+                    NavigationLink(value: Route.cyclingTeam(r.team.name)) { TeamTile(name: r.team.name, country: r.team.country, logo: r.logo, wins: r.wins, winsYear: r.winsYear) }
                         .buttonStyle(.plain)
                 }
             }
@@ -136,6 +137,7 @@ private struct TeamTile: View {
     let country: String?
     let logo: URL?
     let wins: Int?
+    let winsYear: Int?
     @State private var tint: String?
 
     var body: some View {
@@ -147,7 +149,7 @@ private struct TeamTile: View {
                 if let wins {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text("\(wins)").font(.score(28))
-                        Text(wins == 1 ? "win" : "wins").font(.caption2).foregroundStyle(.white.opacity(0.75))
+                        Text(winsLabel(wins)).font(.caption2).foregroundStyle(.white.opacity(0.75))
                     }
                 }
             }
@@ -161,6 +163,13 @@ private struct TeamTile: View {
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
         .task(id: logo) { if RaceColors.team(name) == nil, let logo { tint = await LogoTint.hex(logo) } }
+    }
+
+    /// "wins", or "wins 2025" when Wikipedia has no list for this season yet.
+    private func winsLabel(_ n: Int) -> String {
+        let word = n == 1 ? "win" : "wins"
+        guard let winsYear, winsYear != Calendar.current.component(.year, from: Date()) else { return word }
+        return "\(word) \(winsYear)"
     }
 }
 

@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.1.1, build 56)
+## Where things stand (version 2.1.2, build 57)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -116,7 +116,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.0.1: `CupGroupTable` marks teams only when the group stage is done (a/w/e in green/blue/red plus a key); no bar or label before that (the user's choice).
 2.0.2: weather through WeatherKit (`Services/VenueWeather.swift`, `Views/WeatherCard.swift`, iOS app only; entitlement `com.apple.developer.weatherkit`, and WeatherKit must be ticked on the App ID under both Capabilities and App Services). ESPN venue city (soccer, rugby, MLB; `indoor` skips it), a town list for the 3. Liga, Jolpica coordinates for F1. The forecast cannot run in CI: unverified until seen on a phone.
 2.1: darts deleted completely (league, family, provider, views, service, checks; notes above are history). Cycling redesign: `Services/CyclingHub.swift` (top card data), `Views/CyclingHome.swift` (`CyclingView`, `RaceHero`, `TourPoster`, `CyclingSeasonView`, `SeasonProfile`, `CyclingRankingsView`), `Views/CyclingRaceViews.swift` (`RaceView`, `EditionBody`), `Views/CyclingDesign.swift` (`RaceColors` hand-set race/team colours, else `LogoTint`; `RiderAvatar`, `PodiumView`, `StageBars`, `TerrainView` (stage type only, not a real profile), `CyclingTrophies` parsed from the Wikipedia major wins, `\.scrollPageTo`). The Grand Tour poster can't be seen until May. 2.1 verified in CI (109/109) and uploaded to TestFlight.
-2.1.1: `CachedImage` sets its state when another view finished the same download between drawing and `.task` (that left logos as empty circles at random); `RosterCard`; `PreparedLogo.darkParts`.
+2.1.1: `CachedImage` sets its state when another view finished the same download between drawing and `.task` (that left logos as empty circles at random); `RosterCard`; `PreparedLogo.darkParts`. CI 108/109 (F1 team results empty, Jolpica), TestFlight OK.
+2.1.2: `CyclingPeople.roster(in:)` joins the two half tables and prefers the team's own article (current squad); season articles for 2026 often don't exist, so wins carry `winsYear`.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

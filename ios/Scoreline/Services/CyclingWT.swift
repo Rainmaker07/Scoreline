@@ -138,12 +138,21 @@ struct CyclingTeamProfile {
     let info: [InfoRow]
     let roster: WikiTable?
     let wins: WikiTable?
+    /// The season the wins are from (last season's when this one has no article).
+    let winsYear: Int?
     let extract: String?
     /// What was looked up (for the data checks).
     var trace: String = ""
 }
 
 enum CyclingPeople {
+    /// The squad of an article. Wikipedia sets it in two tables side by side: both are joined.
+    static func roster(in tables: [WikiTable]) -> WikiTable? {
+        let parts = tables.filter { $0.column("rider") != nil && ($0.column("born") != nil || $0.column("date of birth") != nil) }
+        guard let first = parts.first, let header = first.rows.first else { return nil }
+        return WikiTable(caption: first.caption, rows: [header] + parts.flatMap { $0.rows.dropFirst() })
+    }
+
     static func rider(_ name: String) async throws -> RiderProfile {
         guard let url = CyclingService.wikiURL(name) else { throw FetchError.parse("Bad name") }
         let html = try await HTTP.shared.text(url, maxAge: 86_400 * 3)
@@ -297,6 +306,7 @@ enum CyclingPeople {
         var info: [InfoRow] = []
         var logo: URL?
         var trace: [String] = ["article '\(title)'"]
+        var roster: WikiTable?
         if let url = CyclingService.wikiURL(title), let html = try? await HTTP.shared.text(url, maxAge: 86_400 * 3) {
             // Only real logos (some articles lead with a team photo or the jersey).
             // The infobox's logo-named image; never a jersey, kit or team photo.
@@ -305,7 +315,10 @@ enum CyclingPeople {
                 return ["jersey", "maillot", "kit", "trikot", "team_photo", "squad"].contains(where: { n.contains($0) }) ? nil : u
             }
             trace.append("images " + WikiLogo.infoboxImages(in: html).prefix(4).joined(separator: ",") + " {\(WikiLogo.imageDebug(in: html))}")
-            let box = WikiHTML.tables(in: html).first { $0.rows.contains { ["UCI code", "Registered", "Founded"].contains($0.first ?? "") } }
+            let tables = WikiHTML.tables(in: html)
+            roster = Self.roster(in: tables)
+            trace.append("article roster \(roster.map { $0.rows.count - 1 } ?? 0) rows")
+            let box = tables.first { $0.rows.contains { ["UCI code", "Registered", "Founded"].contains($0.first ?? "") } }
             for r in box?.rows ?? [] where r.count >= 2 && r[0] != r[1] && !r[0].isEmpty {
                 if ["UCI code", "Registered", "Founded", "Discipline", "Status", "Bicycles", "General manager", "Team manager(s)", "Team manager", "Based"].contains(r[0]) {
                     info.append(InfoRow(label: r[0], value: r[1]))
@@ -314,8 +327,8 @@ enum CyclingPeople {
         } else {
             trace.append("article not loaded")
         }
-        var roster: WikiTable?
         var wins: WikiTable?
+        var winsYear: Int?
         // Season articles: "2026 Lidl–Trek season", sometimes with the suffix or an older name.
         var names: [String] = []
         for n in [plain(title), title, plain(name), name] + (teamAlternatives[name] ?? []).flatMap({ [plain($0), $0] })
@@ -325,7 +338,7 @@ enum CyclingPeople {
                 guard let url = CyclingService.wikiURL("\(y) \(n) season") else { continue }
                 guard let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { trace.append("'\(y) \(n) season': no article"); continue }
                 let tables = WikiHTML.tables(in: html)
-                let r = tables.first { $0.column("rider") != nil && ($0.column("born") != nil || $0.column("date of birth") != nil) }
+                let r = Self.roster(in: tables)
                     ?? tables.first { $0.column("rider") != nil && ($0.column("age") != nil || $0.column("nationality") != nil) }
                 let w = tables.first { $0.column("race") != nil && $0.column("rider") != nil && $0.column("date") != nil }
                 trace.append("'\(y) \(n) season': \(tables.count) tables, roster \(r != nil), wins \(w != nil)")
@@ -333,13 +346,15 @@ enum CyclingPeople {
                     trace.append("heads " + tables.prefix(5).map { ($0.rows.first ?? []).prefix(4).joined(separator: "/") }.joined(separator: " | "))
                     continue
                 }
-                roster = r
+                // The team's own article has the current squad; a season article may be last year's.
+                if roster == nil { roster = r }
                 wins = w
+                if w != nil { winsYear = y }
                 break search
             }
         }
         // Season article found by Wikipedia's search when none of the guessed names exists.
-        if roster == nil && wins == nil {
+        if wins == nil {
             for y in [year, year - 1] {
                 guard let q = "\(y) \(plain(name)) season".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                       let surl = URL(string: "https://en.wikipedia.org/w/rest.php/v1/search/page?q=\(q)&limit=6"),
@@ -351,11 +366,13 @@ enum CyclingPeople {
                 for t in titles.prefix(2) {
                     guard let url = CyclingService.wikiURL(t), let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { continue }
                     let tables = WikiHTML.tables(in: html)
-                    roster = tables.first { $0.column("rider") != nil && ($0.column("born") != nil || $0.column("date of birth") != nil || $0.column("age") != nil || $0.column("nationality") != nil) }
+                    if roster == nil {
+                        roster = Self.roster(in: tables) ?? tables.first { $0.column("rider") != nil && ($0.column("age") != nil || $0.column("nationality") != nil) }
+                    }
                     wins = tables.first { $0.column("race") != nil && $0.column("rider") != nil && $0.column("date") != nil }
-                    if roster != nil || wins != nil { trace.append("found '\(t)'"); break }
+                    if wins != nil { winsYear = y; trace.append("found '\(t)'"); break }
                 }
-                if roster != nil || wins != nil { break }
+                if wins != nil { break }
             }
         }
         // A current logo from Commons where Wikidata's is an old sponsor's.
@@ -377,7 +394,7 @@ enum CyclingPeople {
             trace.append("commons search \(u.lastPathComponent)")
             logo = u
         }
-        return CyclingTeamProfile(name: plain(title), image: logo, info: info, roster: roster, wins: wins,
+        return CyclingTeamProfile(name: plain(title), image: logo, info: info, roster: roster, wins: wins, winsYear: winsYear,
                                   extract: summary?.extract, trace: trace.joined(separator: "; "))
     }
 }
