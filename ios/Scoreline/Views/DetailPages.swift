@@ -1000,7 +1000,7 @@ struct RiderView: View {
         ScrollView {
             Loader(id: "rider-\(name)", load: { await Wiki.summary(name) }) { w in
                 VStack(spacing: 14) {
-                    DetailHeader(image: w?.image, isLogo: false, title: w?.title ?? name, subtitle: w?.description, color: "5a4a00",
+                    DetailHeader(image: w?.image, isLogo: false, title: w?.title ?? name, subtitle: w?.description, color: "123a6b",
                                  customPhoto: .rider, customName: name,
                                  trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .rider, leagueId: "cycling", entityId: name, name: name, abbr: "", logo: nil))))
                     VStack(spacing: 14) {

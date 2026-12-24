@@ -16,6 +16,7 @@ struct StageDetailView: View {
                         if !stage.typeText.isEmpty { Text(stage.typeText).font(.caption).foregroundStyle(Theme.secondary) }
                     }
                     Text(stage.route).font(.title2.weight(.heavy))
+                    TerrainView(kind: stage.kind).frame(height: 56)
                     HStack(spacing: 14) {
                         if let d = stage.date { Label(Fmt.dayLong(d), systemImage: "calendar") }
                         if let km = stage.km { Label(String(format: "%.1f km", km), systemImage: "ruler") }
@@ -48,7 +49,7 @@ struct StageDetailView: View {
                         ForEach(def.jerseys, id: \.key) { j in
                             if let name = stage.leaders[j.key] {
                                 HStack(spacing: 10) {
-                                    JerseyBadge(color: j.color, size: 20)
+                                    JerseyBadge(color: j.color, size: 20, dots: j.dots)
                                     Text(j.label).font(.caption).foregroundStyle(Theme.secondary)
                                     Spacer()
                                     Text(name).font(.subheadline.weight(.semibold))
@@ -89,7 +90,7 @@ struct StageDetailView: View {
             }
             .padding(16)
         }
-        .background(PageBackground())
+        .background(PageBackground(color: RaceColors.page(edition.def.name) ?? "123a6b"))
         .navigationTitle("Stage \(stage.n)")
         .navigationBarTitleDisplayMode(.inline)
     }

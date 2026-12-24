@@ -1,7 +1,7 @@
 import Foundation
 
 enum Family: String, CaseIterable {
-    case basketball, baseball, soccer, rugby, tennis, cycling, motorsport, darts
+    case basketball, baseball, soccer, rugby, tennis, cycling, motorsport
 
     var title: String {
         switch self {
@@ -12,7 +12,6 @@ enum Family: String, CaseIterable {
         case .tennis: return "Tennis"
         case .cycling: return "Cycling"
         case .motorsport: return "Motorsport"
-        case .darts: return "Darts"
         }
     }
 
@@ -25,14 +24,13 @@ enum Family: String, CaseIterable {
         case .tennis: return "tennisball.fill"
         case .cycling: return "bicycle"
         case .motorsport: return "flag.checkered"
-        case .darts: return "target"
         }
     }
 }
 
 /// Where a league's data comes from.
 enum Provider: String {
-    case espn, bbl, tennis, cycling, openliga, f1, darts
+    case espn, bbl, tennis, cycling, openliga, f1
 }
 
 struct League: Identifiable, Hashable {
@@ -49,7 +47,7 @@ struct League: Identifiable, Hashable {
     /// Page background tint (hex)
     let color: String
 
-    var isTeamSport: Bool { ![.tennis, .cycling, .motorsport, .darts].contains(family) }
+    var isTeamSport: Bool { ![.tennis, .cycling, .motorsport].contains(family) }
     /// Knockout cups have rounds instead of a table.
     var isCup: Bool { id == "dfb" || id == "fac" }
     /// UEFA league-phase competitions.
@@ -127,11 +125,9 @@ struct League: Identifiable, Hashable {
         League(id: "atp", name: "ATP World Tour", short: "ATP", family: .tennis, provider: .tennis, espn: "tennis/atp",
                logo: LogoAssets.atp, glyph: "tennis.racket", color: "1b4d3e"),
         League(id: "cycling", name: "UCI World Tour", short: "UCI World Tour", family: .cycling, provider: .cycling, espn: nil,
-               logo: LogoAssets.uciWorldTour, glyph: "bicycle", color: "5a4a00"),
+               logo: LogoAssets.uciWorldTour, glyph: "bicycle", color: "123a6b"),
         League(id: "f1", name: "Formula 1", short: "Formula 1", family: .motorsport, provider: .f1, espn: nil,
                logo: nil, glyph: "flag.checkered", color: "8a0f1c"),
-        League(id: "darts", name: "PDC Darts", short: "Darts", family: .darts, provider: .darts, espn: nil,
-               logo: nil, glyph: "target", color: "14402a"),
     ]
 
     static func byId(_ id: String) -> League? { all.first { $0.id == id } }

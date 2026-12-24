@@ -105,6 +105,7 @@ struct RootView: View {
     @ViewBuilder private var scoresTab: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .topTrailing) {
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         topBar
@@ -113,6 +114,7 @@ struct RootView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
                 }
+                .environment(\.scrollPageTo, { id in withAnimation(.snappy) { proxy.scrollTo(id, anchor: UnitPoint(x: 0, y: 0.15)) } })
                 .scrollIndicators(.hidden)
                 .refreshable {
                     await HTTP.shared.requireFresh()
@@ -121,6 +123,7 @@ struct RootView: View {
                 // Behind the News tab or a match sheet the page stops polling.
                 .environment(\.pollingPaused, mainTab != 0 || openGame != nil)
                 .background(PageBackground(color: league?.color ?? "1c2a4a"))
+                }
 
                 if menuOpen {
                     Color.black.opacity(0.35)
@@ -202,8 +205,6 @@ struct RootView: View {
                 CyclingView(refresh: refresh)
             case .motorsport:
                 F1View(refresh: refresh)
-            case .darts:
-                DartsView(refresh: refresh)
             default:
                 LeaguePage(league: league, refresh: refresh, openGame: $openGame)
                     .id(league.id)
@@ -442,8 +443,6 @@ struct LeagueStatusText: View {
             return await OpenLiga.status(league)
         case .f1:
             return await F1.status()
-        case .darts:
-            return nil
         }
     }
 }
@@ -611,7 +610,6 @@ struct SettingsView: View {
                     Text("Scores, standings and stats: ESPN")
                     Text("Advanced football stats: API-Football (your key)")
                     Text("3. Liga: OpenLigaDB · Formula 1: Jolpica")
-                    Text("Darts: Wikipedia (CC BY-SA)")
                     Text("easyCredit BBL: easycredit-bbl.de")
                     Text("Grand Tours and logos: Wikipedia (CC BY-SA)")
                 }

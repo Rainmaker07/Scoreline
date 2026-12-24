@@ -251,12 +251,6 @@ enum DataChecks {
             try dcExpect(drivers.count >= 10 && teams.count >= 8, "\(drivers.count) drivers, \(teams.count) teams")
             return out + " · leader \(drivers.first?.name ?? "-") (\(drivers.first?.points ?? "-")), \(teams.first?.name ?? "-")"
         }
-        add("Darts", "PDC events (Wikipedia)") {
-            let events = try await Darts.events()
-            try dcExpect(events.count >= 3, "only \(events.count) events: \(events.map(\.title))")
-            let rank = await Darts.rankings()
-            return "\(events.count) events (\(events.prefix(4).map(\.title).joined(separator: ", "))), Order of Merit \(rank == nil ? "missing" : "ok")"
-        }
         add("Formula 1", "Driver and team pages") {
             let ranks = try await F1.rankings()
             guard let lead = ranks.drivers.first?.driver, let team = ranks.teams.first?.teamRef else { throw DataCheckFailure(message: "no standings") }
@@ -304,12 +298,6 @@ enum DataChecks {
             let matched = rows.filter { found.0[$0.raceNumber] != nil }.count
             return "\(last.name): \(found.1); \(matched) of \(rows.count) classified drivers matched by car number"
         }
-        add("Darts", "Order of Merit (seeds)") {
-            let events = try await Darts.events()
-            let rows = await Darts.currentOrder(events)
-            try dcExpect(rows.count >= 8, "only \(rows.count) players found in the World Championship seeds list")
-            return "\(rows.count) players, first: " + rows.prefix(4).map { "\($0.rank). \($0.name) \($0.value)" }.joined(separator: ", ")
-        }
         add("Diagnostics", "F1 photos and logos") {
             // How many drivers have a Wikipedia photo and which teams have a resolvable logo.
             let ranks = try await F1.rankings()
@@ -322,62 +310,6 @@ enum DataChecks {
                 logos.append("\(t.id)=\(found == nil ? "NONE" : "ok")(\(t.wiki))")
             }
             return "\(ranks.drivers.count - missing.count) of \(ranks.drivers.count) photos, missing: \(missing.joined(separator: ", ")) || logos: \(logos.joined(separator: ", "))"
-        }
-        add("Darts", "Player pages") {
-            // The first player named in the event tables: Wikipedia text, and his rows in the events.
-            let events = try await Darts.events()
-            var name = ""
-            for e in events where name.isEmpty {
-                for t in e.sections.flatMap(\.tables) where name.isEmpty {
-                    let cells: [String] = t.rows.dropFirst().flatMap { $0 }
-                    if let hit = cells.first(where: { Darts.looksLikePlayer($0) }) { name = Darts.clean(hit) }
-                }
-            }
-            try dcExpect(!name.isEmpty, "no player name found in any event table")
-            let p = await Darts.profile(name)
-            try dcExpect(!p.appearances.isEmpty, "\(name): not found in the events")
-            var oomCount = 0
-            if let oom = await Darts.rankings() { oomCount = Darts.orderOfMerit(oom).count }
-            return "\(name): summary \(p.summary == nil ? "none" : "ok"), \(p.appearances.count) event rows, Order of Merit rows: \(oomCount)"
-        }
-        add("Diagnostics", "Darts seeds") {
-            // The World Championship article's tables with headings (the seeds list holds the current ranking).
-            guard let e = try? await Darts.events().first, let html = try? await WikiEvents.page(e.title, finished: false) else { return "no article" }
-            var parts: [String] = []
-            for t in WikiHTML.tables(in: html).prefix(30) {
-                let head: String = (t.rows.first ?? []).prefix(6).joined(separator: "/")
-                let firstRow: String = (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/")
-                parts.append("[\(head); \(t.rows.count) rows; 1st: \(firstRow)]")
-            }
-            return "\(e.title): " + parts.joined(separator: " ")
-        }
-        add("Diagnostics", "Order of Merit tables") {
-            // Headings of every table of the ranking article, to find the real ranking.
-            guard let oom = await Darts.rankings() else { return "no article" }
-            var parts: [String] = []
-            for t in oom.sections.flatMap(\.tables).prefix(12) {
-                let head: String = (t.rows.first ?? []).prefix(7).joined(separator: "/")
-                let firstRow: String = (t.rows.dropFirst().first ?? []).prefix(5).joined(separator: "/")
-                parts.append("[\(head); \(t.rows.count) rows; 1st: \(firstRow)]")
-            }
-            return parts.joined(separator: " ")
-        }
-        add("Diagnostics", "Darts tables") {
-            // Headings and first rows of every event table, to tune which cells become player links.
-            let events = (try? await Darts.events()) ?? []
-            var out: [String] = []
-            for e in events.prefix(5) {
-                var parts: [String] = []
-                for sec in e.sections.prefix(6) {
-                    let t = sec.tables.first
-                    let head = (t?.rows.first ?? []).prefix(6).joined(separator: "/")
-                    let second = (t?.rows.dropFirst().first ?? []).prefix(6).joined(separator: "/")
-                    let links = sec.tables.flatMap(\.rows).flatMap { $0 }.filter(Darts.looksLikePlayer).count
-                    parts.append("[\(sec.title): \(sec.tables.count) tables, \(sec.results.count) results, \(links) names; \(head) | \(second); \(sec.results.first?.prefix(50) ?? "")]")
-                }
-                out.append("\(e.name): " + parts.joined(separator: " "))
-            }
-            return out.joined(separator: " || ")
         }
         add("App", "Expiry date from a provisioning profile") {
             // A profile is a signed blob around an XML plist; build one and read it back.
@@ -599,7 +531,19 @@ enum DataChecks {
             let p = try await CyclingPeople.rider("Tadej Pogačar")
             try dcExpect(!p.teams.isEmpty, "no team history")
             try dcExpect(!p.majorWins.isEmpty, "no major wins")
-            return "\(p.teams.count) teams, \(p.majorWins.count) win categories"
+            let t = CyclingTrophies(p.majorWins)
+            let wins: String = p.majorWins.map { "\($0.category): " + $0.items.prefix(8).joined(separator: "; ") }.joined(separator: " | ")
+            try dcExpect((t.tours["tour"] ?? 0) >= 4 && t.worlds >= 1 && t.monumentTotal >= 5, "trophies not read from: \(wins)")
+            let mon: String = t.monuments.map { "\($0.name) \($0.count)" }.joined(separator: ", ")
+            return "\(p.teams.count) teams, \(p.majorWins.count) win categories, Tour \(t.tours["tour"] ?? 0), Giro \(t.tours["giro"] ?? 0), Worlds \(t.worlds), Grand Tour stages \(t.stageWins), \(mon)"
+        }
+        add("Cycling", "Latest race podium") {
+            let hub = try await CyclingHub.load()
+            guard let latest = hub.latest else { throw DataCheckFailure(message: "no finished race") }
+            let places = try await CyclingHub.podium(latest)
+            try dcExpect(places.count == 3, "\(latest.name): \(places.count) places")
+            let names: String = places.map { "\($0.place). \($0.name) \($0.value)" }.joined(separator: ", ")
+            return "\(latest.name): \(names); upcoming \(hub.upcoming.count)"
         }
         add("Cycling", "Team page") {
             let p = try await CyclingPeople.rider("Tadej Pogačar")

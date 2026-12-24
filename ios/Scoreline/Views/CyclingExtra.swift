@@ -1,171 +1,24 @@
 import UIKit
 import SwiftUI
 
-// MARK: - WorldTour calendar
-
-struct WorldTourList: View {
-    var refresh = 0
-    @State private var year = Calendar.current.component(.year, from: Date())
-    @State private var filter = 0 // 0 all, 1 grand tours, 2 stage races, 3 one-day
-
-    var body: some View {
-        let thisYear = Calendar.current.component(.year, from: Date())
-        VStack(alignment: .leading, spacing: 12) {
-            ChipRow(items: [thisYear, thisYear - 1, thisYear - 2], selected: year, title: { String($0) }) { year = $0 }
-            ChipScroll {
-                    ForEach(Array(["All", "Grand Tours", "Stage races", "One-day races"].enumerated()), id: \.offset) { i, t in
-                        Chip(title: t, selected: filter == i) { filter = i }
-                    }
-                }
-            if filter == 1 {
-                GrandToursPanel(year: year, refresh: refresh).id(year)
-            } else {
-            Loader(id: "wt-\(year)-\(refresh)", load: { try await WorldTour.calendar(year) }) { races in
-                let list = races.filter { r in
-                    switch filter {
-                    case 1: return r.isGrandTour
-                    case 2: return !r.isGrandTour && !r.isOneDay
-                    case 3: return r.isOneDay
-                    default: return true
-                    }
-                }
-                let live = list.filter(\.isLive)
-                VStack(alignment: .leading, spacing: 14) {
-                    if races.isEmpty { MessageCard(text: "The \(String(year)) WorldTour calendar isn’t available yet.") }
-                    if !live.isEmpty {
-                        SectionHeader(title: "This Week")
-                        raceCard(live)
-                    }
-                    let months = Dictionary(grouping: list.filter { $0.start != nil }) { Calendar.current.component(.month, from: $0.start!) }
-                    ForEach(months.keys.sorted(), id: \.self) { m in
-                        VStack(alignment: .leading, spacing: 0) {
-                            CardTitle(Calendar.current.monthSymbols[m - 1])
-                            ForEach(Array((months[m] ?? []).enumerated()), id: \.element.id) { i, r in
-                                if i > 0 { Divider().overlay(Theme.separator) }
-                                RaceRow(race: r)
-                            }
-                        }
-                        .card(padding: 14)
-                    }
-                }
-            }
-            }
-        }
-    }
-
-    private func raceCard(_ list: [WTRace]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
-                if i > 0 { Divider().overlay(Theme.separator) }
-                RaceRow(race: r)
-            }
-        }
-        .card(padding: 14)
-    }
-}
-
-private struct RaceRow: View {
-    let race: WTRace
-    var body: some View {
-        NavigationLink(value: Route.cyclingRace(race)) {
-            HStack(spacing: 12) {
-                RaceLogo(race: race, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(race.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        if race.isMonument {
-                            Text("MONUMENT").font(.system(size: 8, weight: .heavy)).foregroundStyle(.yellow)
-                                .padding(.horizontal, 4).padding(.vertical, 2)
-                                .background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                        }
-                    }
-                    Text([Fmt.text(race.dates), race.country, race.winner.map { "🏆 \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                if race.isLive {
-                    HStack(spacing: 4) { LivePulse(); Text("Racing") }.font(.caption.weight(.bold)).foregroundStyle(Theme.live)
-                }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary)
-            }
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// A WorldTour race: stage races use the Grand Tour page, one-day races show the result.
-struct RaceView: View {
-    let race: WTRace
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if race.start != nil && race.start == race.end {
-                    Loader(id: "oneday-\(race.id)", load: { try await WorldTour.oneDay(race) }) { r in
-                        VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 10) {
-                                    RaceLogo(race: race, size: 44)
-                                    Text(verbatim: "\(r.name) \(r.year)").font(.title2.weight(.heavy))
-                                }
-                                Text([r.dates.map(Fmt.text), r.distance].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Theme.secondary)
-                                if let w = r.results.first { Text("Winner: \(w.name)").font(.subheadline.weight(.bold)).padding(.top, 4) }
-                            }
-                            .card()
-                            if r.results.isEmpty {
-                                MessageCard(text: (race.start ?? Date()) > Date() ? "Results appear after the race." : "No result table on Wikipedia yet.")
-                            } else {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    CardTitle("Result")
-                                    RiderList(riders: r.results)
-                                }
-                                .card()
-                            }
-                            if !r.summary.isEmpty {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    CardTitle("Race summary")
-                                    ForEach(Array(r.summary.prefix(4).enumerated()), id: \.offset) { _, p in Text(p).font(.subheadline) }
-                                }
-                                .card()
-                            }
-                        }
-                    }
-                } else {
-                    let def = WorldTour.def(for: race)
-                    Loader(id: "stagerace-\(race.id)", load: { try await CyclingService.load(def, year: race.year) }) { edition in
-                        EditionBody(edition: edition)
-                    }
-                }
-                Text("From Wikipedia (CC BY-SA).").font(.caption2).foregroundStyle(Theme.tertiary)
-            }
-            .padding(16)
-        }
-        .background(PageBackground(color: "5a4a00"))
-        .navigationTitle(race.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-    }
-}
-
 // MARK: - Rider page
 
 struct RiderPageView: View {
     let name: String
+    @State private var team: String?
 
     var body: some View {
         ScrollView {
             Loader(id: "riderpage-\(name)", load: { try await CyclingPeople.rider(name) }) { p in
                 VStack(spacing: 14) {
-                    DetailHeader(image: p.image, isLogo: false, title: p.name, subtitle: p.description, color: "5a4a00",
+                    DetailHeader(image: p.image, isLogo: false, title: p.name, subtitle: p.description, color: RaceColors.team(p.currentTeam) ?? "123a6b",
                                  customPhoto: .rider, customName: name,
                                  trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .rider, leagueId: "cycling", entityId: name, name: name, abbr: "", logo: nil))))
                     VStack(spacing: 14) {
                         if let team = p.currentTeam {
                             NavigationLink(value: Route.cyclingTeam(team)) {
                                 HStack {
-                                    Image(systemName: "shield").foregroundStyle(Theme.secondary).frame(width: 28)
+                                    TeamLogoBadge(name: team, logo: nil)
                                     Text(team).font(.headline)
                                     Spacer()
                                     Image(systemName: "chevron.right").foregroundStyle(Theme.secondary)
@@ -174,7 +27,9 @@ struct RiderPageView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        InfoList(title: "Profile", rows: p.info)
+                        RiderFacts(info: p.info)
+                        TrophyCabinet(trophies: CyclingTrophies(p.majorWins))
+                        InfoList(title: "Profile", rows: p.info.filter { !["Height", "Weight", "Rider type"].contains($0.label) })
                         RiderSeasonCard(name: name)
                         if !p.teams.isEmpty {
                             VStack(alignment: .leading, spacing: 0) {
@@ -211,9 +66,10 @@ struct RiderPageView: View {
                     .padding(.horizontal, 16)
                 }
                 .padding(.bottom, 40)
+                .onAppear { team = p.currentTeam }
             }
         }
-        .background(PageBackground())
+        .background(PageBackground(color: RaceColors.team(team) ?? "123a6b"))
         .navigationTitle("Rider")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -289,11 +145,12 @@ private struct RiderSeasonCard: View {
 
 struct CyclingTeamView: View {
     let name: String
+    @State private var tint: String?
     var body: some View {
         ScrollView {
             Loader(id: "cteam-\(name)", load: { try await CyclingPeople.team(name) }) { t in
                 VStack(spacing: 14) {
-                    DetailHeader(image: t.image, isLogo: true, title: t.name, subtitle: nil, color: "5a4a00", customPhoto: .team, customName: name)
+                    DetailHeader(image: t.image, isLogo: true, title: t.name, subtitle: nil, color: pageColor, customPhoto: .team, customName: name)
                     VStack(spacing: 14) {
                         InfoList(title: "Team", rows: t.info)
                         if let roster = t.roster { WikiTableCard(table: WikiTable(caption: "Roster", rows: roster.rows)) }
@@ -313,102 +170,16 @@ struct CyclingTeamView: View {
                     .padding(.horizontal, 16)
                 }
                 .padding(.bottom, 40)
+                .task { if RaceColors.team(name) == nil, let u = t.image { tint = await LogoTint.hex(u) } }
             }
         }
-        .background(PageBackground())
+        .background(PageBackground(color: pageColor))
         .navigationTitle("Team")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
-}
 
-// MARK: - Rankings
-
-/// UCI World Tour ranking (riders, teams) and the season's win leaders.
-struct CyclingRankingsView: View {
-    var refresh = 0
-    @State private var year = Calendar.current.component(.year, from: Date())
-    @AppStorage("cyclingRankingKind") private var kind = 0   // 0 riders, 1 teams, 2 wins
-
-    var body: some View {
-        let thisYear = Calendar.current.component(.year, from: Date())
-        VStack(alignment: .leading, spacing: 12) {
-            ChipRow(items: [thisYear, thisYear - 1, thisYear - 2], selected: year, title: { String($0) }) { year = $0 }
-            // No team ranking: Wikipedia publishes none for the current season (team wins are
-            // in the Teams tab).
-            TextTabs(items: [0, 2], selection: $kind) { ["Riders", "Teams", "Most wins"][$0] }
-                .onAppear { if kind == 1 { kind = 0 } }
-            if kind == 2 {
-                Loader(id: "wins-\(year)-\(refresh)", load: { try await CyclingRankings.winLeaders(year) }) { list in
-                    if list.isEmpty {
-                        MessageCard(text: "No WorldTour results for \(String(year)) yet.")
-                    } else {
-                        VStack(alignment: .leading, spacing: 0) {
-                            CardTitle("Most wins · WorldTour")
-                            ForEach(Array(list.enumerated()), id: \.element.id) { i, w in
-                                if i > 0 { Divider().overlay(Theme.separator) }
-                                NavigationLink(value: Route.rider(name: w.name)) {
-                                    HStack(spacing: 12) {
-                                        Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).frame(width: 22)
-                                        RiderPhoto(name: w.name)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            HStack(spacing: 5) {
-                                                Text(w.name).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
-                                                if let c = w.country { Text(c).font(.caption2).foregroundStyle(Theme.secondary) }
-                                            }
-                                            Text(w.detail).font(.caption).foregroundStyle(Theme.secondary)
-                                        }
-                                        Spacer()
-                                        Text("\(w.wins)").font(.title3.weight(.heavy)).monospacedDigit()
-                                    }
-                                    .padding(.vertical, 8)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .card(padding: 14)
-                    }
-                }
-                Text("Counts one-day wins, overall wins and stage wins in WorldTour races (Wikipedia).")
-                    .font(.caption2).foregroundStyle(Theme.tertiary).padding(.horizontal, 4)
-            } else {
-                Loader(id: "uci-rank-\(year)-\(refresh)", load: { try await CyclingRankings.rankings(year) }) { r in
-                    let list = kind == 0 ? r.riders : r.teams
-                    if list.isEmpty {
-                        MessageCard(text: kind == 0 ? "The \(String(year)) UCI ranking isn’t on Wikipedia yet."
-                                    : "Wikipedia has no \(String(year)) team ranking yet.")
-                    } else {
-                        VStack(alignment: .leading, spacing: 0) {
-                            CardTitle(kind == 0 ? "UCI ranking · Riders" : "UCI ranking · Teams")
-                            ForEach(Array(list.enumerated()), id: \.offset) { i, e in
-                                if i > 0 { Divider().overlay(Theme.separator) }
-                                NavigationLink(value: kind == 0 ? Route.rider(name: e.name) : Route.cyclingTeam(e.name)) {
-                                    HStack(spacing: 12) {
-                                        Text("\(e.rank)").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).frame(width: 26)
-                                        if kind == 0 { RiderPhoto(name: e.name) } else { TeamLogoBadge(name: e.name, logo: nil) }
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            HStack(spacing: 5) {
-                                                Text(e.name).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
-                                                if let c = e.country { Text(c).font(.caption2).foregroundStyle(Theme.secondary) }
-                                            }
-                                            if let t = e.team, !t.isEmpty { Text(t).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1) }
-                                        }
-                                        Spacer()
-                                        Text(e.value).font(.subheadline.weight(.bold)).monospacedDigit()
-                                    }
-                                    .padding(.vertical, 8)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .card(padding: 14)
-                    }
-                }
-            }
-        }
-    }
+    private var pageColor: String { RaceColors.team(name) ?? tint ?? "123a6b" }
 }
 
 /// Race logo from Wikipedia (English article, then German). Transparent logos sit
@@ -417,20 +188,24 @@ struct CyclingRankingsView: View {
 struct RaceLogo: View {
     let race: WTRace
     var size: CGFloat = 34
+    /// On a round badge (the calendar and the race pages).
+    var round = false
     @State private var prepared: PreparedLogo?
 
     var body: some View {
         Group {
             if let p = prepared {
                 Image(uiImage: p.image).resizable().scaledToFit()
-                    .padding(p.needsTile ? 3 : 0)
+                    .padding(round ? size * 0.17 : p.needsTile ? 3 : 0)
                     .frame(width: size, height: size)
-                    .background(p.needsTile ? Color.white.opacity(0.92) : .clear,
-                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(p.needsTile ? Color.white.opacity(0.94) : round ? Color.black.opacity(0.45) : .clear,
+                                in: RoundedRectangle(cornerRadius: round ? size / 2 : 8, style: round ? .circular : .continuous))
             } else {
                 Image(systemName: race.isOneDay ? "flag.checkered" : "map")
-                    .font(.system(size: size * 0.5))
+                    .font(.system(size: size * (round ? 0.38 : 0.5)))
                     .foregroundStyle(race.isGrandTour ? Color.yellow : Theme.secondary)
+                    .frame(width: size, height: size)
+                    .background(round ? Color.black.opacity(0.45) : .clear, in: Circle())
             }
         }
         .frame(width: size, height: size)
@@ -576,32 +351,5 @@ enum RaceLogos {
     static func germanQueries(_ name: String) -> [String] {
         let n = name.replacingOccurrences(of: "–", with: "-").replacingOccurrences(of: "/ ", with: "")
         return [n, "\(n) Radrennen"]
-    }
-}
-
-
-/// Small round rider photo (Wikipedia lead image), silhouette if none.
-struct RiderPhoto: View {
-    let name: String
-    var size: CGFloat = 32
-    @State private var found: (name: String, url: URL?)?
-
-    var body: some View {
-        CustomPhotoOr(kind: .rider, name: name, size: size) { lookedUp }
-    }
-
-    private var lookedUp: some View {
-        let url = found?.name == name ? found?.url : nil
-        return CachedImage(url: url) { $0.resizable().scaledToFill() } placeholder: {
-            Image(systemName: "person.fill").font(.system(size: size * 0.45)).foregroundStyle(Theme.secondary)
-        }
-        .frame(width: size, height: size)
-        .background(Theme.card2)
-        .clipShape(Circle())
-        .task(id: name) {
-            guard found?.name != name else { return }
-            let u = await PlayerPhotos.best(primary: nil, name: name, team: "", football: false)
-            found = (name, u)
-        }
     }
 }

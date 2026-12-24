@@ -57,11 +57,11 @@ below is what a fresh session needs; the README covers features for users.
 ## App patterns
 
 - **League model:** `League` has `family` (`Family`: basketball, baseball, soccer, rugby, tennis,
-  cycling) and `provider` (`espn, bbl, tennis, cycling, openliga, f1, darts`). New league =
+  cycling) and `provider` (`espn, bbl, tennis, cycling, openliga, f1`). New league =
   entry in `League.all`, plus `pillShort`, plus any provider switch (`RootView` status switch,
   `ESPN.scoreboard/standings/leaders` intercepts). `isNationalTeams` ids: wc, euro, unl, friendly
   (own "National Teams" group); `hasStandings` is false for friendlies; `isTeamSport` excludes
-  tennis, cycling, F1 and darts.
+  tennis, cycling and F1.
 - **Loading:** `Loader(id:poll:load:content:)` is stale-while-revalidate. `HTTP.shared.json(url,
   maxAge:)` caches memory + disk and falls back offline. `GameFeed.days` fetches many days
   (8 concurrent, retry once). `LockedCache` is the thread-safe dictionary.
@@ -92,7 +92,7 @@ below is what a fresh session needs; the README covers features for users.
   user's own key (Settings → API-Football, or `API_FOOTBALL_KEY` in `Local.xcconfig`); free plan is
   100 requests/day, so finished matches are cached for good. With no key or over quota the cards
   hide. **Untested against real data** (CI has no key); the free plan may not cover the current season.
-- **Formula 1:** Jolpica (api.jolpi.ca/ergast/f1, Ergast format). **Darts:** Wikipedia event articles.
+- **Formula 1:** Jolpica (api.jolpi.ca/ergast/f1, Ergast format).
 
 ## Swift pitfalls to avoid
 
@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.0.2, build 54)
+## Where things stand (version 2.1, build 55)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -115,20 +115,21 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.0: Apple Watch. `ScorelineWatch/` (app, `<app>.watchkitapp`, watchOS 10+: `WatchStore`, `WatchViews`, `Snapshot`) and `ScorelineWatchWidgets/` (complications). The watch loads scores itself; `Services/WatchLink.swift` sends followed teams, visible leagues and competitions through `WCSession` application context. Data files shared with both watch targets are listed in the exception sets of the `Scoreline` folder in `project.pbxproj` (a file they need must be added there; iPhone-only parts are in `#if !os(watchOS)`). Split out for that: `GameFeed`, `TeamGames`, `MyTeams`, `StandingsOrder`, `Favorite`, `Fmt`, `LogoURL`. Live Activity watch layout: `WatchScore` (`supplementalActivityFamilies`, iOS 18). CI builds with the scheme (not `-target`/`-sdk`), Xcode 26, and takes watch screenshots `30`-`34`. Not seen on a real watch. CI verified (build OK, 113/113, watch screenshots good). TestFlight: 2.0 (52) signed and uploaded on 2026-12-22, after the user ticked the App Group by hand in the portal for `<app>.watchkitapp` and `<app>.watchkitapp.widgets` (Xcode creates new IDs but doesn't assign the group; a new target that uses it needs the same). From April 2027 Apple requires Xcode 27 / the iOS 27 SDK.
 2.0.1: `CupGroupTable` marks teams only when the group stage is done (a/w/e in green/blue/red plus a key); no bar or label before that (the user's choice).
 2.0.2: weather through WeatherKit (`Services/VenueWeather.swift`, `Views/WeatherCard.swift`, iOS app only; entitlement `com.apple.developer.weatherkit`, and WeatherKit must be ticked on the App ID under both Capabilities and App Services). ESPN venue city (soccer, rugby, MLB; `indoor` skips it), a town list for the 3. Liga, Jolpica coordinates for F1. The forecast cannot run in CI: unverified until seen on a phone.
+2.1: darts deleted completely (league, family, provider, views, service, checks; notes above are history). Cycling redesign: `Services/CyclingHub.swift` (top card data), `Views/CyclingHome.swift` (`CyclingView`, `RaceHero`, `TourPoster`, `CyclingSeasonView`, `SeasonProfile`, `CyclingRankingsView`), `Views/CyclingRaceViews.swift` (`RaceView`, `EditionBody`), `Views/CyclingDesign.swift` (`RaceColors` hand-set race/team colours, else `LogoTint`; `RiderAvatar`, `PodiumView`, `StageBars`, `TerrainView` (stage type only, not a real profile), `CyclingTrophies` parsed from the Wikipedia major wins, `\.scrollPageTo`). The Grand Tour poster can't be seen until May.
 
 Known issues:
-- Darts has no live scores (no free API); event article titles are guesses, the check lists which load.
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).
 - Some CI runs get no macOS runner and are cancelled after 15 min: re-run failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`).
 - API-Football unverified until the user adds a key.
-- F1 and darts have no live scores (Jolpica has no live timing; no free darts feed). The darts player-link heuristic and Order of Merit parsing are written blind: read the "Darts tables" diagnostic and tune. F1 team logos depend on `logoTitles` guesses: read "F1 photos and logos".
-- News tab: ESPN leagues plus RSS for tennis, cycling, biathlon, 3. Liga, BBL (BBL is filtered by club names, may be empty). F1 and darts have no news source yet.
+- F1 has no live scores (Jolpica has no live timing). F1 team logos depend on `logoTitles` guesses: read "F1 photos and logos".
+- News tab: ESPN leagues plus RSS for tennis, cycling, biathlon, 3. Liga, BBL (BBL is filtered by club names, may be empty). F1 has no news source yet.
 
 ## Roadmap (the user's order)
 
 - **1.9:** Formula 1, darts (done). 
 - **2.0:** Apple Watch app (done).
-- **2.1:** EuroBasket, FIBA World Cup, Africa Cup of Nations, Copa América.
+- **2.1:** cycling redesign, darts removed (done).
+- **2.2:** EuroBasket, FIBA World Cup, Africa Cup of Nations, Copa América.
 - **Not scheduled:** Home Screen widgets, tennis headshots, cycling Worlds/Euros, Live Activity push
   server (Live Activity option A, local updates, is done; the server is "option B, later").
 

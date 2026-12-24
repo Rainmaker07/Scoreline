@@ -108,7 +108,7 @@ enum WorldTour {
         if let gt = TourDef.all.first(where: { race.name.lowercased().contains($0.wiki.lowercased()) }) { return gt }
         let month = race.end.map { Calendar.current.component(.month, from: $0) } ?? 12
         return TourDef(id: race.name.lowercased().replacingOccurrences(of: " ", with: "-"), name: race.name, short: race.name,
-                       wiki: race.name, color: "5a4a00", endMonth: month, jerseys: [
+                       wiki: race.name, color: "3a6ea5", endMonth: month, jerseys: [
                            JerseyDef(key: .gc, label: "Leader", color: "ffd60a"),
                            JerseyDef(key: .points, label: "Points", color: "22c55e"),
                            JerseyDef(key: .kom, label: "Mountains", color: "ef4444"),

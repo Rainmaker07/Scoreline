@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.0.2 (build 54)**. The installed version is shown under Settings → About.
+**Version 2.1 (build 55)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -12,7 +12,6 @@ A native SwiftUI score tracker styled after Apple Sports.
 | Serie A, La Liga, Ligue 1, Championship, 3. Liga | Scores, tables and top scorers (3. Liga from OpenLigaDB) |
 | World Cup, EURO, Nations League, friendlies | National Teams group with scores, groups and knockout brackets |
 | Formula 1 | Apple Sports style rankings (driver photos with flags, team logos, wins, points), status card with the next race or the last podium, calendar with the weekend schedule, race / sprint / qualifying results; every driver, team and race opens a page (season results, career, team history). Jolpica API, photos and logos from Wikipedia; no live timing |
-| PDC darts | Order of Merit ranking with player photos, major events with draws and results; every player name opens a player page (picture, ranking, his rows in the events, Wikipedia text). From Wikipedia; not live |
 | Champions League, Europa League, Conference League | The same, with league-phase tables (Round of 16 / knockout play-offs / eliminated) |
 | DFB-Pokal, FA Cup | Results and fixtures by round, including penalties |
 | Premiership Rugby | Live scores, scoring events (tries, conversions, penalties), lineups, table with bonus points and play-off zone |
@@ -99,6 +98,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.0 (52) | Apple Watch app: your teams, today's games by league, a short match page and the table around your team; complications for the watch face; Live Activities in the Smart Stack. Teams and leagues come from the iPhone |
 | 2.0.1 (53) | NBA Cup groups: a small a (group winner), w (wild card) or e (eliminated) replaces the written labels, with a key; nothing is marked until the group stage is over. |
 | 2.0.2 (54) | Weather at the venue (Apple Weather) on the preview and live pages of football and rugby matches and MLB games, and on the F1 race weekend page: temperature, conditions, chance of rain and wind, up to ten days ahead. |
+| 2.1 (55) | Cycling redesigned: a race card with the podium (a poster with today's stage during a Grand Tour), the season drawn as a mountain profile above the calendar, race pages in the colour of the race with stage bars and jerseys, rider pages with a trophy cabinet, rankings with a podium, team cards in team colours. Darts removed. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

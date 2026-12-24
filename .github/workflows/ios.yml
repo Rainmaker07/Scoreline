@@ -190,6 +190,10 @@ jobs:
           shot 24-cycling           14 -selectedLeague cycling
           shot 25-cycling-race      16 -selectedLeague cycling -shotRoute "race:Lombardia"
           shot 26-rider             16 -selectedLeague cycling -shotRoute "rider:Tadej Pogačar"
+          shot 26b-grand-tour       20 -selectedLeague cycling -shotRoute "race:Tour de France"
+          shot 26c-cycling-ranks    18 -selectedLeague cycling -cyclingTabV2 1
+          shot 26d-cycling-teams    22 -selectedLeague cycling -cyclingTabV2 2
+          shot 26e-team             16 -selectedLeague cycling -shotRoute "cyclingTeam:UAE Team Emirates XRG"
           shot 27-settings          6  -selectedLeague home -shotSettings YES
 
       - name: Watch screenshots
