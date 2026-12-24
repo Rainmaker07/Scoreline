@@ -204,7 +204,13 @@ struct CachedImage<Content: View>: View {
     var body: some View {
         content(phase)
             .task(id: url) {
-                guard let url, ImageStore.shared.cached(url) == nil else { return }
+                guard let url else { return }
+                // Another view may have finished this download after this one was drawn with its
+                // placeholder: the state must change, or the placeholder stays.
+                if let img = ImageStore.shared.cached(url) {
+                    if loaded?.url != url || loaded?.image == nil { loaded = (url, img) }
+                    return
+                }
                 var img = await ImageStore.shared.image(url)
                 // A transient failure is retried a few times before the view gives up.
                 if img == nil && !ImageStore.shared.isMissing(url) {

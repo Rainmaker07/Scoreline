@@ -549,8 +549,12 @@ enum DataChecks {
             let p = try await CyclingPeople.rider("Tadej Pogačar")
             guard let team = p.currentTeam else { throw DataCheckFailure(message: "rider has no current team") }
             let t = try await CyclingPeople.team(team)
-            try dcExpect(t.roster != nil, "\(team): no roster")
-            return team
+            guard let roster = t.roster else { throw DataCheckFailure(message: "\(team): no roster") }
+            let riders = RosterCard.riders(roster)
+            let born = riders.filter { $0.born != nil }.count
+            let sample: String = roster.rows.prefix(2).map { $0.joined(separator: "/") }.joined(separator: " | ")
+            try dcExpect(riders.count >= 15 && born >= 15, "\(team): \(riders.count) riders, \(born) birthdays from: \(sample)")
+            return "\(team): \(riders.count) riders, \(born) birthdays"
         }
 
         // MARK: Diagnostics (always pass; the detail shows what the sources contain)

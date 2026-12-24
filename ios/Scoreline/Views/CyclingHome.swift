@@ -522,7 +522,7 @@ struct CyclingRankingsView: View {
 
     private static func lines(_ list: [CyclingRankings.Entry]) -> [Line] {
         list.enumerated().map { i, e in
-            let digits = e.value.replacingOccurrences(of: #"[^0-9]"#, with: "", options: .regularExpression)
+            let digits = e.value.replacingOccurrences(of: #"[^0-9.]"#, with: "", options: .regularExpression)
             return Line(id: i, rank: e.rank, name: e.name, sub: e.team ?? "", country: e.country, value: e.value,
                         amount: Double(digits) ?? 0, team: e.team ?? "")
         }

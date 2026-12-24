@@ -42,6 +42,11 @@ private struct RaceHeader: View {
     let details: [String?]
     var live: String?
 
+    /// The dates without the year, which stands before them.
+    static func dates(_ s: String?, _ year: Int) -> String? {
+        s.map { Fmt.text($0).replacingOccurrences(of: " \(year)", with: "") }
+    }
+
     var body: some View {
         VStack(spacing: 6) {
             RaceLogo(race: race, size: 76, round: true)
@@ -63,7 +68,7 @@ private struct OneDayBody: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            RaceHeader(race: race, details: [String(result.year), result.dates.map(Fmt.text), result.distance.map(Self.km)])
+            RaceHeader(race: race, details: [String(result.year), RaceHeader.dates(result.dates, result.year), result.distance.map(Self.km)])
             if result.results.isEmpty {
                 MessageCard(text: (race.start ?? Date()) > Date() ? "Results appear after the race." : "No result table on Wikipedia yet.")
             } else {
@@ -132,7 +137,7 @@ struct EditionBody: View {
     private var header: some View {
         let racing = edition.winner == nil && edition.lastRaced != nil && race.isLive
         let status: String? = edition.winner != nil ? "Finished" : racing ? nil : (race.start ?? .distantPast) > Date() ? "Upcoming" : nil
-        return RaceHeader(race: race, details: [String(edition.year), Fmt.text(edition.dates ?? race.dates), status],
+        return RaceHeader(race: race, details: [String(edition.year), RaceHeader.dates(edition.dates ?? race.dates, edition.year), status],
                           live: racing ? "RACING · AFTER STAGE \(edition.lastRaced?.n ?? 0)" : nil)
     }
 

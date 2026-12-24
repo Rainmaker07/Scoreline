@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.1 (build 55)**. The installed version is shown under Settings → About.
+**Version 2.1.1 (build 56)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -99,6 +99,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.0.1 (53) | NBA Cup groups: a small a (group winner), w (wild card) or e (eliminated) replaces the written labels, with a key; nothing is marked until the group stage is over. |
 | 2.0.2 (54) | Weather at the venue (Apple Weather) on the preview and live pages of football and rugby matches and MLB games, and on the F1 race weekend page: temperature, conditions, chance of rain and wind, up to ten days ahead. |
 | 2.1 (55) | Cycling redesigned: a race card with the podium (a poster with today's stage during a Grand Tour), the season drawn as a mountain profile above the calendar, race pages in the colour of the race with stage bars and jerseys, rider pages with a trophy cabinet, rankings with a podium, team cards in team colours. Darts removed. |
+| 2.1.1 (56) | Fix: a logo or photo that loads twice at the same moment no longer stays an empty circle. Cycling: dark race logos on a light badge, no double year on race pages, correct points bars in the rankings, team rosters with rider photos, age and birthday. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

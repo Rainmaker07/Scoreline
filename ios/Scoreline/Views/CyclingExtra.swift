@@ -153,7 +153,7 @@ struct CyclingTeamView: View {
                     DetailHeader(image: t.image, isLogo: true, title: t.name, subtitle: nil, color: pageColor, customPhoto: .team, customName: name)
                     VStack(spacing: 14) {
                         InfoList(title: "Team", rows: t.info)
-                        if let roster = t.roster { WikiTableCard(table: WikiTable(caption: "Roster", rows: roster.rows)) }
+                        if let roster = t.roster { RosterCard(table: roster) }
                         if let wins = t.wins { WikiTableCard(table: WikiTable(caption: "Season wins", rows: wins.rows)) }
                         if t.roster == nil && t.wins == nil && t.info.isEmpty {
                             MessageCard(text: "No team details found on Wikipedia for \(name).")
@@ -182,6 +182,95 @@ struct CyclingTeamView: View {
     private var pageColor: String { RaceColors.team(name) ?? tint ?? "123a6b" }
 }
 
+/// The team's riders with picture, age and birthday; each opens the rider page.
+struct RosterCard: View {
+    struct Rider: Identifiable, Hashable {
+        var id: String { name }
+        let name: String
+        let country: String
+        var born: Date?
+    }
+
+    let table: WikiTable
+
+    var body: some View {
+        let riders = Self.riders(table)
+        if riders.count < 3 {
+            WikiTableCard(table: WikiTable(caption: "Roster", rows: table.rows))
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("Roster")
+                ForEach(riders) { r in
+                    if r.id != riders.first?.id { Divider().overlay(Theme.separator) }
+                    NavigationLink(value: Route.rider(name: r.name)) { row(r) }.buttonStyle(.plain)
+                }
+            }
+            .card()
+        }
+    }
+
+    private func row(_ r: Rider) -> some View {
+        HStack(spacing: 10) {
+            RiderAvatar(name: r.name, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(r.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                Text(r.country).font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondary)
+            }
+            Spacer(minLength: 6)
+            if let born = r.born {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("\(Self.age(born)) years").font(.footnote.weight(.semibold))
+                    Text(Fmt.dateYear(born)).font(.caption).foregroundStyle(Theme.secondary)
+                }
+                .monospacedDigit()
+                .fixedSize()
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+
+    /// Reads "Name (XXX)" cells and the birthday that follows; Wikipedia repeats the name cell.
+    static func riders(_ t: WikiTable) -> [Rider] {
+        var out: [Rider] = []
+        for cells in t.rows.dropFirst() {
+            var current: Int?
+            for cell in cells {
+                let (name, country) = CyclingService.splitRider(cell.trimmingCharacters(in: .whitespaces))
+                if let country {
+                    if let i = out.firstIndex(where: { $0.name == name }) {
+                        current = i
+                    } else {
+                        out.append(Rider(name: name, country: country))
+                        current = out.count - 1
+                    }
+                } else if let i = current, out[i].born == nil {
+                    out[i].born = birthday(cell)
+                }
+            }
+        }
+        return out
+    }
+
+    private static func birthday(_ s: String) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        if let r = s.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) {
+            f.dateFormat = "yyyy-MM-dd"
+            return f.date(from: String(s[r]))
+        }
+        if let r = s.range(of: #"\d{1,2} [A-Z][a-z]+ \d{4}"#, options: .regularExpression) {
+            f.dateFormat = "d MMMM yyyy"
+            return f.date(from: String(s[r]))
+        }
+        return nil
+    }
+
+    private static func age(_ born: Date) -> Int {
+        Calendar.current.dateComponents([.year], from: born, to: Date()).year ?? 0
+    }
+}
+
 /// Race logo from Wikipedia (English article, then German). Transparent logos sit
 /// directly on the card; dark ones and logos with their own white background get a
 /// soft light tile (white margins trimmed). The flag / map icon when no logo exists.
@@ -195,10 +284,11 @@ struct RaceLogo: View {
     var body: some View {
         Group {
             if let p = prepared {
+                let light = p.needsTile || (round && p.darkParts)
                 Image(uiImage: p.image).resizable().scaledToFit()
                     .padding(round ? size * 0.17 : p.needsTile ? 3 : 0)
                     .frame(width: size, height: size)
-                    .background(p.needsTile ? Color.white.opacity(0.94) : round ? Color.black.opacity(0.45) : .clear,
+                    .background(light ? Color.white.opacity(0.94) : round ? Color.black.opacity(0.45) : .clear,
                                 in: RoundedRectangle(cornerRadius: round ? size / 2 : 8, style: round ? .circular : .continuous))
             } else {
                 Image(systemName: race.isOneDay ? "flag.checkered" : "map")
@@ -219,6 +309,8 @@ struct RaceLogo: View {
 struct PreparedLogo {
     let image: UIImage
     let needsTile: Bool
+    /// Partly dark lettering: unreadable on a dark round badge.
+    var darkParts = false
 }
 
 /// Looks at a logo once: trims empty or white margins, and decides whether it needs a
@@ -244,7 +336,7 @@ enum LogoPrep {
         guard let raw = ctx.data else { return PreparedLogo(image: img, needsTile: true) }
         // Rows in memory run top to bottom.
         let px = raw.bindMemory(to: UInt8.self, capacity: w * h * 4)
-        var transparent = 0, opaque = 0, lumSum = 0.0
+        var transparent = 0, opaque = 0, white = 0, dark = 0, lumSum = 0.0
         var minX = w, minY = h, maxX = -1, maxY = -1
         for y in 0..<h {
             for x in 0..<w {
@@ -254,8 +346,11 @@ enum LogoPrep {
                 let r = Double(px[i]) / 255 / a, g = Double(px[i + 1]) / 255 / a, b = Double(px[i + 2]) / 255 / a
                 let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
                 let isWhite = lum > 0.94 && a > 0.9
-                if !isWhite {
+                if isWhite {
+                    white += 1
+                } else {
                     opaque += 1
+                    if lum < 0.2 { dark += 1 }
                     lumSum += lum
                     minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
                 }
@@ -277,7 +372,9 @@ enum LogoPrep {
                 .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
             if let c = cg.cropping(to: rect.integral) { out = UIImage(cgImage: c, scale: img.scale, orientation: img.imageOrientation) }
         }
-        return PreparedLogo(image: out, needsTile: needsTile)
+        // Dark parts inside a white shape are readable as they are.
+        let darkParts = Double(dark) > Double(opaque) * 0.12 && white < opaque / 2
+        return PreparedLogo(image: out, needsTile: needsTile, darkParts: darkParts)
     }
 
     /// A logo on a plain background (white box, black box): that background colour made
