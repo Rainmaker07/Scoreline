@@ -42,6 +42,11 @@ enum DataChecks {
                     try dcExpect(!rounds.isEmpty, "no rounds in the calendar")
                     let days = rounds.flatMap { ESPN.matchDays($0) }
                     try dcExpect(!days.isEmpty, "round labels no longer parse into match days")
+                    let wrong = rounds.filter { r in
+                        guard let first = ESPN.matchDays(r).first else { return false }
+                        return first < r.start.addingTimeInterval(-8 * 86_400) || first > r.end.addingTimeInterval(86_400)
+                    }
+                    try dcExpect(wrong.isEmpty, "days outside the round: " + wrong.map(\.label).joined(separator: ", "))
                     return "\(rounds.count) rounds"
                 }
             } else if l.hasStandings {

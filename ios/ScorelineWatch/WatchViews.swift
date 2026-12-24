@@ -326,19 +326,25 @@ struct WatchGame: View {
     private func header(_ g: Game) -> some View {
         let l = g.ordered.left, r = g.ordered.right
         return VStack(spacing: 6) {
-            HStack(alignment: .top, spacing: 4) {
-                team(l)
-                VStack(spacing: 2) {
+            // The score has the whole width between the logos: "109–114" must never be cut.
+            HStack(spacing: 4) {
+                WatchLogo(url: l.logo, abbr: l.abbr, size: 38)
+                Group {
                     if g.state == .pre {
                         Text(g.isCalledOff ? "–" : Fmt.time(g.date)).font(.title3.weight(.bold))
                     } else {
-                        Text("\(l.score ?? "0")–\(r.score ?? "0")")
-                            .font(.title2.weight(.heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        let score = "\(l.score ?? "0")–\(r.score ?? "0")"
+                        Text(score)
+                            .font((score.count > 5 ? Font.title3 : Font.title2).weight(.heavy))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).allowsTightening(true)
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-                team(r)
+                WatchLogo(url: r.logo, abbr: r.abbr, size: 38)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                teamName(l, .leading)
+                teamName(r, .trailing)
             }
             HStack(spacing: 4) {
                 if g.state == .live { Circle().fill(.red).frame(width: 6, height: 6) }
@@ -349,14 +355,12 @@ struct WatchGame: View {
         }
     }
 
-    private func team(_ s: Side) -> some View {
-        VStack(spacing: 3) {
-            WatchLogo(url: s.logo, abbr: s.abbr, size: 38)
-            Text(s.short).font(.caption2.weight(.semibold)).multilineTextAlignment(.center)
-                // One word stays on one line instead of being hyphenated.
-                .lineLimit(s.short.contains(" ") ? 2 : 1).minimumScaleFactor(0.55)
-        }
-        .frame(width: 56)
+    private func teamName(_ s: Side, _ edge: HorizontalAlignment) -> some View {
+        Text(s.short).font(.caption2.weight(.semibold))
+            .multilineTextAlignment(edge == .leading ? .leading : .trailing)
+            // One word stays on one line instead of being hyphenated.
+            .lineLimit(s.short.contains(" ") ? 2 : 1).minimumScaleFactor(0.55)
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: edge, vertical: .top))
     }
 
     private func scorers(_ g: Game) -> some View {

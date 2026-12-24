@@ -164,8 +164,13 @@ extension ESPN {
         f.dateFormat = "MMM d yyyy"
         let parts = round.detail.split(separator: "-").map { $0.trimmingCharacters(in: .whitespaces) }
         guard (1...2).contains(parts.count) else { return [] }
-        let startYear = cal.component(.year, from: round.start.addingTimeInterval(86_400))
-        guard let first = f.date(from: "\(parts[0]) \(startYear)") else { return [] }
+        var startYear = cal.component(.year, from: round.start.addingTimeInterval(86_400))
+        guard var first = f.date(from: "\(parts[0]) \(startYear)") else { return [] }
+        // The window opens in December, the games are in February: that's the next year.
+        if first < round.start.addingTimeInterval(-7 * 86_400), let next = f.date(from: "\(parts[0]) \(startYear + 1)") {
+            startYear += 1
+            first = next
+        }
         // "Jul 19": a single day.
         if parts.count == 1 { return [first] }
         let month = parts[0].split(separator: " ").first.map(String.init) ?? ""

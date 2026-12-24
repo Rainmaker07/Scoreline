@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.1.3 (build 58)**. The installed version is shown under Settings → About.
+**Version 2.1.4 (build 59)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -102,6 +102,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.1.1 (56) | Fix: a logo or photo that loads twice at the same moment no longer stays an empty circle. Cycling: dark race logos on a light badge, no double year on race pages, correct points bars in the rankings, team rosters with rider photos, age and birthday. |
 | 2.1.2 (57) | Cycling team pages show the full current squad (both halves of Wikipedia's list, from the team's own article instead of last season's); wins from last season are marked with the year. |
 | 2.1.3 (58) | Smoother and faster: score lists shared by several cards are read only once, dragging along the win probability chart no longer redraws it, statistics tables, alerts and widgets do less work. Fixes: penalty scorers no longer get a red card on the pitch, knockout matches don't count in live tables, Home and race weekends keep looking for new games and results, brackets refresh during matches, late US matches are in their cup round, advanced stats load after the match, alerts for both teams of a match are combined, moved matches get a new reminder, the widget keeps its last games offline. |
+| 2.1.4 (59) | Fixes: cup rounds played after New Year show this season's matches instead of last season's (DFB-Pokal quarterfinals, bracket); three-digit scores are no longer cut off on the Apple Watch game page. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
