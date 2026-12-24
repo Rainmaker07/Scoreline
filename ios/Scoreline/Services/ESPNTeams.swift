@@ -149,10 +149,11 @@ extension ESPN {
             var d = cal.startOfDay(for: round.start)
             while d <= round.end { days.append(d); d = cal.date(byAdding: .day, value: 1, to: d)! }
         }
-        // ESPN dates are US-based: include the day before each match day too.
-        let withPrev = Set(days.flatMap { [$0, cal.date(byAdding: .day, value: -1, to: $0)!] })
-        let games = try await GameFeed.days(league, Array(withPrev))
-        return games.filter { g in days.contains { cal.isDate($0, inSameDayAs: g.date) } || days.isEmpty }
+        // The round's days are US dates, like the days ESPN files games under.
+        let names = Set(days.map { ESPNDate.ymd($0) })
+        var us = Calendar(identifier: .gregorian)
+        us.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        return try await GameFeed.days(league, days).filter { names.contains(ESPNDate.ymd($0.date, in: us)) }
     }
 
     /// "Oct 27-28" / "Aug 21-Sep 2" / "Dec 4-Feb 11" -> each day in that span.
@@ -162,9 +163,11 @@ extension ESPN {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "MMM d yyyy"
         let parts = round.detail.split(separator: "-").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard parts.count == 2 else { return [] }
+        guard (1...2).contains(parts.count) else { return [] }
         let startYear = cal.component(.year, from: round.start.addingTimeInterval(86_400))
         guard let first = f.date(from: "\(parts[0]) \(startYear)") else { return [] }
+        // "Jul 19": a single day.
+        if parts.count == 1 { return [first] }
         let month = parts[0].split(separator: " ").first.map(String.init) ?? ""
         let secondText = parts[1].contains(" ") ? parts[1] : "\(month) \(parts[1])"
         guard var last = f.date(from: "\(secondText) \(startYear)") else { return [] }
@@ -315,33 +318,33 @@ extension ESPN {
     static func uncountedResults(_ league: League, rows: [StandingRow]) async -> [String: [Game]] {
         guard league.espn != nil, league.family == .soccer, let path = league.espn else { return [:] }
         let cal = Calendar.current
-        var recent: [Game] = []
-        for back in 0...1 {
-            guard let d = cal.date(byAdding: .day, value: -back, to: Date()) else { continue }
-            recent += ((try? await scoreboard(league, date: d)) ?? []).filter { $0.state == .post }
-        }
+        let days = [-1, 0].compactMap { cal.date(byAdding: .day, value: $0, to: Date()) }
+        let recent = ((try? await GameFeed.days(league, days)) ?? []).filter { $0.state == .post && !$0.isKnockout }
+        let recentIds = Set(recent.map(\.id))
         let ids = Set(recent.flatMap { [$0.home.id, $0.away.id] })
-        var out: [String: [Game]] = [:]
-        for row in rows where ids.contains(row.id) {
-            let played = Int(row.stats["gamesPlayed"] ?? "") ?? 0
-            guard let url = URL(string: "\(site)/\(path)/teams/\(row.id)/schedule"),
-                  let j = try? await HTTP.shared.json(url, maxAge: 120) else { continue }
-            // The table only counts group, league-phase and regular-season games.
-            let finished = j["events"].array.filter { !isKnockout($0["seasonType"]["name"].str) }
-                .map { scheduleGame($0, league: league) }
-                .filter { $0.state == .post }.sorted { $0.date < $1.date }
-            let missing = finished.count - played
-            guard missing > 0 else { continue }
-            // Only matches from the recent scoreboards (so the count can't pull in old games).
-            let mine = finished.suffix(missing).filter { g in recent.contains { $0.id == g.id } }
-            if !mine.isEmpty { out[row.id] = Array(mine) }
+        let due = rows.filter { ids.contains($0.id) }
+        guard !due.isEmpty else { return [:] }
+        // The teams' schedules side by side.
+        return await withTaskGroup(of: (String, [Game]).self) { group -> [String: [Game]] in
+            for row in due {
+                group.addTask {
+                    let played = Int(row.stats["gamesPlayed"] ?? "") ?? 0
+                    guard let url = URL(string: "\(site)/\(path)/teams/\(row.id)/schedule"),
+                          let j = try? await HTTP.shared.json(url, maxAge: 120) else { return (row.id, []) }
+                    // The table only counts group, league-phase and regular-season games.
+                    let finished = j["events"].array.filter { !isKnockoutStage($0["seasonType"]["name"].str) }
+                        .map { scheduleGame($0, league: league) }
+                        .filter { $0.state == .post }.sorted { $0.date < $1.date }
+                    let missing = finished.count - played
+                    guard missing > 0 else { return (row.id, []) }
+                    // Only matches from the recent scoreboards (so the count can't pull in old games).
+                    return (row.id, finished.suffix(missing).filter { recentIds.contains($0.id) })
+                }
+            }
+            var out: [String: [Game]] = [:]
+            for await (id, games) in group where !games.isEmpty { out[id] = games }
+            return out
         }
-        return out
-    }
-
-    private static func isKnockout(_ stage: String) -> Bool {
-        let s = stage.lowercased()
-        return ["final", "round of", "playoff", "play-off", "knockout", "3rd-place", "third place"].contains { s.contains($0) }
     }
 
     // MARK: Player

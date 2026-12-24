@@ -44,8 +44,14 @@ enum Formation {
             let id = p["athlete"]["id"].str
             func involved(_ e: J, _ i: Int) -> Bool { e["participants"][i]["athlete"]["id"].str == id }
             let goals = events.filter { $0["scoringPlay"].bool == true && involved($0, 0) && !$0["type"]["text"].str.lowercased().contains("own") }.count
-            let yellow = events.contains { $0["type"]["text"].str.lowercased().contains("yellow") && involved($0, 0) }
-            let red = events.contains { $0["type"]["text"].str.lowercased().contains("red") && involved($0, 0) }
+            // "Red Card", not just "red": that is also in "Penalty - Scored".
+            func card(_ colour: String) -> Bool {
+                events.contains { e in
+                    let t = e["type"]["text"].str.lowercased()
+                    return t.contains("card") && t.contains(colour) && involved(e, 0)
+                }
+            }
+            let yellow = card("yellow"), red = card("red")
             let off = events.first { $0["type"]["text"].str.lowercased().contains("substitution") && involved($0, 1) }?["clock"]["displayValue"].string
             let last = p["athlete"]["lastName"].string ?? p["athlete"]["displayName"].str.split(separator: " ").last.map(String.init) ?? ""
             return PitchPlayer(id: id, number: p["jersey"].str, name: last, goals: goals, yellow: yellow, red: red,

@@ -85,6 +85,8 @@ struct Loader<T, Content: View>: View {
                 } catch {
                     if Task.isCancelled { return }
                     if value == nil { failure = error.localizedDescription }
+                    // Out of sight: tried again when the page comes back.
+                    if paused { return }
                     try? await Task.sleep(nanoseconds: 60_000_000_000)
                 }
             }

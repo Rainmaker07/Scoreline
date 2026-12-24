@@ -1,5 +1,5 @@
 // Game sources. Every source returns the same shape:
-// { id, date, state: "pre"|"in"|"post", status, home: {id, name, abbr, score}, away: {...} }
+// { id, date, state: "pre"|"in"|"post"|"off", status, home: {id, name, abbr, score}, away: {...} }
 // The "path" says where a league comes from: "soccer/ger.1" (ESPN), "openliga/bl3" (OpenLigaDB), "bbl/bbl" (easycredit-bbl.de).
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
@@ -39,10 +39,10 @@ function parseEvent(e) {
   const away = side(cs.find((c) => c.homeAway === "away") || cs[1]);
   if (!home || !away) return null;
   const t = (comp.status || e.status || {}).type || {};
-  const state = t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
   // Postponed or cancelled games are filed under "post" but were never played.
   const off = t.completed !== true && /POSTPONED|SUSPENDED|CANCEL|ABANDONED/.test(t.name || "");
-  return { id: String(e.id), date: Date.parse(e.date) || 0, state, off, status: t.shortDetail || t.detail || "", home, away };
+  const state = off ? "off" : t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
+  return { id: String(e.id), date: Date.parse(e.date) || 0, state, status: t.shortDetail || t.detail || "", home, away };
 }
 
 

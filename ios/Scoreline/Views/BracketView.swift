@@ -7,7 +7,11 @@ struct BracketSection: View {
     var refresh = 0
 
     var body: some View {
-        Loader(id: "bracket-\(league.id)-\(refresh)", load: { try await Brackets.load(league) }) { rounds in
+        Loader(id: "bracket-\(league.id)-\(refresh)",
+               poll: { (rounds: [BracketRound]) -> TimeInterval? in
+                   rounds.flatMap(\.ties).flatMap(\.games).compactMap { gamePoll($0.state, start: $0.date, live: 60) }.min()
+               },
+               load: { try await Brackets.load(league) }) { rounds in
             if rounds.isEmpty || rounds.allSatisfy({ $0.ties.allSatisfy(\.isPlaceholder) }) && league.family != .soccer {
                 MessageCard(text: "No knockout games yet.")
             } else {

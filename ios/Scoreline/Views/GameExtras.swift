@@ -125,15 +125,6 @@ private struct OddsCard: View {
         .padding(.vertical, 10)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(Theme.secondary)
-            Spacer()
-            Text(value).monospacedDigit()
-        }
-        .font(.subheadline)
-    }
 }
 
 /// A stand-in game for links: the game page loads everything from the event id.
@@ -327,7 +318,7 @@ struct FotMobStatsSection: View {
             if let data {
                 VStack(spacing: 14) {
                     if let xg = data.xg { XGCard(data: data, xg: xg, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
-                    if data.momentum.count > 5 { MomentumCard(data: data, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
+                    if data.momentum.count > 5 { MomentumCard(data: data, live: game.state == .live, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
                     if !data.shots.isEmpty { ShotMapCard(data: data, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
                     if !data.ratings.isEmpty { RatingsCard(data: data) }
                     ForEach(Array(data.groups.dropFirst().enumerated()), id: \.offset) { _, g in
@@ -339,7 +330,7 @@ struct FotMobStatsSection: View {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(20)
             }
         }
-        .task(id: game.id) {
+        .task(id: "\(game.id)-\(game.state.rawValue)") {
             while !Task.isCancelled {
                 let d = await FotMobMatch.load(game)
                 if Task.isCancelled { return }
@@ -386,6 +377,7 @@ private struct XGCard: View {
 /// on top; goals, cards and big chances are marked above the bars and listed below.
 private struct MomentumCard: View {
     let data: FotMobMatch.Data
+    let live: Bool
     let homeColor: String?
     let awayColor: String?
     var homeAlt: String? = nil
@@ -451,7 +443,7 @@ private struct MomentumCard: View {
         VStack(alignment: .leading, spacing: 8) {
             CardTitle("Momentum")
             HStack {
-                Text(minute == nil ? "FT" : "\(Int(shownMinute))'").font(.subheadline.weight(.bold)).monospacedDigit()
+                Text(minute == nil ? (live ? "Live" : "FT") : "\(Int(shownMinute))'").font(.subheadline.weight(.bold)).monospacedDigit()
                 Text("\(sc.0)–\(sc.1)").font(.subheadline.weight(.bold)).monospacedDigit()
                 Spacer()
                 if let v = point?.value, abs(v) >= 5 {

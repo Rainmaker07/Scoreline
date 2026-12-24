@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.1.2, build 57)
+## Where things stand (version 2.1.3, build 58)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -118,6 +118,7 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.1: darts deleted completely (league, family, provider, views, service, checks; notes above are history). Cycling redesign: `Services/CyclingHub.swift` (top card data), `Views/CyclingHome.swift` (`CyclingView`, `RaceHero`, `TourPoster`, `CyclingSeasonView`, `SeasonProfile`, `CyclingRankingsView`), `Views/CyclingRaceViews.swift` (`RaceView`, `EditionBody`), `Views/CyclingDesign.swift` (`RaceColors` hand-set race/team colours, else `LogoTint`; `RiderAvatar`, `PodiumView`, `StageBars`, `TerrainView` (stage type only, not a real profile), `CyclingTrophies` parsed from the Wikipedia major wins, `\.scrollPageTo`). The Grand Tour poster can't be seen until May. 2.1 verified in CI (109/109) and uploaded to TestFlight.
 2.1.1: `CachedImage` sets its state when another view finished the same download between drawing and `.task` (that left logos as empty circles at random); `RosterCard`; `PreparedLogo.darkParts`. CI 108/109 (F1 team results empty, Jolpica), TestFlight OK.
 2.1.2: `CyclingPeople.roster(in:)` joins the two half tables and prefers the team's own article (current squad); season articles for 2026 often don't exist, so wins carry `winsYear`.
+2.1.3 (code audit): `HTTP.parsed` shares parsed responses (`json` and `BBL.page` use it; `dropMemory` on a memory warning); `Game.isKnockout` from ESPN's `season.slug` (kept out of live tables); a `Loader` whose content is empty stops polling, so always draw something; `ESPN.cupGames` filters by US date; `OpenLiga.quietUntil` (season file every 15 min when no match is on); `AlertEngine.refresh` runs one check at a time and loads leagues side by side; `ChartScrub` (dragging doesn't redraw the chart); widget loads days 2-5 only when needed and falls back to `widget-last.json`; Worker reads subs and saved states once per cron run (free plan: 50 D1 queries), state "off" for postponed/suspended, league order rotates. Not seen on a device.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

@@ -147,7 +147,6 @@ struct PlaysSection: View {
     @State private var scoringOnly = true
     @State private var period: Int? = nil       // nil = all periods
     @State private var didPickDefault = false
-    @State private var selected: Int? = nil     // selected win probability point
     @State private var highlighted: String? = nil   // play opened from a key moment
     @AppStorage("playsTab") private var tab = 0  // 0 win probability, 1 play-by-play
 
@@ -205,9 +204,9 @@ struct PlaysSection: View {
             }
             if hasChart && tab == 0 {
                 WinProbabilityCard(points: points, moments: moments, left: left, right: right,
-                                   baseball: PlayData.isBaseball(league), estimated: estimated, selected: $selected)
+                                   baseball: PlayData.isBaseball(league), estimated: estimated)
                 if !moments.isEmpty {
-                    KeyMomentsCard(moments: moments, left: left, right: right, selected: $selected) { m in
+                    KeyMomentsCard(moments: moments, left: left, right: right) { m in
                         // Open the play in the play-by-play list.
                         scoringOnly = false
                         period = m.play.period
@@ -302,6 +301,61 @@ struct PlaysSection: View {
     }
 }
 
+/// Where the finger is on the win probability chart. Only the views that read it are redrawn
+/// while dragging, not the chart with its hundreds of points.
+@Observable private final class ChartScrub {
+    private(set) var index: Int?
+    func move(to i: Int?) { if i != index { index = i } }
+}
+
+/// The chances and the play under the finger (or the latest play).
+private struct WinProbabilityReadout: View {
+    let scrub: ChartScrub
+    let points: [WinPoint]
+    let left: Side
+    let right: Side
+    let baseball: Bool
+
+    var body: some View {
+        if let current = scrub.index.flatMap({ $0 < points.count ? points[$0] : nil }) ?? points.last {
+            HStack {
+                LogoView(url: left.logo, fallback: left.abbr, size: 20)
+                Text(String(format: "%@ %.0f%%", left.abbr, current.away)).font(.subheadline.weight(.bold))
+                Spacer()
+                Text(String(format: "%@ %.0f%%", right.abbr, 100 - current.away)).font(.subheadline.weight(.bold))
+                LogoView(url: right.logo, fallback: right.abbr, size: 20)
+            }
+            .monospacedDigit()
+            if let play = current.play {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(baseball ? play.periodName : play.periodShort) \(play.clock) · \(play.away)-\(play.home)")
+                        .font(.caption.weight(.bold)).foregroundStyle(Theme.secondary).monospacedDigit()
+                    Text(play.text).font(.footnote).lineLimit(2, reservesSpace: true)
+                }
+            }
+        }
+    }
+}
+
+/// The line and dot at the finger, drawn over the chart.
+private struct ChartScrubMark: View {
+    let scrub: ChartScrub
+    let points: [WinPoint]
+    let proxy: ChartProxy
+    let plot: CGRect
+
+    var body: some View {
+        if let i = scrub.index, i < points.count,
+           let x = proxy.position(forX: i), let y = proxy.position(forY: points[i].away) {
+            Rectangle().fill(Color.white.opacity(0.6))
+                .frame(width: 1, height: plot.height)
+                .position(x: plot.minX + x, y: plot.midY)
+            Circle().fill(.white).frame(width: 9, height: 9)
+                .position(x: plot.minX + x, y: plot.minY + y)
+        }
+    }
+}
+
 /// Win chance of the left (away) team over the game. Drag along the chart to see
 /// the score, chances and play at any moment; key moments are marked with dots.
 private struct WinProbabilityCard: View {
@@ -311,7 +365,7 @@ private struct WinProbabilityCard: View {
     let right: Side     // home
     let baseball: Bool
     var estimated = false
-    @Binding var selected: Int?
+    @State private var scrub = ChartScrub()
 
     /// First point of each period after the first (faint marks with labels).
     private var periodStarts: [(index: Int, label: String)] {
@@ -325,26 +379,9 @@ private struct WinProbabilityCard: View {
     }
 
     var body: some View {
-        let current = selected.flatMap { i in points.first { $0.id == i } } ?? points.last!
-        let awayPct = current.away
         VStack(alignment: .leading, spacing: 10) {
             CardTitle("Win probability")
-            HStack {
-                LogoView(url: left.logo, fallback: left.abbr, size: 20)
-                Text(String(format: "%@ %.0f%%", left.abbr, awayPct)).font(.subheadline.weight(.bold))
-                Spacer()
-                Text(String(format: "%@ %.0f%%", right.abbr, 100 - awayPct)).font(.subheadline.weight(.bold))
-                LogoView(url: right.logo, fallback: right.abbr, size: 20)
-            }
-            .monospacedDigit()
-            // The moment under the finger (or the latest play).
-            if let play = current.play {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(baseball ? play.periodName : play.periodShort) \(play.clock) · \(play.away)-\(play.home)")
-                        .font(.caption.weight(.bold)).foregroundStyle(Theme.secondary).monospacedDigit()
-                    Text(play.text).font(.footnote).lineLimit(2, reservesSpace: true)
-                }
-            }
+            WinProbabilityReadout(scrub: scrub, points: points, left: left, right: right, baseball: baseball)
             Chart {
                 ForEach(points) { p in
                     AreaMark(x: .value("Play", p.id), yStart: .value("Base", 50), yEnd: .value("Away", p.away))
@@ -366,10 +403,6 @@ private struct WinProbabilityCard: View {
                         .symbolSize(40)
                         .foregroundStyle(Color.yellow)
                 }
-                if let s = selected, let p = points.first(where: { $0.id == s }) {
-                    RuleMark(x: .value("Selected", s)).foregroundStyle(Color.white.opacity(0.6))
-                    PointMark(x: .value("Play", s), y: .value("Away", p.away)).symbolSize(70).foregroundStyle(.white)
-                }
             }
             // A little room above 100 % and below 0 % so dots at the edges aren't cut.
             .chartYScale(domain: -5...105)
@@ -383,6 +416,9 @@ private struct WinProbabilityCard: View {
             }
             .chartOverlay { proxy in
                 GeometryReader { geo in
+                    if let plot = proxy.plotFrame {
+                        ChartScrubMark(scrub: scrub, points: points, proxy: proxy, plot: geo[plot])
+                    }
                     Rectangle().fill(.clear).contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 0)
@@ -390,10 +426,10 @@ private struct WinProbabilityCard: View {
                                     guard let plot = proxy.plotFrame else { return }
                                     let x = v.location.x - geo[plot].origin.x
                                     if let i: Int = proxy.value(atX: x) {
-                                        selected = min(max(0, i), points.count - 1)
+                                        scrub.move(to: min(max(0, i), points.count - 1))
                                     }
                                 }
-                                .onEnded { _ in selected = nil }
+                                .onEnded { _ in scrub.move(to: nil) }
                         )
                 }
             }
@@ -412,7 +448,6 @@ private struct KeyMomentsCard: View {
     let moments: [KeyMoment]
     let left: Side
     let right: Side
-    @Binding var selected: Int?
     var open: (KeyMoment) -> Void = { _ in }
 
     var body: some View {

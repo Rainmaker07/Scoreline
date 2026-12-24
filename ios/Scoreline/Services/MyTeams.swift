@@ -27,11 +27,20 @@ enum MyTeams {
             } else {
                 games = await ESPN.teamGames(league, id: f.entityId).games
             }
-            let today = games.filter { Calendar.current.isDateInToday($0.date) }
+            // Today's games, and last night's that may still be running.
+            let now = Date()
+            let today = games.filter { g in
+                GameFeed.onToday(g) || (g.state == .pre && !g.isCalledOff && g.date < now && g.date > now.addingTimeInterval(-4 * 3600))
+            }
             var pick = today
             if pick.isEmpty {
                 if let last = games.last(where: { $0.state == .post }) { pick.append(last) }
                 if let next = games.first(where: { $0.state != .post && $0.date > Date().addingTimeInterval(-3 * 3600) }) { pick.append(next) }
+            }
+            // Club pages lag behind too: the current round has the live scores.
+            if league.provider == .bbl, pick.contains(where: { $0.state != .post && $0.date < now.addingTimeInterval(3600) }),
+               let round = try? await BBL.games() {
+                pick = pick.map { g in round.first { $0.id == g.id } ?? g }
             }
             // Team schedules lack records and lag behind live scores: use the
             // scoreboard version of each game when it's within the next week.

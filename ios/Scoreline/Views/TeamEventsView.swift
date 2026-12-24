@@ -6,7 +6,7 @@ struct LaverCupView: View {
     var after: Date? = nil
 
     var body: some View {
-        Loader(id: "laver-\(year)", load: { try await LaverCup.load(year: year, finished: finished, after: after) }) { d in
+        Loader(id: "laver-\(year)", poll: { _ in finished ? nil : 300 }, load: { try await LaverCup.load(year: year, finished: finished, after: after) }) { d in
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(spacing: 4) {

@@ -6,13 +6,13 @@ final class AppStore: ObservableObject {
 
     @Published var favorites: [Favorite] { didSet { save(favorites, "favorites") } }
     @Published var leagueOrder: [String] { didSet { save(leagueOrder, "leagueOrder") } }
-    @Published var hiddenLeagues: Set<String> { didSet { save(Array(hiddenLeagues), "hiddenLeagues") } }
+    @Published var hiddenLeagues: Set<String> { didSet { save(hiddenLeagues.sorted(), "hiddenLeagues") } }
     /// Leagues left out of the News tab (league ids).
-    @Published var newsHidden: Set<String> { didSet { save(Array(newsHidden), "newsHidden") } }
+    @Published var newsHidden: Set<String> { didSet { save(newsHidden.sorted(), "newsHidden") } }
     /// Notification / Live Activity preferences, keyed by Favorite.id or "league:<id>".
     @Published var alertPrefs: [String: AlertPrefs] { didSet { save(alertPrefs, "alertPrefs") } }
     /// Competitions followed for alerts (league ids).
-    @Published var followedCompetitions: Set<String> { didSet { save(Array(followedCompetitions), "followedCompetitions") } }
+    @Published var followedCompetitions: Set<String> { didSet { save(followedCompetitions.sorted(), "followedCompetitions") } }
 
     /// Master switches (per device): all alert notifications, and Live Activities started automatically.
     @Published var alertsEnabled: Bool { didSet { UserDefaults.standard.set(alertsEnabled, forKey: "alertsEnabled") } }
@@ -34,16 +34,27 @@ final class AppStore: ObservableObject {
     /// Takes a value that arrived from iCloud (already stored in UserDefaults).
     func applyRemote(_ key: String) {
         switch key {
-        case "favorites": favorites = Self.load(key) ?? favorites
+        case "favorites": take(Self.load(key), \.favorites)
         case "leagueOrder":
-            let order: [String] = Self.load(key) ?? leagueOrder
-            leagueOrder = order.filter { League.byId($0) != nil } + League.all.map(\.id).filter { !order.contains($0) }
-        case "hiddenLeagues": hiddenLeagues = Set(Self.load(key) ?? Array(hiddenLeagues))
-        case "newsHidden": newsHidden = Set(Self.load(key) ?? Array(newsHidden))
-        case "alertPrefs": alertPrefs = Self.load(key) ?? alertPrefs
-        case "followedCompetitions": followedCompetitions = Set(Self.load(key) ?? Array(followedCompetitions))
+            let order: [String]? = Self.load(key)
+            take(order.map { o in o.filter { League.byId($0) != nil } + League.all.map(\.id).filter { !o.contains($0) } }, \.leagueOrder)
+        case "hiddenLeagues": take(Self.loadSet(key), \.hiddenLeagues)
+        case "newsHidden": take(Self.loadSet(key), \.newsHidden)
+        case "alertPrefs": take(Self.load(key), \.alertPrefs)
+        case "followedCompetitions": take(Self.loadSet(key), \.followedCompetitions)
         default: break
         }
+    }
+
+    /// Only a real change is assigned: every assignment redraws the app, saves and reloads the widgets.
+    private func take<T: Equatable>(_ new: T?, _ path: ReferenceWritableKeyPath<AppStore, T>) {
+        guard let new, new != self[keyPath: path] else { return }
+        self[keyPath: path] = new
+    }
+
+    private static func loadSet(_ key: String) -> Set<String>? {
+        let list: [String]? = load(key)
+        return list.map(Set.init)
     }
 
     var visibleLeagues: [League] {
@@ -77,7 +88,10 @@ final class AppStore: ObservableObject {
     // MARK: Persistence
 
     private func save<T: Encodable>(_ value: T, _ key: String) {
-        if let data = try? JSONEncoder().encode(value) {
+        // Sorted keys: the same settings always give the same bytes.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(value), data != UserDefaults.standard.data(forKey: key) {
             UserDefaults.standard.set(data, forKey: key)
             CloudSync.push(key, data)
             if key == "favorites" { Task { @MainActor in await WidgetSync.refresh() } }

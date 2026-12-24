@@ -130,5 +130,6 @@ struct League: Identifiable, Hashable {
                logo: nil, glyph: "flag.checkered", color: "8a0f1c"),
     ]
 
-    static func byId(_ id: String) -> League? { all.first { $0.id == id } }
+    private static let index: [String: League] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    static func byId(_ id: String) -> League? { index[id] }
 }

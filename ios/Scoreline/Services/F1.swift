@@ -28,6 +28,10 @@ enum F1 {
         var isFinished: Bool { date.addingTimeInterval(3 * 3600) < Date() }
         /// For cached results: a copy saved before this may be from during the race.
         var resultsSettled: Date? { isFinished ? date.addingTimeInterval(4 * 3600) : nil }
+        /// Days after the race: nothing changes any more.
+        var isSettled: Bool { date.addingTimeInterval(3 * 86_400) < Date() }
+        /// How long results may be reused: briefly until they are surely published.
+        var resultsAge: TimeInterval { isSettled ? 86_400 : 300 }
         var isLive: Bool { date <= Date() && !isFinished }
     }
 
@@ -271,7 +275,7 @@ enum F1 {
 
     /// Race, sprint and qualifying of a weekend, whichever have results.
     static func sessions(_ race: Race) async throws -> [Session] {
-        let age: TimeInterval = race.isFinished ? 86_400 : 300
+        let age: TimeInterval = race.resultsAge
         let base = "\(race.season)/\(race.round)"
         async let raceData = get("\(base)/results.json?limit=40", maxAge: age, notBefore: race.resultsSettled)
         async let sprintData = get("\(base)/sprint.json?limit=40", maxAge: age, notBefore: race.resultsSettled)

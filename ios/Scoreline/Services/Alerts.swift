@@ -16,6 +16,12 @@ struct AlertPrefs: Codable, Hashable {
     var final = true         // final result
     var liveActivity = true  // Lock Screen live score while playing
 
+    /// On when it's on in either.
+    func merged(with o: AlertPrefs) -> AlertPrefs {
+        AlertPrefs(reminder: reminder || o.reminder, start: start || o.start, scores: scores || o.scores,
+                   periods: periods || o.periods, final: final || o.final, liveActivity: liveActivity || o.liveActivity)
+    }
+
     static let competitionDefault = AlertPrefs(reminder: false, start: false, scores: false, periods: false, final: true, liveActivity: false)
 }
 
@@ -136,14 +142,33 @@ final class AlertEngine: ObservableObject {
     /// Checks followed games, posts notifications for changes, keeps Live Activities current
     /// and schedules start reminders.
     func refresh() async {
+        // One check at a time: two at once would send the same alert twice.
+        if refreshing { again = true; return }
+        refreshing = true
+        defer { refreshing = false }
+        repeat {
+            again = false
+            await check()
+        } while again && !Task.isCancelled
+    }
+
+    private var refreshing = false
+    /// Something changed during a check: check once more.
+    private var again = false
+
+    private func check() async {
         // Every running Live Activity is kept current, also for games you don't follow.
         if backend.deliversRemotely { for a in Activity<ScoreActivityAttributes>.activities { observePushTokens(a) } }
         await refreshRunningActivities()
         let subs = subscriptions
         await backend.sync(subs)
         await pruneReminders(subs)
-        guard !subs.isEmpty else { return }
-        let games = await watchedGames(subs)
+        guard !subs.isEmpty else {
+            await endFinishedActivities()
+            await WidgetSync.refreshGames()
+            return
+        }
+        let (games, complete) = await watchedGames(subs)
         var snapshot = (UserDefaults.standard.dictionary(forKey: snapshotKey) as? [String: String]) ?? [:]
         for (game, prefs) in games {
             let key = "\(game.state.rawValue)|\(game.home.score ?? "")|\(game.away.score ?? "")|\(game.statusText)"
@@ -155,9 +180,11 @@ final class AlertEngine: ObservableObject {
             snapshot[game.id] = key
             if prefs.liveActivity { await updateLiveActivity(for: game, autoStart: true) }
         }
-        // Keep the snapshot small.
-        let ids = Set(games.map(\.0.id))
-        snapshot = snapshot.filter { ids.contains($0.key) }
+        // Keep the snapshot small (but not when a league didn't load: its scores are compared next time).
+        if complete {
+            let ids = Set(games.map(\.0.id))
+            snapshot = snapshot.filter { ids.contains($0.key) }
+        }
         UserDefaults.standard.set(snapshot, forKey: snapshotKey)
         await scheduleReminders(games)
         await endFinishedActivities()
@@ -165,29 +192,44 @@ final class AlertEngine: ObservableObject {
     }
 
     /// Today's (and soon-starting) games for followed teams and competitions, with the prefs that apply.
-    private func watchedGames(_ subs: [AlertSubscription]) async -> [(Game, AlertPrefs)] {
+    /// `complete` is false when a league couldn't be loaded.
+    private func watchedGames(_ subs: [AlertSubscription]) async -> (games: [(Game, AlertPrefs)], complete: Bool) {
         var byLeague: [String: [AlertSubscription]] = [:]
         for s in subs where s.kind == .team || s.kind == .competition { byLeague[s.leagueId, default: []].append(s) }
+        let leagues = byLeague.keys.compactMap { League.byId($0) }.filter(\.isTeamSport)
+        let loaded = await Self.games(of: leagues.map { ($0, Date()) })
         var out: [(Game, AlertPrefs)] = []
         for (leagueId, list) in byLeague {
-            guard let league = League.byId(leagueId), league.isTeamSport else { continue }
-            // Keep background work small: yesterday (late games), today and tomorrow.
-            let cal = Calendar.current
-            let today = cal.startOfDay(for: Date())
-            let days = [-1, 0, 1].compactMap { cal.date(byAdding: .day, value: $0, to: today) }
-            let games: [Game]
-            if league.provider == .bbl {
-                games = ((try? await BBL.games()) ?? []).filter { abs($0.date.timeIntervalSinceNow) < 86_400 * 1.5 }
-            } else {
-                games = ((try? await GameFeed.days(league, days)) ?? []).filter { abs($0.date.timeIntervalSinceNow) < 86_400 * 1.5 }
-            }
-            for g in games {
-                let teamSub = list.first { $0.kind == .team && ($0.entityId == g.home.id || $0.entityId == g.away.id) }
-                let compSub = list.first { $0.kind == .competition }
-                if let prefs = teamSub?.prefs ?? compSub?.prefs { out.append((g, prefs)) }
+            for g in loaded[leagueId] ?? [] where abs(g.date.timeIntervalSinceNow) < 86_400 * 1.5 {
+                let teams = list.filter { $0.kind == .team && ($0.entityId == g.home.id || $0.entityId == g.away.id) }.map(\.prefs)
+                // Following both teams: whatever is on for either of them.
+                if let first = teams.first {
+                    out.append((g, teams.dropFirst().reduce(first) { $0.merged(with: $1) }))
+                } else if let competition = list.first(where: { $0.kind == .competition }) {
+                    out.append((g, competition.prefs))
+                }
             }
         }
-        return out
+        return (out, loaded.count == leagues.count)
+    }
+
+    /// The games around a day for several leagues, side by side; a league that failed is left out.
+    private nonisolated static func games(of wanted: [(League, Date)]) async -> [String: [Game]] {
+        await withTaskGroup(of: (String, [Game]?).self) { group -> [String: [Game]] in
+            for (league, date) in wanted {
+                group.addTask {
+                    if league.provider == .bbl { return (league.id, try? await BBL.games()) }
+                    // The day before (late games), the day itself and the next.
+                    let cal = Calendar.current
+                    let day = cal.startOfDay(for: date)
+                    let days = [-1, 0, 1].compactMap { cal.date(byAdding: .day, value: $0, to: day) }
+                    return (league.id, try? await GameFeed.days(league, days))
+                }
+            }
+            var out: [String: [Game]] = [:]
+            for await (id, games) in group { if let games { out[id] = games } }
+            return out
+        }
     }
 
     private func notifyChanges(game g: Game, old: String, prefs: AlertPrefs) async {
@@ -267,7 +309,10 @@ final class AlertEngine: ObservableObject {
     private func scheduleReminders(_ games: [(Game, AlertPrefs)]) async {
         guard authorized else { return }
         let center = UNUserNotificationCenter.current()
-        let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
+        let requests = await center.pendingNotificationRequests()
+        let pending = Set(requests.map(\.identifier))
+        var times: [String: Date] = [:]
+        for r in requests { times[r.identifier] = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
         if !store.alertsEnabled {
             center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix("reminder-") })
             return
@@ -277,7 +322,9 @@ final class AlertEngine: ObservableObject {
         for (g, prefs) in games where prefs.reminder && g.state == .pre && !g.isCalledOff {
             let fire = g.date.addingTimeInterval(-15 * 60)
             let id = "reminder-\(g.id)"
-            guard fire > Date(), !pending.contains(id) else { continue }
+            guard fire > Date() else { continue }
+            // Already set, unless the game has been moved since.
+            if let set = times[id], abs(set.timeIntervalSince(fire)) < 90 { continue }
             let c = UNMutableNotificationContent()
             c.title = "\(g.ordered.left.short) vs \(g.ordered.right.short)"
             c.body = "Starts in 15 minutes · \(g.league.name)"
@@ -314,7 +361,7 @@ final class AlertEngine: ObservableObject {
         if FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { return name }
         var image: UIImage?
         for u in LogoURL.candidates(url) { if let i = await ImageStore.shared.image(u) { image = i; break } }
-        guard let image, let png = logoPNG(image, side: 320, levels: 0), SharedStore.saveLogo(png, name: name) else { return nil }
+        guard let image, let png = await Task.detached(operation: { logoPNG(image, side: 320, levels: 0) }).value, SharedStore.saveLogo(png, name: name) else { return nil }
         return name
     }
 
@@ -326,16 +373,19 @@ final class AlertEngine: ObservableObject {
         var image: UIImage?
         for u in candidates { if let i = await ImageStore.shared.image(u) { image = i; break } }
         guard let image else { return nil }
-        for side in [44, 40, 36, 32, 28, 24, 20] {
-            for levels in [0, 8, 6, 4, 3] {
-                if let png = logoPNG(image, side: side, levels: levels), png.count <= 1_200 { return png }
+        // Up to 35 attempts: not on the main thread.
+        return await Task.detached(priority: .userInitiated) { () -> Data? in
+            for side in [44, 40, 36, 32, 28, 24, 20] {
+                for levels in [0, 8, 6, 4, 3] {
+                    if let png = logoPNG(image, side: side, levels: levels), png.count <= 1_200 { return png }
+                }
             }
-        }
-        return nil
+            return nil
+        }.value
     }
 
     /// The logo centred in a `side` x `side` square, optionally with each colour channel reduced to `levels` steps (0 = unchanged).
-    private static func logoPNG(_ image: UIImage, side: Int, levels: Int) -> Data? {
+    private nonisolated static func logoPNG(_ image: UIImage, side: Int, levels: Int) -> Data? {
         let size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -378,7 +428,9 @@ final class AlertEngine: ObservableObject {
         var clockStart: Date?
         // Football: "67'" -> the clock keeps counting from 67:00 between updates.
         if g.league.family == .soccer, g.state == .live,
-           let m = Int(g.statusText.prefix { $0.isNumber }), !g.statusText.lowercased().contains("ht") {
+           let first = g.statusText.first, first.isNumber {
+            // "45'+2'": the added minutes count too.
+            let m = g.statusText.split(whereSeparator: { !$0.isNumber }).prefix(2).reduce(0) { $0 + (Int($1) ?? 0) }
             clockStart = Date().addingTimeInterval(-Double(m) * 60)
         }
         return .init(homeScore: g.home.score ?? "0", awayScore: g.away.score ?? "0",
@@ -451,18 +503,14 @@ final class AlertEngine: ObservableObject {
     func refreshRunningActivities() async {
         let running = Activity<ScoreActivityAttributes>.activities
         guard !running.isEmpty else { return }
-        let cal = Calendar.current
+        // Each league once, however many of its games are on the Lock Screen.
+        var wanted: [String: (League, Date)] = [:]
         for a in running {
-            guard let league = League.byId(a.attributes.leagueId) else { continue }
-            let games: [Game]
-            if league.provider == .bbl {
-                games = (try? await BBL.games()) ?? []
-            } else {
-                let day = cal.startOfDay(for: a.attributes.start)
-                let days = [-1, 0, 1].compactMap { cal.date(byAdding: .day, value: $0, to: day) }
-                games = (try? await GameFeed.days(league, days)) ?? []
-            }
-            if let g = games.first(where: { $0.id == a.attributes.gameId }) {
+            if let league = League.byId(a.attributes.leagueId) { wanted[league.id] = (league, a.attributes.start) }
+        }
+        let loaded = await Self.games(of: Array(wanted.values))
+        for a in running {
+            if let g = loaded[a.attributes.leagueId]?.first(where: { $0.id == a.attributes.gameId }) {
                 await updateLiveActivity(for: g, autoStart: false)
             }
         }

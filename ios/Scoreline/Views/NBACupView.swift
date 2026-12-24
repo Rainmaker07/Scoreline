@@ -25,6 +25,7 @@ struct NBACupView: View {
 
 /// The Cup itself (header, Groups / Knockout, tables and games): the NBA page's third tab, and the old Cup screen.
 struct NBACupContent: View {
+    var refresh = 0
     @Binding var openGame: Game?
     @State private var tab = 0
     @EnvironmentObject private var store: AppStore
@@ -42,7 +43,7 @@ struct NBACupContent: View {
                     Text("Knockout").tag(1)
                 }
                 .pickerStyle(.segmented)
-                Loader(id: "nbacup-\(year)",
+                Loader(id: "nbacup-\(year)-\(refresh)",
                        poll: { (d: NBACupData) in
                            let games = d.groups.flatMap { $0.games } + d.knockout.flatMap { $0.games }
                            return games.compactMap { gamePoll($0.state, start: $0.date, live: 30) }.min()

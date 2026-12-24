@@ -26,9 +26,11 @@ export default {
   // The 50-subrequest limit of the free plan is shared, so the later checks get a smaller share.
   async scheduled(_event, env, ctx) {
     ctx.waitUntil((async () => {
+      // The free plan also allows only 50 database queries per run: what the checks need is read once.
+      const known = { subs: null, sigs: null };
       for (let i = 0; i < 3; i++) {
         if (i > 0) await new Promise((r) => setTimeout(r, 20000));
-        try { await tick(env, i === 0 ? 20 : 12, i === 0); } catch (e) { console.log("tick failed", e.message); }
+        try { await tick(env, i === 0 ? 20 : 12, i === 0, known); } catch (e) { console.log("tick failed", e.message); }
       }
     })());
   },
@@ -46,11 +48,16 @@ async function register(env, b) {
       .bind(b.token, envName(b.env), now),
     env.DB.prepare("DELETE FROM subs WHERE token = ?1").bind(b.token),
   ];
-  for (const s of subs) {
-    if (!s || !s.espn || !s.leagueId || !s.entityId) continue;
+  // Several rows per statement (at most 100 values each), to stay under the query limit.
+  const valid = subs.filter((s) => s && s.espn && s.leagueId && s.entityId);
+  for (let i = 0; i < valid.length; i += 14) {
+    const part = valid.slice(i, i + 14);
+    const values = part.flatMap((s) => [
+      b.token, String(s.kind), String(s.leagueId), String(s.entityId), String(s.name || ""), String(s.espn), JSON.stringify(s.prefs || {}),
+    ]);
     stmts.push(
-      env.DB.prepare("INSERT OR REPLACE INTO subs (token, kind, league, entity, name, espn, prefs) VALUES (?1,?2,?3,?4,?5,?6,?7)")
-        .bind(b.token, String(s.kind), String(s.leagueId), String(s.entityId), String(s.name || ""), String(s.espn), JSON.stringify(s.prefs || {}))
+      env.DB.prepare(`INSERT OR REPLACE INTO subs (token, kind, league, entity, name, espn, prefs) VALUES ${part.map(() => "(?,?,?,?,?,?,?)").join(",")}`)
+        .bind(...values)
     );
   }
   await env.DB.batch(stmts);
@@ -67,16 +74,26 @@ async function activity(env, b) {
 
 // ---------- Cron ----------
 
-async function tick(env, limit, cleanup) {
+async function tick(env, limit, cleanup, known) {
   const budget = { left: limit };
   const now = Math.floor(Date.now() / 1000);
-  const rows = await env.DB.prepare(
-    "SELECT espn FROM subs UNION SELECT espn FROM activities WHERE created > ?1"
-  ).bind(now - 12 * 3600).all();
-  const paths = rows.results.map((r) => r.espn).slice(0, 14);
-  for (const path of paths) {
+  if (!known.subs) {
+    known.subs = (await env.DB.prepare(
+      "SELECT s.token, s.kind, s.league, s.entity, s.prefs, s.espn, d.env FROM subs s JOIN devices d ON d.token = s.token"
+    ).all()).results;
+  }
+  if (!known.sigs) {
+    known.sigs = new Map((await env.DB.prepare("SELECT id, sig FROM games").all()).results.map((r) => [r.id, r.sig]));
+  }
+  // Read every time: a Live Activity may have just started.
+  const acts = (await env.DB.prepare("SELECT push_token, game_id, espn, env FROM activities WHERE created > ?1").bind(now - 12 * 3600).all()).results;
+  const paths = [...new Set([...acts, ...known.subs].map((r) => r.espn))];
+  // Each check starts with another league, so none is always last when the requests run out.
+  const first = paths.length ? Math.floor(now / 20) % paths.length : 0;
+  for (const path of [...paths.slice(first), ...paths.slice(0, first)]) {
     if (budget.left < 4) break;
-    try { await handleLeague(env, path, budget, now); } catch (e) { console.log("league failed", path, e.message); }
+    const subs = known.subs.filter((s) => s.espn === path), running = acts.filter((x) => x.espn === path);
+    try { await handleLeague(env, path, budget, now, subs, running, known.sigs); } catch (e) { console.log("league failed", path, e.message); }
   }
   if (cleanup && new Date().getUTCMinutes() === 0) {
     await env.DB.prepare("DELETE FROM activities WHERE created < ?1").bind(now - 12 * 3600).run();
@@ -87,29 +104,26 @@ async function tick(env, limit, cleanup) {
   }
 }
 
-async function handleLeague(env, path, budget, now) {
-  const games = await loadGames(path, budget);
-  if (!games.length) return;
-  const keys = games.map((g) => `${path}:${g.id}`);
-  const prev = new Map();
-  for (let i = 0; i < keys.length; i += 80) {
-    const part = keys.slice(i, i + 80);
-    const res = await env.DB.prepare(`SELECT id, sig FROM games WHERE id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
-    for (const r of res.results) prev.set(r.id, r.sig);
-  }
-  const subs = (await env.DB.prepare("SELECT s.token, s.kind, s.league, s.entity, s.prefs, d.env FROM subs s JOIN devices d ON d.token = s.token WHERE s.espn = ?1").bind(path).all()).results;
-  const acts = (await env.DB.prepare("SELECT push_token, game_id, env FROM activities WHERE espn = ?1 AND created > ?2").bind(path, now - 12 * 3600).all()).results;
+/** Half-time and the ends of periods: the statuses that have alerts of their own. */
+function isBreak(status) {
+  const s = String(status || "").toLowerCase();
+  return s === "ht" || s.includes("half") || s.startsWith("end of");
+}
 
+async function handleLeague(env, path, budget, now, subs, acts, sigs) {
+  const games = await loadGames(path, budget);
   for (const g of games) {
     const key = `${path}:${g.id}`;
     const sig = [g.state, g.home.score, g.away.score, g.status].join("|");
-    const old = prev.get(key);
+    const old = sigs.get(key);
     if (old === sig) continue;
-    // A source that lags (BBL's list still says "scheduled" after tip-off) must not drag a game backwards.
-    const rank = { pre: 0, in: 1, post: 2 };
-    if (old && (rank[old.split("|")[0]] ?? 0) > (rank[g.state] ?? 0)) continue;
     const gameActs = acts.filter((a) => a.game_id === g.id);
     const gameSubs = subs.filter((s) => s.entity === g.home.id || s.entity === g.away.id || s.kind === "competition");
+    if (!gameActs.length && !gameSubs.length) continue; // nobody follows it
+    // A source that lags (BBL's list still says "scheduled" after tip-off) must not drag a game backwards.
+    // ("off" is a postponed or suspended game: it can be stopped at any time and resumed later.)
+    const rank = { pre: 0, off: 0, in: 1, post: 2 };
+    if (old && g.state !== "off" && (rank[old.split("|")[0]] ?? 0) > (rank[g.state] ?? 0)) continue;
     const needed = gameActs.length + (old ? gameSubs.length : 0);
     if (needed > budget.left) continue; // try again next minute
     const oldParts = old ? old.split("|") : null;
@@ -120,9 +134,12 @@ async function handleLeague(env, path, budget, now) {
     }
     const scoreChanged = oldParts && (oldParts[1] !== g.home.score || oldParts[2] !== g.away.score);
     const stateChanged = !oldParts || oldParts[0] !== g.state;
+    // Only the clock moved and no Live Activity shows it: nothing to send or save.
+    if (oldParts && !scoreChanged && !stateChanged && !gameActs.length && !isBreak(g.status) && !isBreak(oldParts[3])) continue;
     await Promise.all(gameActs.map((a) => pushActivity(env, a, g, !!scoreChanged || stateChanged, budget)));
     if (oldParts) await Promise.all(alertsFor(path, g, oldParts, gameSubs).map((a) => pushAlert(env, a, budget)));
     await env.DB.prepare("INSERT INTO games (id, sig, updated) VALUES (?1,?2,?3) ON CONFLICT(id) DO UPDATE SET sig = ?2, updated = ?3").bind(key, sig, now).run();
+    sigs.set(key, sig);
   }
 }
 
@@ -147,13 +164,15 @@ export function alertsFor(path, g, old, subs) {
   const line = `${left.name} ${left.score}–${right.score} ${right.name}`;
   const perToken = new Map();
   for (const s of subs) {
+    let p = {};
+    try { p = JSON.parse(s.prefs) || {}; } catch {}
     const cur = perToken.get(s.token);
     // A team subscription wins over a competition subscription.
-    if (!cur || (cur.kind === "competition" && s.kind === "team")) perToken.set(s.token, s);
+    if (!cur || (cur.s.kind === "competition" && s.kind === "team")) perToken.set(s.token, { s, p: { ...p } });
+    // Both teams followed: whatever is on for either of them.
+    else if (cur.s.kind === "team" && s.kind === "team") for (const k in p) cur.p[k] = cur.p[k] || p[k];
   }
-  for (const s of perToken.values()) {
-    let p = {};
-    try { p = JSON.parse(s.prefs); } catch {}
+  for (const { s, p } of perToken.values()) {
     const to = { token: s.token, env: s.env, url: `scoreline://game/${s.league}/${g.id}` };
     const league = LEAGUES[s.league] || "";
     const add = (title, body, id, pictures = logos(left, right)) => out.push({ ...to, title, body, id, logos: pictures });
@@ -168,9 +187,9 @@ export function alertsFor(path, g, old, subs) {
     }
     if (g.state === "in" && p.periods && oldStatus !== g.status) {
       const st = g.status.toLowerCase();
-      if (st === "ht" || st.includes("half") || st.startsWith("end of")) add(st === "ht" ? "Half-time" : g.status, line, `period-${g.id}-${g.status}`);
+      if (isBreak(st)) add(st === "ht" ? "Half-time" : g.status, line, `period-${g.id}-${g.status}`);
     }
-    if (oldState !== "post" && g.state === "post" && p.final && !g.off) {
+    if (oldState !== "post" && g.state === "post" && p.final) {
       const l = Number(left.score), r = Number(right.score);
       const title = l === r ? "Full time" : l > r ? `${left.name} win ${l}–${r}` : `${right.name} win ${r}–${l}`;
       add(title, [line, league].filter(Boolean).join(" · "), `final-${g.id}`);
@@ -224,13 +243,13 @@ async function apns(env, { token, env: where, topic, type, priority, payload, co
 
 async function pushActivity(env, a, g, important, budget) {
   const now = Math.floor(Date.now() / 1000);
-  const done = g.state === "post";
+  const done = g.state === "post" || g.state === "off";
   const aps = {
     timestamp: now,
     event: done ? "end" : "update",
     "content-state": {
       homeScore: String(g.home.score), awayScore: String(g.away.score),
-      status: done && !g.off ? "Final" : g.status, state: g.state,
+      status: g.state === "post" ? "Final" : g.status, state: done ? "post" : g.state,
     },
     "stale-date": now + 600,
   };

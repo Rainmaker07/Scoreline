@@ -61,7 +61,7 @@ enum FotMob {
 /// Finds a player photo: the given headshot if it loads, else FotMob (football),
 /// else the Wikipedia lead image. Results are remembered per player.
 enum PlayerPhotos {
-    private static let cache = LockedCache<String, URL?>()
+    private static let cache = LookupCache()
 
     static func best(primary: URL?, name: String, team: String, football: Bool) async -> URL? {
         let key = "\(name)|\(team)"

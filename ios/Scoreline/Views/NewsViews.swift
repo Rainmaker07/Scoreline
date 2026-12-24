@@ -77,14 +77,14 @@ struct NewsTab: View {
                         .buttonStyle(.plain)
                     }
                     .padding(.top, 8)
-                    chips
                     let active = leagues.contains { $0.id == filter } ? filter : "all"
+                    chips(active)
                     let shown = active == "all" ? leagues : leagues.filter { $0.id == active }
                     Loader(id: "newstab-\(active)-\(leagues.map(\.id).joined(separator: ","))-\(refresh)", load: { await News.feed(shown, perLeague: active == "all" ? 6 : 25) }) { list in
                         if list.isEmpty {
                             MessageCard(text: "No news right now.", isError: false)
                         } else {
-                            VStack(alignment: .leading, spacing: 0) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(list.prefix(80).enumerated()), id: \.element.id) { i, a in
                                     if i > 0 { Divider().overlay(Theme.separator) }
                                     Button { open = a.url.map(WebLink.init) } label: { NewsRow(article: a) }
@@ -111,23 +111,23 @@ struct NewsTab: View {
         .sheet(isPresented: $editing) { NewsSourcesView().environmentObject(store) }
     }
 
-    private var chips: some View {
+    private func chips(_ active: String) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("all", "All", nil)
-                ForEach(leagues) { chip($0.id, $0.short, $0) }
+                chip("all", "All", nil, on: active == "all")
+                ForEach(leagues) { chip($0.id, $0.short, $0, on: active == $0.id) }
             }
         }
     }
 
-    private func chip(_ id: String, _ title: String, _ league: League?) -> some View {
+    private func chip(_ id: String, _ title: String, _ league: League?, on: Bool) -> some View {
         Button { withAnimation(.snappy) { filter = id } } label: {
             HStack(spacing: 6) {
                 if let league { LeagueIcon(league: league, size: 18) }
                 Text(title).font(.subheadline.weight(.semibold))
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(filter == id ? Color.white.opacity(0.28) : Color.white.opacity(0.08), in: Capsule())
+            .background(on ? Color.white.opacity(0.28) : Color.white.opacity(0.08), in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -206,6 +206,21 @@ struct SafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
 }
 
+/// One clip. The player is made once, so a redraw doesn't start the video again.
+private struct ClipPlayer: View {
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .onAppear {
+                if player == nil { player = AVPlayer(url: url) }
+                player?.play()
+            }
+            .onDisappear { player?.pause() }
+    }
+}
+
 /// Game highlights: thumbnails in a row, played in the app.
 struct HighlightsCard: View {
     let videos: [News.Video]
@@ -231,7 +246,7 @@ struct HighlightsCard: View {
             .card()
             .sheet(item: $playing) { v in
                 if let url = v.stream {
-                    VideoPlayer(player: AVPlayer(url: url))
+                    ClipPlayer(url: url)
                         .ignoresSafeArea()
                         .presentationBackground(.black)
                 }

@@ -202,7 +202,7 @@ func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead:
 func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], live: [String: LiveInfo]) {
     let live = games.filter { $0.state == .live }
     guard !live.isEmpty else { return (rows, [:]) }
-    let before = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0) })
+    let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     var info: [String: (String, Int)] = [:]
     var updated = rows.map { row -> StandingRow in
         guard let g = live.first(where: { $0.home.id == row.id || $0.away.id == row.id }) else { return row }
@@ -272,25 +272,22 @@ struct StandingsSection: View {
                    poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
                    savedFirst: true,
                    load: { () async throws -> StandingsData in
-                       let groups: [StandingGroup]
-                       if league.provider == .bbl { groups = try await BBL.standings() }
-                       else { groups = try await ESPN.standings(league, divisions: divisions) }
-                       var live: [Game] = []
-                       if league.family == .soccer {
-                           live = ((try? await ESPN.scoreboard(league, date: Date())) ?? []).filter { $0.state == .live }
-                       }
+                       if league.provider == .bbl { return StandingsData(groups: try await BBL.standings(), liveGames: []) }
+                       async let running = liveForTable()
+                       let groups = try await ESPN.standings(league, divisions: divisions)
+                       let live = await running
                        var fixed = groups
                        var extra = false
                        if league.family == .soccer && league.provider == .espn {
-                           var out: [StandingGroup] = []
-                           for g in groups {
-                               let pending = await ESPN.uncountedResults(league, rows: g.rows)
-                               if pending.isEmpty { out.append(g); continue }
+                           let byDifference = !["soccer/esp.1", "soccer/ita.1"].contains(league.espn ?? "")
+                           let pending = await ESPN.uncountedResults(league, rows: groups.flatMap(\.rows))
+                           if !pending.isEmpty {
                                extra = true
-                               out.append(StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending,
-                                                                                   headToHead: ["soccer/esp.1", "soccer/ita.1"].contains(league.espn ?? ""))))
+                               fixed = groups.map { g in
+                                   guard g.rows.contains(where: { pending[$0.id] != nil }) else { return g }
+                                   return StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending, headToHead: !byDifference))
+                               }
                            }
-                           fixed = out
                        }
                        return StandingsData(groups: fixed, liveGames: live, includesResults: extra)
                    }) { data in
@@ -309,6 +306,15 @@ struct StandingsSection: View {
                 }
             }
         }
+    }
+}
+
+extension StandingsSection {
+    /// Matches in progress that count for the table (knockout matches don't).
+    private func liveForTable() async -> [Game] {
+        guard league.family == .soccer else { return [] }
+        let today = (try? await GameFeed.load(league, tab: .today)) ?? []
+        return today.filter { $0.state == .live && !$0.isKnockout }
     }
 }
 

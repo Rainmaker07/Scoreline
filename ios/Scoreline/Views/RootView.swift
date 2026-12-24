@@ -589,7 +589,8 @@ struct SettingsView: View {
                     NavigationLink {
                         CrashLogView()
                     } label: {
-                        LabeledContent("Crash Log", value: CrashLog.entries().isEmpty ? "No crashes" : "\(CrashLog.entries().count)")
+                        let crashes = CrashLog.entries().count
+                        LabeledContent("Crash Log", value: crashes == 0 ? "No crashes" : String(crashes))
                     }
                 }
                 Section("Data") {
@@ -692,13 +693,15 @@ struct SearchView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Teams and players")
             .task(id: query) {
                 let q = query.trimmingCharacters(in: .whitespaces)
-                guard q.count >= 2 else { hits = []; return }
+                guard q.count >= 2 else { hits = []; searching = false; return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 if Task.isCancelled { return }
                 searching = true
                 var results = await ESPN.search(q)
                 results += await BBLSearch.teams(matching: q)
-                if !Task.isCancelled { hits = results }
+                // A newer search is running: it shows its own results.
+                if Task.isCancelled { return }
+                hits = results
                 searching = false
             }
             .navigationTitle("Search")

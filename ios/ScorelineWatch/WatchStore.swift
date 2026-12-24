@@ -58,9 +58,19 @@ final class WatchStore: ObservableObject {
 
     /// Today's games of the leagues on the first page.
     func loadToday() async {
-        for league in todayLeagues {
-            if let list = try? await GameFeed.load(league, tab: .today) { today[league.id] = WatchLeague.sorted(list) }
+        let leagues = todayLeagues
+        // Side by side; shown together, and only when something changed.
+        let fresh = await withTaskGroup(of: (String, [Game]?).self) { group -> [String: [Game]] in
+            for league in leagues {
+                group.addTask { (league.id, try? await GameFeed.load(league, tab: .today)) }
+            }
+            var out: [String: [Game]] = [:]
+            for await (id, list) in group { if let list { out[id] = list } }
+            return out
         }
+        var next = today
+        for (id, list) in fresh { next[id] = WatchLeague.sorted(list) }
+        if next != today { today = next }
     }
 
     /// New settings from the iPhone.
@@ -72,8 +82,8 @@ final class WatchStore: ObservableObject {
                 Task { await load() }
             }
         }
-        if let leagues { defaults.set(leagues, forKey: "leagues"); leagueIds = leagues }
-        if let competitions { defaults.set(competitions, forKey: "competitions"); self.competitions = competitions }
+        if let leagues { defaults.set(leagues, forKey: "leagues"); if leagues != leagueIds { leagueIds = leagues } }
+        if let competitions { defaults.set(competitions, forKey: "competitions"); if competitions != self.competitions { self.competitions = competitions } }
     }
 
     func load() async {
@@ -95,7 +105,7 @@ final class WatchStore: ObservableObject {
         loaded = true
         // Offline: keep what is there.
         guard !fresh.isEmpty else { return }
-        games = fresh
+        if fresh != games { games = fresh }
         await share(fresh)
     }
 

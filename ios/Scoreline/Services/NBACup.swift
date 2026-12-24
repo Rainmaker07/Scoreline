@@ -86,8 +86,13 @@ enum NBACup {
 
         // Group games
         var groups: [NBACupGroup] = []
-        var usedGames = Set<String>()
-        var lastGroupGame = start
+        // Each result as "team id-score|team id-score", in both orders.
+        var played = Set<String>()
+        for r in wikiResults {
+            guard let a = ref(r.a)?.id, let b = ref(r.b)?.id else { continue }
+            played.insert("\(a)-\(r.aScore)|\(b)-\(r.bScore)")
+            played.insert("\(b)-\(r.bScore)|\(a)-\(r.aScore)")
+        }
         for g in groupTeams {
             let members = Set(g.ids)
             var picked: [Game] = []
@@ -101,18 +106,11 @@ enum NBACup {
                 let labelled = note.contains("nba cup") || note.contains("emirates nba cup")
                 if labelled && !note.contains("group") { continue }
                 if !labelled, game.state == .post, !wikiResults.isEmpty {
-                    let hs = Int(game.home.score ?? "") ?? -1, as_ = Int(game.away.score ?? "") ?? -1
-                    let matches = wikiResults.contains { r in
-                        let a = ref(r.a)?.id, b = ref(r.b)?.id
-                        return (a == game.home.id && b == game.away.id && r.aScore == hs && r.bScore == as_)
-                            || (a == game.away.id && b == game.home.id && r.aScore == as_ && r.bScore == hs)
-                    }
-                    if !matches { continue }
+                    let result = "\(game.home.id)-\(game.home.score ?? "")|\(game.away.id)-\(game.away.score ?? "")"
+                    if !played.contains(result) { continue }
                 }
                 seenPairs.insert(pair)
                 picked.append(game)
-                usedGames.insert(game.id)
-                lastGroupGame = max(lastGroupGame, game.date)
             }
             let rows = table(for: g.ids, games: picked, refs: teamRefs)
             groups.append(NBACupGroup(name: g.name, conference: g.conference, rows: rows, games: picked))
@@ -152,7 +150,6 @@ enum NBACup {
             let ids = Set(qf.games.flatMap { [$0.home.id, $0.away.id] })
             if ids.count >= 6 { qualifiedTeams = ids; done = true }
         }
-        _ = lastGroupGame
         return NBACupData(year: year, groups: groups, knockout: knockout, qualified: qualifiedTeams, groupStageDone: done)
     }
 

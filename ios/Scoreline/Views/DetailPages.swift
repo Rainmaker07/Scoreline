@@ -45,6 +45,11 @@ struct StatTableView: View {
     }
 
     var body: some View {
+        // Worked out once per redraw (not again for every cell).
+        let widths = columnWidths
+        let total = available > 0 ? available : UIScreen.main.bounds.width - 64
+        let shown = columnsShown(widths, space: total - minNameWidth)
+        let viewport = widths.prefix(shown).reduce(0, +)
         VStack(alignment: .leading, spacing: 8) {
             CardTitle(table.title)
             HStack(alignment: .top, spacing: 0) {
@@ -73,11 +78,11 @@ struct StatTableView: View {
                         }
                     }
                 }
-                .frame(width: nameWidth, alignment: .leading)
+                .frame(width: max(minNameWidth, total - viewport), alignment: .leading)
                 ScrollView(.horizontal, showsIndicators: false) {
                     VStack(alignment: .trailing, spacing: 0) {
                         HStack(spacing: 0) {
-                            ForEach(Array(table.labels.enumerated()), id: \.offset) { cell($0.element, $0.offset) }
+                            ForEach(Array(table.labels.enumerated()), id: \.offset) { cell($0.element, $0.offset, widths) }
                         }
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Theme.secondary)
@@ -85,7 +90,7 @@ struct StatTableView: View {
                         ForEach(Array(table.rows.enumerated()), id: \.offset) { i, r in
                             linked(i) {
                                 HStack(spacing: 0) {
-                                    ForEach(Array(r.values.enumerated()), id: \.offset) { cell($0.element, $0.offset) }
+                                    ForEach(Array(r.values.enumerated()), id: \.offset) { cell($0.element, $0.offset, widths) }
                                 }
                                 .font(.footnote)
                                 .frame(height: 30)
@@ -111,17 +116,14 @@ struct StatTableView: View {
 
     @State private var available: CGFloat = 0
     private var minNameWidth: CGFloat { table.rowLogos.isEmpty && routes.isEmpty && table.rowRoutes.isEmpty ? 104 : 138 }
-    private var space: CGFloat { (available > 0 ? available : UIScreen.main.bounds.width - 64) - minNameWidth }
-    private var shown: Int {
+    private func columnsShown(_ widths: [CGFloat], space: CGFloat) -> Int {
         var sum: CGFloat = 0, n = 0
         for w in widths { if sum + w > space { break }; sum += w; n += 1 }
         return max(1, n)
     }
-    private var viewport: CGFloat { widths.prefix(shown).reduce(0, +) }
-    private var nameWidth: CGFloat { max(minNameWidth, (available > 0 ? available : UIScreen.main.bounds.width - 64) - viewport) }
 
     /// Every row uses the same width per column, so values line up ("235-365" no longer shifts).
-    private var widths: [CGFloat] {
+    private var columnWidths: [CGFloat] {
         let n = max(table.labels.count, table.rows.map(\.values.count).max() ?? 0)
         return (0..<n).map { i in
             let longest = ([i < table.labels.count ? table.labels[i] : ""] + table.rows.map { i < $0.values.count ? $0.values[i] : "" })
@@ -130,7 +132,7 @@ struct StatTableView: View {
         }
     }
 
-    private func cell(_ t: String, _ i: Int) -> some View {
+    private func cell(_ t: String, _ i: Int, _ widths: [CGFloat]) -> some View {
         let w = i < widths.count ? widths[i] : 46
         return Text(t).lineLimit(1).frame(width: w, alignment: .trailing)
     }
@@ -594,9 +596,7 @@ private struct GameLogView: View {
     /// A stand-in game: the game page loads everything else from the event id.
     private func route(_ e: GameLogEntry) -> Route? {
         guard league.provider == .espn, !e.id.isEmpty else { return nil }
-        let blank = ESPN.side(J(nil))
-        return .game(Game(id: e.id, leagueId: league.id, date: e.date ?? Date(), state: .post, statusText: "Final",
-                          home: blank, away: blank, note: nil, broadcast: nil, scorers: []))
+        return .game(stubGame(id: e.id, leagueId: league.id, date: e.date))
     }
 
     var body: some View {
@@ -990,40 +990,6 @@ struct TennisPlayerInfo {
             career: career, majors: majors,
             extract: extract
         )
-    }
-}
-
-struct RiderView: View {
-    let name: String
-
-    var body: some View {
-        ScrollView {
-            Loader(id: "rider-\(name)", load: { await Wiki.summary(name) }) { w in
-                VStack(spacing: 14) {
-                    DetailHeader(image: w?.image, isLogo: false, title: w?.title ?? name, subtitle: w?.description, color: "123a6b",
-                                 customPhoto: .rider, customName: name,
-                                 trailing: AnyView(FavoriteButton(favorite: Favorite(kind: .rider, leagueId: "cycling", entityId: name, name: name, abbr: "", logo: nil))))
-                    VStack(spacing: 14) {
-                        if let e = w?.extract {
-                            VStack(alignment: .leading, spacing: 8) {
-                                CardTitle("About")
-                                Text(e).font(.subheadline)
-                                Text("Wikipedia (CC BY-SA)").font(.caption2).foregroundStyle(Theme.tertiary)
-                            }
-                            .card()
-                        } else {
-                            MessageCard(text: "No profile found for \(name).")
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
-                .padding(.bottom, 40)
-            }
-        }
-        .background(PageBackground())
-        .navigationTitle("Rider")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
     }
 }
 

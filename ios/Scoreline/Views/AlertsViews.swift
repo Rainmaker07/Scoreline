@@ -96,7 +96,7 @@ struct AlertSettingsSheet: View {
                         Button("Allow notifications") { Task { await engine.requestPermission() } }
                     }
                 } footer: {
-                    Text("While Scoreline is closed, iOS decides when it may check for updates (usually every 15–60 minutes), so alerts and Live Activity scores can be delayed. Start reminders are always on time. Real-time alerts need a push server, which can be added later.")
+                    Text("Goals, results and Live Activities of most leagues come from the Scoreline server, usually within half a minute, also while the app is closed. If it can’t be reached, scores wait until iOS lets the app check (every 15–60 minutes). Start reminders are always on time.")
                 }
             }
             .navigationTitle("Notifications")

@@ -17,8 +17,22 @@ enum OpenLiga {
 
     static func matches(_ league: League) async throws -> [J] {
         guard let url = URL(string: "\(base)/getmatchdata/\(shortcut(league))/\(season)") else { return [] }
-        let d = try await HTTP.shared.json(url, maxAge: 60)
+        // The whole season is one big file: often only while a match is on or about to start.
+        let quiet = (quietUntil[league.id] ?? .distantPast) > Date()
+        let d = try await HTTP.shared.json(url, maxAge: quiet ? 900 : 30)
         return d.array
+    }
+
+    /// No match is on before this time.
+    private static let quietUntil = LockedCache<String, Date>()
+
+    private static func noteQuiet(_ league: League, _ games: [Game]) {
+        let now = Date()
+        let busy = games.contains { g in
+            g.state == .live || (g.state == .pre && g.date > now.addingTimeInterval(-4 * 3600) && g.date < now.addingTimeInterval(900))
+        }
+        let next = games.first { $0.state == .pre && $0.date > now }?.date.addingTimeInterval(-900)
+        quietUntil[league.id] = busy ? .distantPast : (next ?? now.addingTimeInterval(3600))
     }
 
     static func side(_ t: J, score: Int?, home: Bool) -> Side {
@@ -49,7 +63,8 @@ enum OpenLiga {
         // The latest score is the goal with the most goals in it (the list isn't always in order).
         // While a match runs, "matchResults" only holds the half-time score.
         let total: (J) -> Int = { ($0["scoreTeam1"].int ?? 0) + ($0["scoreTeam2"].int ?? 0) }
-        let lastGoal = m["goals"].array.max { total($0) < total($1) }
+        let goals: [J] = m["goals"].array.sorted { total($0) < total($1) }
+        let lastGoal = goals.last
         let end = results.first { $0["resultTypeID"].int == 2 }
         let half = results.last
         let halfTotal: Int = (half?["pointsTeam1"].int ?? 0) + (half?["pointsTeam2"].int ?? 0)
@@ -66,13 +81,12 @@ enum OpenLiga {
         if state == .post, let a = s1, let b = s2 { home.winner = a > b; away.winner = b > a }
         let minute = Int(Date().timeIntervalSince(kickoff) / 60)
         let status: String = state == .post ? "FT" : state == .live ? (minute > 45 && minute < 62 ? "HT" : "\(min(90, minute > 61 ? minute - 15 : minute))'") : ""
-        let scorers: [Scorer] = m["goals"].array.map { g in
-            let teamId: String = {
-                // The side whose score went up.
-                let i = m["goals"].array.firstIndex { $0["goalID"].int == g["goalID"].int } ?? 0
-                let prev = i > 0 ? m["goals"].array[i - 1] : J(nil)
-                return (g["scoreTeam1"].int ?? 0) > (prev["scoreTeam1"].int ?? 0) ? home.id : away.id
-            }()
+        var before = 0
+        let scorers: [Scorer] = goals.map { (g: J) -> Scorer in
+            // The side whose score went up.
+            let first = g["scoreTeam1"].int ?? 0
+            let teamId = first > before ? home.id : away.id
+            before = first
             var text = "\(g["goalGetterName"].str) \(g["matchMinute"].int.map { "\($0)'" } ?? "")"
             if g["isPenalty"].bool == true { text += " (P)" }
             if g["isOwnGoal"].bool == true { text += " (OG)" }
@@ -90,7 +104,10 @@ enum OpenLiga {
         if let c = seasonCache[league.id], Date().timeIntervalSince(c.date) < 20 { return c.games }
         let games = try await matches(league).map { game($0, league: league) }.sorted { $0.date < $1.date }
         // Not while showing saved data: that copy may be old.
-        if !HTTP.savedOnly { seasonCache[league.id] = (Date(), games) }
+        if !HTTP.savedOnly {
+            seasonCache[league.id] = (Date(), games)
+            noteQuiet(league, games)
+        }
         return games
     }
 

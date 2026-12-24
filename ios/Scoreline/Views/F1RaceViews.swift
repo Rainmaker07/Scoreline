@@ -226,7 +226,10 @@ private struct F1PostRace: View {
     let race: F1.Race
 
     var body: some View {
-        Loader(id: "f1-race-\(race.id)", poll: { (_: [F1.Session]) in race.isFinished ? nil : 120 },
+        Loader(id: "f1-race-\(race.id)", poll: { (sessions: [F1.Session]) -> TimeInterval? in
+                   // Until the result has been published.
+                   race.isSettled || sessions.contains { $0.name == "Race" } ? nil : 300
+               },
                load: { try await F1.sessions(race) }, content: { (sessions: [F1.Session]) in
             content(sessions)
         })
@@ -494,8 +497,9 @@ private struct F1LapChartCard: View {
         let list = entries.filter { chart.positions[$0.id] != nil }
         let pts = points(chart, top: top)
         let ticks: [Int] = [1, 5, 10, 15, 20].filter { $0 <= top }.map { top + 1 - $0 }
+        let byDriver = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         Chart(pts) { p in
-            let e = list.first { $0.id == p.driver }
+            let e = byDriver[p.driver]
             let on = selected == nil || selected == p.driver
             LineMark(x: .value("Lap", p.lap), y: .value("Position", p.y), series: .value("Driver", p.driver))
                 .foregroundStyle(Color(hex: e?.hex ?? "8E8E93"))
@@ -542,6 +546,11 @@ private struct F1Weekend: View {
             if race.schedule.count > 1 { F1ScheduleCard(race: race) }
             Loader(id: "f1-weekend-\(race.id)", poll: { (_: [F1.Session]) in 300 },
                    load: { try await F1.sessions(race) }, content: { (sessions: [F1.Session]) in
+                       if sessions.isEmpty {
+                           // Something to show, so that this keeps looking for results.
+                           Text("Qualifying results appear here once they are published.")
+                               .font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                       }
                        ForEach(sessions) { s in F1SessionCard(session: s) }
                    })
             F1CircuitCard(race: race)

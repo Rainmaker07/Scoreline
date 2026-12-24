@@ -50,6 +50,15 @@ struct FavouritesProvider: TimelineProvider {
         return f
     }()
 
+    private static func german(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = format
+        return f
+    }
+    private static let timeFormatter = german("HH:mm")
+    private static let dayTimeFormatter = german("E, d. MMM HH:mm")
+
     private func load() async -> FavouritesEntry {
         let favs = Array(WidgetShare.load().prefix(12))
         if favs.isEmpty { return FavouritesEntry(date: Date(), games: [], hasFavorites: false) }
@@ -57,17 +66,24 @@ struct FavouritesProvider: TimelineProvider {
         var ordered: [String] = []
         for p in favs.compactMap(\.espn) where !ordered.contains(p) { ordered.append(p) }
         let paths = ordered.prefix(6)
-        let days = (-1...5).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
-        var events: [String: [(path: String, ev: ScoreboardResponse.Event)]] = [:]
-        await withTaskGroup(of: (String, [ScoreboardResponse.Event]).self) { group in
-            for path in paths {
-                for day in days {
-                    group.addTask { (path, await Self.fetch(path: path, day: day)) }
+        // Yesterday to tomorrow first; the days after only for leagues of teams that still have no next game.
+        let near = await Self.fetch(paths: Array(paths), days: -1...1)
+        var events = near.events
+        let waiting = paths.filter { path in
+            favs.contains { fav in
+                fav.espn == path && !(events[path] ?? []).contains { ev in
+                    Self.plays(fav.teamId, in: ev) && ev.status?.type?.state != "post"
                 }
             }
-            for await (path, list) in group {
-                for e in list { events[path, default: []].append((path, e)) }
-            }
+        }
+        if !waiting.isEmpty && !events.isEmpty {
+            let later = await Self.fetch(paths: Array(waiting), days: 2...5)
+            for (path, list) in later.events { events[path, default: []] += list }
+        }
+        // Offline: what was shown last.
+        if near.failed, events.isEmpty {
+            let last = WidgetShare.loadLast().filter { g in favs.contains { $0.key == g.favKey } }
+            if !last.isEmpty { return FavouritesEntry(date: Date(), games: last, hasFavorites: true) }
         }
         var picked: [(Int, Date, WidgetGameData)] = []
         let snapshot = WidgetShare.loadGames()
@@ -80,10 +96,7 @@ struct FavouritesProvider: TimelineProvider {
                 continue
             }
             guard let path = fav.espn, let list = events[path] else { continue }
-            let mine = list.filter { item in
-                (item.ev.competitions?.first?.competitors ?? []).contains { $0.team?.id == fav.teamId }
-            }
-            let parsed = mine.compactMap { Self.parse($0.ev, fav: fav) }
+            let parsed = list.filter { Self.plays(fav.teamId, in: $0) }.compactMap { Self.parse($0, fav: fav) }
             let live = parsed.filter { $0.state == 1 }
             let upcoming = parsed.filter { $0.state == 0 }.sorted { $0.date < $1.date }
             let done = parsed.filter { $0.state == 2 }.sorted { $0.date > $1.date }
@@ -97,15 +110,39 @@ struct FavouritesProvider: TimelineProvider {
             return x.0 == 2 ? x.1 > y.1 : x.1 < y.1
         }
         let games = Array(picked.prefix(4).map(\.2))
+        WidgetShare.saveLast(games)
         return FavouritesEntry(date: Date(), games: games, hasFavorites: true)
     }
 
-    private static func fetch(path: String, day: Date) async -> [ScoreboardResponse.Event] {
+    private static func plays(_ teamId: String, in ev: ScoreboardResponse.Event) -> Bool {
+        (ev.competitions?.first?.competitors ?? []).contains { $0.team?.id == teamId }
+    }
+
+    /// Scoreboards of several leagues and days (counted from today), by league. `failed`: at least one didn't load.
+    private static func fetch(paths: [String], days: ClosedRange<Int>) async -> (events: [String: [ScoreboardResponse.Event]], failed: Bool) {
+        let dates = days.compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
+        return await withTaskGroup(of: (String, [ScoreboardResponse.Event]?).self) { group -> (events: [String: [ScoreboardResponse.Event]], failed: Bool) in
+            for path in paths {
+                for day in dates {
+                    group.addTask { (path, await fetch(path: path, day: day)) }
+                }
+            }
+            var events: [String: [ScoreboardResponse.Event]] = [:]
+            var failed = false
+            for await (path, list) in group {
+                if let list { events[path, default: []] += list } else { failed = true }
+            }
+            return (events, failed)
+        }
+    }
+
+    /// nil when it couldn't be loaded.
+    private static func fetch(path: String, day: Date) async -> [ScoreboardResponse.Event]? {
         let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/\(path)/scoreboard?dates=\(dayFormatter.string(from: day))")!
         var req = URLRequest(url: url)
         req.timeoutInterval = 12
         guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let r = try? JSONDecoder().decode(ScoreboardResponse.self, from: data) else { return [] }
+              let r = try? JSONDecoder().decode(ScoreboardResponse.self, from: data) else { return nil }
         return r.events ?? []
     }
 
@@ -128,10 +165,7 @@ struct FavouritesProvider: TimelineProvider {
         if off {
             status = typeName.contains("CANCEL") || typeName.contains("ABANDONED") ? "Canc." : "PPD"
         } else if shown == 0 {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "de_DE")
-            f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "E, d. MMM HH:mm"
-            status = f.string(from: date)
+            status = (Calendar.current.isDateInToday(date) ? timeFormatter : dayTimeFormatter).string(from: date)
         } else {
             status = ev.status?.type?.shortDetail ?? (shown == 1 ? "Live" : "Final")
         }
@@ -240,7 +274,7 @@ struct FavouritesView: View {
     @ViewBuilder private var content: some View {
         switch family {
         case .accessoryInline:
-            if let g = entry.games.first { Text("\(g.leftName) \(g.leftScore)–\(g.rightScore) \(g.rightName)") }
+            if let g = entry.games.first { Text(g.state == 0 ? "\(g.status) \(g.leftName) – \(g.rightName)" : "\(g.leftName) \(g.leftScore)–\(g.rightScore) \(g.rightName)") }
         case .accessoryRectangular:
             if let g = entry.games.first {
                 VStack(alignment: .leading, spacing: 2) {

@@ -42,7 +42,7 @@ extension F1 {
     // MARK: Jolpica
 
     static func pitStops(_ race: Race) async -> [PitStop] {
-        let age: TimeInterval = race.isFinished ? 86_400 : 600
+        let age: TimeInterval = race.resultsAge
         guard let d = try? await get("\(race.season)/\(race.round)/pitstops.json?limit=100", maxAge: age, notBefore: race.resultsSettled) else { return [] }
         let list = d["MRData"]["RaceTable"]["Races"][0]["PitStops"].array
         return list.map { s in
@@ -84,7 +84,7 @@ extension F1 {
     /// Both championships after a round.
     static func standingsAfter(_ race: Race) async -> AfterRace? {
         let base = "\(race.season)/\(race.round)"
-        guard let d = try? await get("\(base)/driverStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600, notBefore: race.resultsSettled) else { return nil }
+        guard let d = try? await get("\(base)/driverStandings.json?limit=100", maxAge: race.resultsAge, notBefore: race.resultsSettled) else { return nil }
         let list = d["MRData"]["StandingsTable"]["StandingsLists"][0]
         let drivers: [Standing] = list["DriverStandings"].array.map { s in
             let team = s["Constructors"][0]
@@ -97,7 +97,7 @@ extension F1 {
         }
         guard !drivers.isEmpty else { return nil }
         var teams: [Standing] = []
-        if let c = try? await get("\(base)/constructorStandings.json?limit=100", maxAge: race.isFinished ? 86_400 : 600, notBefore: race.resultsSettled) {
+        if let c = try? await get("\(base)/constructorStandings.json?limit=100", maxAge: race.resultsAge, notBefore: race.resultsSettled) {
             let cl = c["MRData"]["StandingsTable"]["StandingsLists"][0]
             teams = cl["ConstructorStandings"].array.map { s in
                 var out = Standing(id: s["Constructor"]["constructorId"].str, position: s["position"].str, name: s["Constructor"]["name"].str,

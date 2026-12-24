@@ -13,7 +13,10 @@ enum BBL {
     /// The `pageProps` object embedded in a page.
     static func page(_ path: String, maxAge: TimeInterval) async throws -> J {
         guard let url = URL(string: base + path) else { throw FetchError.parse("Bad path") }
-        let html = try await HTTP.shared.text(url, maxAge: maxAge)
+        return try await HTTP.shared.parsed(url, maxAge: maxAge) { try pageProps(String(decoding: $0, as: UTF8.self)) }
+    }
+
+    private static func pageProps(_ html: String) throws -> J {
         let marker = #"<script id="__NEXT_DATA__" type="application/json">"#
         guard let start = html.range(of: marker),
               let end = html.range(of: "</script>", range: start.upperBound..<html.endIndex) else {
@@ -135,6 +138,7 @@ enum BBL {
                     guard g.state == .live || due,
                           let detail = try? await page("/spiele/\(g.id)", maxAge: 20) else { return (i, g) }
                     let fresh = game(detail["initialGameData"])
+                    guard !fresh.id.isEmpty else { return (i, g) }
                     return (i, g.state == .live || fresh.state != .pre ? fresh : g)
                 }
             }

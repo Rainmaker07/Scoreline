@@ -52,6 +52,8 @@ struct Game: Identifiable, Hashable {
     var broadcast: String?
     var scorers: [Scorer]
     var events: [ScoringEvent] = []
+    /// A knockout round (football): its result doesn't count for a group or league-phase table.
+    var isKnockout = false
 
     var league: League { League.byId(leagueId) ?? League.all[0] }
 
@@ -155,13 +157,28 @@ enum ESPN {
     /// Records like "11-6"; ESPN puts form strings ("WLLWW") in the same field for rugby.
     static func realRecord(_ s: String?) -> String? {
         guard let s, !s.isEmpty else { return nil }
-        if s.range(of: #"^[WLDT]+$"#, options: .regularExpression) != nil { return nil }
+        if s.allSatisfy({ "WLDT".contains($0) }) { return nil }
         return s
+    }
+
+    /// "S Bratislava", "C. Palace" (plain bytes: this runs for every team of every game).
+    private static func startsWithInitial(_ s: String) -> Bool {
+        let b = Array(s.utf8.prefix(4))
+        func upper(_ i: Int) -> Bool { i < b.count && b[i] >= 65 && b[i] <= 90 }
+        guard upper(0), b.count >= 3 else { return false }
+        let gap = b[1] == 46 ? 2 : 1
+        return b[gap] == 32 && upper(gap + 1)
+    }
+
+    /// Stage names or slugs that don't count for a table ("Round of 16", "knockout-round-playoffs").
+    static func isKnockoutStage(_ stage: String) -> Bool {
+        let s = stage.lowercased().replacingOccurrences(of: "-", with: " ")
+        return ["final", "round of", "playoff", "play off", "knockout", "3rd place", "third place"].contains { s.contains($0) }
     }
 
     /// ESPN shortens some clubs to an initial ("S Bratislava", "C Palace"): use the real name instead.
     static func displayShort(_ short: String, full: String) -> String {
-        guard short.range(of: #"^[A-Z]\.? [A-Z]"#, options: .regularExpression) != nil, !full.isEmpty else { return short }
+        guard startsWithInitial(short), !full.isEmpty else { return short }
         var n = full
         for p in ["1. FC ", "FC ", "AFC ", "SK ", "SC "] where n.hasPrefix(p) { n.removeFirst(p.count) }
         for x in [" FC", " AFC", " F.C."] where n.hasSuffix(x) { n.removeLast(x.count) }
@@ -227,7 +244,8 @@ enum ESPN {
             note: note,
             broadcast: broadcast.isEmpty ? comp["broadcast"].string : broadcast,
             scorers: scorers,
-            events: rugbyEvents
+            events: rugbyEvents,
+            isKnockout: league.family == .soccer && isKnockoutStage(e["season"]["slug"].str)
         )
     }
 
@@ -236,11 +254,11 @@ enum ESPN {
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(date))") else { return [] }
         // Days before yesterday are settled: cache them for a while.
         let settled = date < Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: Date()))!
-        // Days beyond tomorrow only change when games are added or moved: 5 minutes is plenty.
-        let farAhead = date > Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: Date()))!
+        // Days beyond tomorrow only change when games are added or moved: 5 minutes is plenty, an hour after a week.
+        let ahead = date.timeIntervalSince(Calendar.current.startOfDay(for: Date()))
         // A settled day's copy must be from after that day's late games ended.
         let dayOver = Calendar.current.startOfDay(for: date).addingTimeInterval(36 * 3600)
-        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : farAhead ? 300 : 15,
+        let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : ahead > 8 * 86_400 ? 3600 : ahead > 2 * 86_400 ? 300 : 15,
                                            notBefore: settled ? dayOver : nil)
         return d["events"].array.map { game($0, league: league) }
             .sorted { ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date) }

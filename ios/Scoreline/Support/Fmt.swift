@@ -52,14 +52,20 @@ enum Fmt {
         return englishMonths.firstIndex { $0 == n || ($0.hasPrefix(n) && n.count >= 3) }
     }
 
+    private static let monthPat = "(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?"
+    private static let monthFirst = try? NSRegularExpression(
+        pattern: "\\b\(monthPat) (\\d{1,2})(?:\\s*[-–]\\s*(?:\(monthPat) )?(\\d{1,2}))?\\b")
+    private static let dayFirst = try? NSRegularExpression(
+        pattern: "\\b(\\d{1,2})(?:\\s*[–-]\\s*(\\d{1,2}))? \(monthPat)(?: (\\d{4}))?\\b")
+
     /// Rewrites English dates in text from Wikipedia or ESPN into the app's style:
     /// "22 August – 13 September" → "22. Aug. – 13. Sep.", "20–25 January" → "20.–25. Jan.",
     /// "25 November 2026" → "25. Nov. 2026", "Dec 1-2" → "1.–2. Dez.", "Aug 21-Sep 2" → "21. Aug. – 2. Sep.".
     static func text(_ s: String) -> String {
         var out = s
-        let monthPat = "(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?"
+        guard s.contains(where: \.isNumber) else { return s }
         // "Aug 21-Sep 2" / "Dec 1-2" / "Oct 27"
-        if let re = try? NSRegularExpression(pattern: "\\b\(monthPat) (\\d{1,2})(?:\\s*[-–]\\s*(?:\(monthPat) )?(\\d{1,2}))?\\b") {
+        if let re = monthFirst {
             out = replace(re, in: out) { g in
                 guard let m1 = monthIndex(g[1] ?? ""), let d1 = g[2] else { return nil }
                 if let d2 = g[4] {
@@ -72,7 +78,7 @@ enum Fmt {
             }
         }
         // "20–25 January 2026" / "22 August" / "28 April – 3 May"
-        if let re = try? NSRegularExpression(pattern: "\\b(\\d{1,2})(?:\\s*[–-]\\s*(\\d{1,2}))? \(monthPat)(?: (\\d{4}))?\\b") {
+        if let re = dayFirst {
             out = replace(re, in: out) { g in
                 guard let d1 = g[1], let m = monthIndex(g[3] ?? "") else { return nil }
                 let year = g[4].map { " \($0)" } ?? ""

@@ -34,7 +34,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        Task { @MainActor in await AlertEngine.shared.backend.register(deviceToken: deviceToken) }
+        Task { @MainActor in
+            let engine = AlertEngine.shared
+            await engine.backend.register(deviceToken: deviceToken)
+            // The first time, the subscriptions were waiting for this token.
+            await engine.backend.sync(engine.subscriptions)
+        }
+    }
+
+    func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
+        Task { await HTTP.shared.dropMemory() }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
@@ -104,7 +113,10 @@ final class RemoteAlertBackend: AlertBackend {
             return Sub(kind: s.kind.rawValue, leagueId: s.leagueId, entityId: s.entityId, name: s.name, espn: path, prefs: s.prefs)
         }.sorted { ($0.leagueId, $0.entityId) < ($1.leagueId, $1.entityId) }
         let body = Body(token: token, env: Self.environment, subs: subs)
-        guard let data = try? JSONEncoder().encode(body) else { return }
+        // Sorted keys: otherwise the same list can look like a new one.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(body) else { return }
         let signature = String(decoding: data, as: UTF8.self)
         // Only upload on changes, and once every 6 hours to keep the registration fresh.
         guard signature != lastPayload || Date().timeIntervalSince(lastSent) > 6 * 3600 else { return }

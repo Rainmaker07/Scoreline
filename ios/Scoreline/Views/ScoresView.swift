@@ -54,7 +54,7 @@ struct LeaguePage: View {
     private var showBracket: Bool { Brackets.has(league) && (bracketOn ?? (tab == 2)) }
 
     var body: some View {
-        let firstTitle = league.isCup ? "Rounds" : league.isUEFA ? "League Phase" : "Standings"
+        let firstTitle = league.isCup ? "Rounds" : league.isUEFA && league.id != "euro" ? "League Phase" : "Standings"
         VStack(alignment: .leading, spacing: 18) {
             ScoresCard(league: league, refresh: refresh, openGame: $openGame)
             if !league.hasStandings {
@@ -76,7 +76,7 @@ struct LeaguePage: View {
             } else if tab == 2 && showBracket {
                 BracketSection(league: league, refresh: refresh)
             } else if league.id == "nba" && tab == 3 {
-                NBACupContent(openGame: $openGame)
+                NBACupContent(refresh: refresh, openGame: $openGame)
             } else if league.hasStatLeaders && tab == 1 {
                 LeadersSection(league: league, refresh: refresh)
             } else if league.isCup {
@@ -168,9 +168,13 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            ForEach(store.visibleLeagues.filter(\.isTeamSport)) { l in
-                TodaySection(league: l, refresh: refresh, openGame: $openGame) { go(l.id) }
+            // Each section brings its own gap, so leagues without games leave none.
+            VStack(spacing: 0) {
+                ForEach(store.visibleLeagues.filter(\.isTeamSport)) { l in
+                    TodaySection(league: l, refresh: refresh, openGame: $openGame) { go(l.id) }
+                }
             }
+            .padding(.top, -18)
             SectionHeader(title: "More Sports")
             HStack(spacing: 10) {
                 moreCard(league: League.byId("atp")!, subtitle: "Grand Slam draws & results")
@@ -204,7 +208,10 @@ struct TodaySection: View {
                poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : 180 },
                savedFirst: true,
                load: { try await GameFeed.load(league, tab: .today) }) { games in
-            if !games.isEmpty {
+            if games.isEmpty {
+                // Still a view: without one the section would stop looking for new games.
+                Color.clear.frame(height: 0)
+            } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Button(action: open) {
                         HStack(spacing: 10) {
@@ -226,6 +233,7 @@ struct TodaySection: View {
                         .padding(.horizontal, 14)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }
+                .padding(.top, 18)
             }
         }
     }

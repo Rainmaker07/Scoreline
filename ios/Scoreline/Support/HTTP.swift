@@ -31,7 +31,13 @@ actor HTTP {
     @TaskLocal static var savedOnly = false
 
     private let session: URLSession
-    private var memory: [String: (date: Date, data: Data)] = [:]
+    /// One response and when it was downloaded.
+    private struct Copy {
+        let date: Date
+        let data: Data
+    }
+
+    private var memory: [String: Copy] = [:]
     private var memoryBytes = 0
     /// Short-lived copies older than this are fetched again (set by pull-to-refresh).
     private var staleBefore = Date.distantPast
@@ -39,10 +45,22 @@ actor HTTP {
     func requireFresh() { staleBefore = Date() }
     #if os(watchOS)
     private let memoryLimit = 6 << 20
+    private let parsedLimit = 1 << 20
     #else
     private let memoryLimit = 48 << 20
+    private let parsedLimit = 4 << 20
     #endif
-    private var inflight: [String: Task<Data, Error>] = [:]
+    private var inflight: [String: Task<Copy, Error>] = [:]
+
+    /// Recent responses already parsed (`size` is the response's, the parsed form is several times larger).
+    private struct Parsed {
+        let date: Date
+        let value: Any
+        let size: Int
+        var used: Date
+    }
+    private var parsedCache: [String: Parsed] = [:]
+    private var parsing: [String: (date: Date, task: Task<Any, Error>)] = [:]
     private let cacheDir: URL
     private let permanentDir: URL
 
@@ -63,7 +81,14 @@ actor HTTP {
     }
 
     private func key(_ url: URL) -> String {
-        SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        let digits = Array("0123456789abcdef".utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(64)
+        for byte in SHA256.hash(data: Data(url.absoluteString.utf8)) {
+            out.append(digits[Int(byte >> 4)])
+            out.append(digits[Int(byte & 15)])
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     /// Date and location of the cached file (nothing is read yet: most lookups only need the age).
@@ -83,7 +108,7 @@ actor HTTP {
     /// Reads a file off the actor, so a slow disk doesn't hold up every other request.
     private nonisolated func read(_ file: URL) async -> Data? { try? Data(contentsOf: file) }
 
-    /// Deletes downloads nobody has asked for in two months. (Finished events in
+    /// Deletes downloads older than two months. (Finished events in
     /// Application Support are kept.)
     nonisolated func prune() {
         let fm = FileManager.default
@@ -102,7 +127,10 @@ actor HTTP {
     /// Keeps recent responses in memory, at most ~48 MB: the oldest go first.
     private func remember(_ k: String, _ data: Data, date: Date) {
         if let old = memory[k] { memoryBytes -= old.data.count }
-        memory[k] = (date, data)
+        memory[k] = nil
+        // A single huge file (a whole tennis season) would push out everything else.
+        guard data.count <= memoryLimit / 8 else { return }
+        memory[k] = Copy(date: date, data: data)
         memoryBytes += data.count
         guard memoryBytes > memoryLimit else { return }
         for (key, v) in memory.sorted(by: { $0.value.date < $1.value.date }) {
@@ -113,39 +141,45 @@ actor HTTP {
     }
 
     func data(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String] = [:], notBefore: Date? = nil) async throws -> Data {
-        let k = key(url)
+        try await copy(url, key: key(url), maxAge: maxAge, permanent: permanent, headers: headers, notBefore: notBefore).data
+    }
+
+    private func copy(_ url: URL, key k: String, maxAge: TimeInterval, permanent: Bool = false, headers: [String: String], notBefore: Date?) async throws -> Copy {
         if HTTP.savedOnly {
-            if let hit = memory[k] { return hit.data }
-            if let disk = diskFile(k), let d = await read(disk.file) { return d }
+            if let hit = memory[k] { return hit }
+            if let disk = diskFile(k), let d = await read(disk.file) { return Copy(date: disk.date, data: d) }
             throw FetchError.parse("Not saved yet")
         }
         // Never later than a minute ago, so an end time still ahead can't force a download every call.
         var floor = notBefore.map { min($0, Date().addingTimeInterval(-60)) } ?? .distantPast
         // Long-lived files (season archives, logos, profiles) are not downloaded again for a pull.
         if maxAge <= 3600 { floor = max(floor, staleBefore) }
-        if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge, hit.date >= floor { return hit.data }
+        if let hit = memory[k], Date().timeIntervalSince(hit.date) < maxAge, hit.date >= floor { return hit }
         let disk = diskFile(k)
         if let disk, Date().timeIntervalSince(disk.date) < maxAge, disk.date >= floor, let d = await read(disk.file) {
             remember(k, d, date: disk.date)
-            return d
+            return Copy(date: disk.date, data: d)
         }
         // The same URL asked for by several views at once is downloaded once.
         if let running = inflight[k] { return try await running.value }
-        let fallback = disk?.file
+        let fallback = disk
         let task = Task { try await self.download(url, key: k, permanent: permanent, headers: headers, fallback: fallback) }
         inflight[k] = task
         defer { inflight[k] = nil }
         return try await task.value
     }
 
-    private func download(_ url: URL, key k: String, permanent: Bool, headers: [String: String], fallback: URL?) async throws -> Data {
+    private func download(_ url: URL, key k: String, permanent: Bool, headers: [String: String], fallback: (date: Date, file: URL)?) async throws -> Copy {
         do {
             var request = URLRequest(url: url)
             for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
             var (data, response) = try await session.data(for: request)
             // Rate limited (Wikipedia answers 429 under load): wait as asked, then try again, twice at most.
+            // A gateway error is usually gone a moment later: one more try. (ESPN keeps plain 500s cached: no use.)
             for attempt in 1...2 {
-                guard let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode == 503 else { break }
+                guard let http = response as? HTTPURLResponse else { break }
+                let limited = http.statusCode == 429 || http.statusCode == 503
+                guard limited || (attempt == 1 && [502, 504].contains(http.statusCode)) else { break }
                 let asked = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? Double(attempt * 2)
                 try await Task.sleep(nanoseconds: UInt64(min(max(asked, 1), 6) * 1_000_000_000))
                 (data, response) = try await session.data(for: request)
@@ -153,20 +187,60 @@ actor HTTP {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw FetchError.status(http.statusCode)
             }
-            remember(k, data, date: Date())
+            let now = Date()
+            remember(k, data, date: now)
             let dir = permanent ? permanentDir : cacheDir
             try? data.write(to: dir.appendingPathComponent(k), options: .atomic)
-            return data
+            return Copy(date: now, data: data)
         } catch {
-            if let fallback, let old = await read(fallback) { return old } // offline fallback
+            if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old) } // offline fallback
             throw error
         }
     }
 
     /// Parsing runs outside the actor, so one big response doesn't hold up every other request.
     nonisolated func json(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:], notBefore: Date? = nil) async throws -> J {
-        let d = try await data(url, maxAge: maxAge, headers: headers, notBefore: notBefore)
-        return try J(data: d)
+        try await parsed(url, maxAge: maxAge, headers: headers, notBefore: notBefore) { try J(data: $0) }
+    }
+
+    /// A response turned into something else. Several views asking for the same scoreboard share one
+    /// parse, and a copy that hasn't changed isn't parsed again. One URL always goes with one `parse`.
+    func parsed<T>(_ url: URL, maxAge: TimeInterval, headers: [String: String] = [:], notBefore: Date? = nil,
+                   parse: @escaping (Data) throws -> T) async throws -> T {
+        let k = key(url)
+        let c = try await copy(url, key: k, maxAge: maxAge, headers: headers, notBefore: notBefore)
+        if let hit = parsedCache[k], hit.date == c.date, let value = hit.value as? T {
+            parsedCache[k]?.used = Date()
+            return value
+        }
+        if let running = parsing[k], running.date == c.date, let value = try await running.task.value as? T { return value }
+        let source = c.data
+        let task = Task.detached(priority: Task.currentPriority) { () throws -> Any in try parse(source) }
+        parsing[k] = (c.date, task)
+        defer { if parsing[k]?.date == c.date { parsing[k] = nil } }
+        guard let value = try await task.value as? T else { throw FetchError.parse("Unexpected data") }
+        keep(k, Parsed(date: c.date, value: value, size: source.count, used: Date()))
+        return value
+    }
+
+    private func keep(_ k: String, _ new: Parsed) {
+        parsedCache[k] = nil
+        guard new.size <= parsedLimit / 2 else { return }
+        parsedCache[k] = new
+        var total = parsedCache.values.reduce(0) { $0 + $1.size }
+        guard total > parsedLimit else { return }
+        for (key, old) in parsedCache.sorted(by: { $0.value.used < $1.value.used }) where key != k {
+            if total <= parsedLimit { break }
+            parsedCache[key] = nil
+            total -= old.size
+        }
+    }
+
+    /// iOS is short of memory: everything here can be read from the disk again.
+    func dropMemory() {
+        memory.removeAll()
+        memoryBytes = 0
+        parsedCache.removeAll()
     }
 
     nonisolated func text(_ url: URL, maxAge: TimeInterval, permanent: Bool = false, notBefore: Date? = nil) async throws -> String {
@@ -181,8 +255,7 @@ actor HTTP {
 
     /// Removes every cached response (memory, Caches and Application Support).
     func clearAll() {
-        memory.removeAll()
-        memoryBytes = 0
+        dropMemory()
         let fm = FileManager.default
         for dir in [cacheDir, permanentDir] {
             for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: f) }
@@ -194,6 +267,7 @@ actor HTTP {
         let k = key(url)
         if let old = memory[k] { memoryBytes -= old.data.count }
         memory[k] = nil
+        parsedCache[k] = nil
         try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(k))
         try? FileManager.default.removeItem(at: permanentDir.appendingPathComponent(k))
     }

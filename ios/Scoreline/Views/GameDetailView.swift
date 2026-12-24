@@ -1082,7 +1082,7 @@ private struct MLBSummaryCards: View {
     let comp: J
 
     var body: some View {
-        Loader(id: "mlb-extra-\(game.id)", load: { () async throws -> J in
+        Loader(id: "mlb-extra-\(game.id)-\(game.state.rawValue)", load: { () async throws -> J in
             let f = DateFormatter()
             f.dateFormat = "yyyyMMdd"
             f.timeZone = TimeZone(identifier: "America/New_York")
@@ -1163,36 +1163,6 @@ private struct MLBSummaryCards: View {
                             let logo = [game.home, game.away].first { $0.id == teamId }?.logo
                             LogoView(url: logo, fallback: "", size: 22)
                         }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .card()
-        }
-    }
-}
-
-private struct DecisionsCard: View {
-    let league: League
-    let comp: J
-
-    var body: some View {
-        let fa = comp["status"]["featuredAthletes"].array
-        if !fa.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                CardTitle("Decisions")
-                ForEach(Array(fa.enumerated()), id: \.offset) { _, f in
-                    NavigationLink(value: Route.player(leagueId: league.id, playerId: f["athlete"]["id"].str)) {
-                    HStack(spacing: 12) {
-                        CachedImage(url: f["athlete"]["headshot"]["href"].url) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
-                            .frame(width: 38, height: 38).clipShape(Circle())
-                        VStack(alignment: .leading) {
-                            Text(f["athlete"]["displayName"].str).font(.subheadline.weight(.bold))
-                            Text("\(f["displayName"].str) · \(f["team"]["name"].str)").font(.caption).foregroundStyle(Theme.secondary)
-                        }
-                        Spacer()
-                        Text(f["record"].str).font(.subheadline.weight(.bold))
-                    }
                     }
                     .buttonStyle(.plain)
                 }
@@ -1382,7 +1352,7 @@ private struct TimelineCard: View {
             what = t.contains("own") ? "Own goal" : t.contains("penalty") ? "Penalty" : (who.count > 1 ? "Assist: \(who[1])" : "Goal")
         } else if t.contains("yellow") {
             icon = "🟨"
-        } else if t.contains("red") {
+        } else if t.contains("card") && t.contains("red") {
             icon = "🟥"
         } else if t.contains("substitution") {
             icon = "⇄"

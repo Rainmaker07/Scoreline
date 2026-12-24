@@ -172,7 +172,9 @@ struct GameList: View {
     var body: some View {
         let cal = Calendar.current
         // Sorted once per redraw (not again for every row).
-        let list = sortedGames
+        let followed = Set(store.favorites.filter { $0.kind == .team }.map { "\($0.leagueId):\($0.entityId)" })
+        let favorites = Set(games.filter { followed.contains("\($0.leagueId):\($0.home.id)") || followed.contains("\($0.leagueId):\($0.away.id)") }.map(\.id))
+        let list = sorted(favorites)
         VStack(spacing: 0) {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
                 let newDay = i == 0 || !cal.isDate(g.date, inSameDayAs: list[i - 1].date)
@@ -187,7 +189,7 @@ struct GameList: View {
                 }
                 Button { openGame = g } label: {
                     VStack(spacing: 0) {
-                        GameRow(game: g, favorite: isFavorite(g), showDate: !showDayHeaders)
+                        GameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
                         ScorersLine(game: g)
                         if let note = g.note, !note.isEmpty,
                            g.league.family != .soccer || g.state != .post || note.contains("Penalties") {
@@ -200,18 +202,13 @@ struct GameList: View {
         }
     }
 
-    private var sortedGames: [Game] {
-        let favs = Set(store.favorites.filter { $0.kind == .team }.map { "\($0.leagueId):\($0.entityId)" })
-        func fav(_ g: Game) -> Bool { favs.contains("\(g.leagueId):\(g.home.id)") || favs.contains("\(g.leagueId):\(g.away.id)") }
+    private func sorted(_ favorites: Set<String>) -> [Game] {
         if showDayHeaders { return games.sorted { $0.date < $1.date } }
-        return games.sorted {
-            if fav($0) != fav($1) { return fav($0) }
-            return ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date)
+        return games.sorted { a, b in
+            let fa = favorites.contains(a.id), fb = favorites.contains(b.id)
+            if fa != fb { return fa }
+            return (a.state.sortRank, a.date) < (b.state.sortRank, b.date)
         }
-    }
-
-    private func isFavorite(_ g: Game) -> Bool {
-        store.isFavorite(league: g.leagueId, id: g.home.id) || store.isFavorite(league: g.leagueId, id: g.away.id)
     }
 }
 

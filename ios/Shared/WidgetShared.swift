@@ -44,6 +44,17 @@ enum WidgetShare {
         return (try? JSONDecoder().decode([WidgetFavorite].self, from: data)) ?? []
     }
 
+    /// What the widget showed last, for when it can't load anything.
+    static func saveLast(_ list: [WidgetGameData]) {
+        guard let u = url("widget-last.json"), let data = try? JSONEncoder().encode(list) else { return }
+        try? data.write(to: u, options: .atomic)
+    }
+
+    static func loadLast() -> [WidgetGameData] {
+        guard let u = url("widget-last.json"), let data = try? Data(contentsOf: u) else { return [] }
+        return (try? JSONDecoder().decode([WidgetGameData].self, from: data)) ?? []
+    }
+
     /// Games the app loaded for favourites the widget can't fetch itself.
     static func saveGames(_ list: [WidgetGameData]) {
         guard let u = url("widget-games.json"), let data = try? JSONEncoder().encode(list) else { return }

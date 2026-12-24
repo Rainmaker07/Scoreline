@@ -47,11 +47,15 @@ private struct TournamentList: View {
                         }
                         .card(padding: 14)
                     }
-                    let months = Dictionary(grouping: list) { Calendar.current.component(.month, from: $0.start) }
+                    let months = Dictionary(grouping: list) { t -> Int in
+                        // Year and month: a season can start in the last week of December.
+                        let c = Calendar.current.dateComponents([.year, .month], from: t.start)
+                        return (c.year ?? 0) * 12 + (c.month ?? 1) - 1
+                    }
                     ForEach(months.keys.sorted(), id: \.self) { m in
                         let items = months[m] ?? []
                         VStack(alignment: .leading, spacing: 0) {
-                            CardTitle(Calendar.current.monthSymbols[m - 1])
+                            CardTitle(Calendar.current.monthSymbols[m % 12])
                             ForEach(Array(items.enumerated()), id: \.element.id) { i, t in
                                 if i > 0 { Divider().overlay(Theme.separator) }
                                 TournamentRow(t: t)
@@ -393,7 +397,7 @@ private struct DrawBody: View {
                         GroupTable(title: "Group \(i == 0 ? "A" : i == 1 ? "B" : String(i + 1))", rows: rows)
                     }
                 }
-                ForEach(matches) { MatchCard(match: $0) }
+                LazyVStack(spacing: 12) { ForEach(matches) { MatchCard(match: $0) } }
             }
         }
     }
@@ -673,13 +677,21 @@ enum TennisPhotos {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .init(identifier: "en"))
     }
 
+    /// The first search result is only good enough when it's at least the same surname (else it's someone else's photo).
+    private static func sameSurname(_ found: String, _ wanted: String) -> Bool {
+        let words: (String) -> [String] = { fold($0).split(whereSeparator: { !$0.isLetter }).map(String.init) }
+        guard let surname = words(wanted).last else { return false }
+        return words(found).contains(surname)
+    }
+
     /// ATP Tour player search -> official headshot.
     static func atpHeadshot(_ name: String) async -> URL? {
         guard let q = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let url = URL(string: "https://www.atptour.com/en/-/ajax/PredictiveContentSearch/GetPlayerResults/\(q)"),
               let d = try? await HTTP.shared.json(url, maxAge: 86_400 * 30) else { return nil }
         let items = d["items"].array.isEmpty ? d["Items"].array : d["items"].array
-        guard let hit = items.first(where: { fold(($0["PlayerFirstName"].str + " " + $0["PlayerLastName"].str)) == fold(name) }) ?? items.first,
+        guard let hit = items.first(where: { fold(($0["PlayerFirstName"].str + " " + $0["PlayerLastName"].str)) == fold(name) })
+                ?? items.first(where: { sameSurname($0["PlayerLastName"].str, name) }),
               let id = (hit["PlayerId"].string ?? hit["playerId"].string)?.lowercased(),
               let img = URL(string: "https://www.atptour.com/-/media/alias/player-headshot/\(id)"),
               await ImageStore.shared.image(img) != nil else { return nil }
@@ -693,7 +705,8 @@ enum TennisPhotos {
               let d = try? await HTTP.shared.json(url, maxAge: 86_400 * 30) else { return nil }
         let players = d["results"].array.filter { $0["type"].str == "player" && $0["entity"]["sport"]["slug"].str == "tennis" }
         let target = fold(name)
-        guard let hit = players.first(where: { fold($0["entity"]["name"].str) == target }) ?? players.first,
+        guard let hit = players.first(where: { fold($0["entity"]["name"].str) == target })
+                ?? players.first(where: { sameSurname($0["entity"]["name"].str, name) }),
               let id = hit["entity"]["id"].int,
               let img = URL(string: "https://api.sofascore.app/api/v1/player/\(id)/image"),
               await ImageStore.shared.image(img) != nil else { return nil }
