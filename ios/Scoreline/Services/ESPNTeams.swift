@@ -90,15 +90,14 @@ extension ESPN {
         guard let path = league.espn,
               let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(from))-\(ESPNDate.ymd(to))&limit=300") else { return [] }
         let d = try await HTTP.shared.json(url, maxAge: 120)
-        return d["events"].array.map { game($0, league: league) }.sorted { $0.date < $1.date }
+        return events(d, league).map { game($0, league: league) }.sorted { $0.date < $1.date }
     }
 
     /// "Off Season", "Live", "Regular Season" … for the league menu.
     static func status(_ league: League) async -> String? {
-        if league.provider == .openliga { return await OpenLiga.status(league) }
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard") else { return nil }
         guard let d = try? await HTTP.shared.json(url, maxAge: 300) else { return nil }
-        let events = d["events"].array
+        let events = Self.events(d, league)
         let live = events.filter { $0["status"]["type"]["state"].str == "in" }.count
         if live > 0 { return "\(live) live" }
         let dates = events.compactMap { ESPNDate.parse($0["date"].string) }
@@ -207,7 +206,6 @@ extension ESPN {
     }
 
     static func team(_ league: League, id: String) async throws -> TeamPage {
-        if league.provider == .openliga { return try await OpenLiga.team(league, id: id) }
         guard let path = league.espn else { throw FetchError.parse("No ESPN path") }
         if league.family == .rugby {
             let groups = try await standings(league, divisions: false)

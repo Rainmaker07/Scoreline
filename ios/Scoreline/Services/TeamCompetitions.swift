@@ -26,7 +26,7 @@ enum TeamCompetitions {
         for f in favorites where f.kind == .team {
             guard let league = f.league, league.provider == .espn, league.family == .soccer else { continue }
             if let old = all[f.id], Date().timeIntervalSince(old.at) < 12 * 3600 { continue }
-            let found = await ESPN.teamGames(league, id: f.entityId)
+            let found = await league.source.teamGames(league, id: f.entityId)
             // Nothing loaded (offline): keep what was there and try again next time.
             guard !found.games.isEmpty else { continue }
             let ids = found.competitions.map(\.id)

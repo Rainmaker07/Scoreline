@@ -441,24 +441,7 @@ struct LeagueStatusText: View {
     }
 
     static func status(_ league: League) async -> String? {
-        switch league.provider {
-        case .espn:
-            return await ESPN.status(league)
-        case .bbl:
-            guard let games = try? await BBL.games() else { return nil }
-            let live = games.filter { $0.state == .live }.count
-            if live > 0 { return "\(live) live" }
-            if let next = games.first(where: { $0.state == .pre && !$0.isCalledOff }) { return "Next: \(Fmt.day(next.date))" }
-            return nil
-        case .tennis:
-            return Slam.statusLine()
-        case .cycling:
-            return CyclingService.statusLine()
-        case .openliga:
-            return await OpenLiga.status(league)
-        case .f1:
-            return await F1.status()
-        }
+        await league.status()
     }
 }
 

@@ -99,9 +99,11 @@
 			membershipExceptions = (
 				Services/BBL.swift,
 				Services/ESPN.swift,
+				Services/EuroLeague.swift,
 				Services/Favorite.swift,
 				Services/GameFeed.swift,
 				Services/Leagues.swift,
+				Services/LeagueSource.swift,
 				Services/LogoAssets.swift,
 				Services/MyTeams.swift,
 				Services/OpenLiga.swift,
@@ -122,9 +124,11 @@
 			membershipExceptions = (
 				Services/BBL.swift,
 				Services/ESPN.swift,
+				Services/EuroLeague.swift,
 				Services/Favorite.swift,
 				Services/GameFeed.swift,
 				Services/Leagues.swift,
+				Services/LeagueSource.swift,
 				Services/LogoAssets.swift,
 				Services/MyTeams.swift,
 				Services/OpenLiga.swift,

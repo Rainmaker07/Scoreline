@@ -7,7 +7,7 @@ func sortRows(_ league: League, _ rows: [StandingRow], divisions: Bool) -> [Stan
     case .soccer, .rugby:
         return rows.sorted { (Int($0.stats["rank"] ?? "") ?? 99) < (Int($1.stats["rank"] ?? "") ?? 99) }
     default:
-        if league.provider == .bbl {
+        if league.source.wholeSchedule {
             return rows.sorted { (Int($0.stats["rank"] ?? "") ?? 99) < (Int($1.stats["rank"] ?? "") ?? 99) }
         }
         if !divisions {

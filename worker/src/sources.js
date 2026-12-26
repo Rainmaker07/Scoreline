@@ -1,6 +1,7 @@
 // Game sources. Every source returns the same shape:
 // { id, date, state: "pre"|"in"|"post"|"off", status, home: {id, name, abbr, score}, away: {...} }
-// The "path" says where a league comes from: "soccer/ger.1" (ESPN), "openliga/bl3" (OpenLigaDB), "bbl/bbl" (easycredit-bbl.de).
+// The "path" says where a league comes from: "soccer/ger.1" (ESPN), "openliga/bl3" (OpenLigaDB), "bbl/bbl" (easycredit-bbl.de),
+// "euroleague/E" and "euroleague/U" (EuroLeague, EuroCup).
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 const DAY = 86400000;
@@ -8,11 +9,14 @@ const DAY = 86400000;
 export async function loadGames(path, budget) {
   if (path.startsWith("openliga/")) return openliga(path.split("/")[1], budget);
   if (path.startsWith("bbl/")) return bbl(budget);
+  if (path.startsWith("euroleague/")) return euroleague(path.split("/")[1], budget);
   let events = await scoreboard(path, null, budget);
   if (new Date().getUTCHours() < 6 && budget.left > 10) {
     const y = new Date(Date.now() - DAY).toISOString().slice(0, 10).replaceAll("-", "");
     events = events.concat(await scoreboard(path, y, budget));
   }
+  // ESPN's FIBA World Cup feed also carries the women's tournament (the men play in 2027, 2031 …).
+  if (path === "basketball/fiba") events = events.filter((e) => (e.season?.year ?? 3) % 4 === 3);
   return events.map(parseEvent).filter(Boolean);
 }
 
@@ -161,6 +165,46 @@ async function bbl(budget) {
       }
       else out.push(g);
     } else out.push(g);
+  }
+  return out;
+}
+
+// ---------- EuroLeague and EuroCup (api-live.euroleague.net, live scores from live.euroleague.net) ----------
+
+async function euroleague(code, budget) {
+  const c = new Date();
+  const season = `${code}${c.getUTCMonth() + 1 >= 7 ? c.getUTCFullYear() : c.getUTCFullYear() - 1}`;
+  budget.left--;
+  const r = await fetch(`https://api-live.euroleague.net/v2/competitions/${code}/seasons/${season}/games`, { cf: { cacheTtl: 300 } });
+  if (!r.ok) return [];
+  const list = (await r.json()).data || [];
+  const now = Date.now();
+  const out = [];
+  for (const m of list) {
+    const tip = Date.parse(m.utcDate) || 0;
+    if (!tip || tip < now - DAY || tip > now + DAY) continue;
+    const side = (t, score) => ({
+      id: String(t?.club?.code ?? ""), name: t?.club?.abbreviatedName || t?.club?.name || "", abbr: t?.club?.tvCode || "",
+      score: String(score ?? 0), logo: t?.club?.images?.crest || "",
+    });
+    let state = m.played ? "post" : "pre";
+    let a = m.played ? m.local?.score : 0, b = m.played ? m.road?.score : 0;
+    let status = m.played ? "Final" : "";
+    // A game that should be on: the live header has the score.
+    if (!m.played && tip <= now && tip > now - 4 * 3600000 && budget.left > 0) {
+      budget.left--;
+      try {
+        const h = await (await fetch(`https://live.euroleague.net/api/Header?gamecode=${m.gameCode}&seasoncode=${season}`, { cf: { cacheTtl: 8 } })).json();
+        const x = Number(h.ScoreA) || 0, y = Number(h.ScoreB) || 0;
+        if (h.Live || x + y > 0) {
+          a = x; b = y;
+          state = h.Live ? "in" : "post";
+          const clock = h.RemainingPartialTime && h.RemainingPartialTime !== "00:00" ? h.RemainingPartialTime : "";
+          status = h.Live ? [String(h.Quarter || "").trim(), clock].filter(Boolean).join(" · ") || "Live" : "Final";
+        }
+      } catch { /* not started yet */ }
+    }
+    out.push({ id: String(m.gameCode), date: tip, state, status, home: side(m.local, a), away: side(m.road, b) });
   }
   return out;
 }

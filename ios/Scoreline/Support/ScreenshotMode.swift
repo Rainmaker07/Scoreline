@@ -27,7 +27,7 @@ enum ScreenshotMode {
             guard let league = League.byId(arg1) else { return nil }
             let today = Calendar.current.startOfDay(for: Date())
             let days = (0...9).map { Calendar.current.date(byAdding: .day, value: -$0, to: today)! }
-            let games = league.provider == .bbl ? ((try? await BBL.games()) ?? []) : ((try? await GameFeed.days(league, days)) ?? [])
+            let games = league.source.wholeSchedule ? ((try? await league.source.schedule(league)) ?? []) : ((try? await GameFeed.days(league, days)) ?? [])
             return games.last { $0.state == .post }.map { .game($0) }
         case "tournament":
             let year = Calendar.current.component(.year, from: Date())

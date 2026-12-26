@@ -49,7 +49,7 @@ enum DataChecks {
                     try dcExpect(wrong.isEmpty, "days outside the round: " + wrong.map(\.label).joined(separator: ", "))
                     return "\(rounds.count) rounds"
                 }
-            } else if l.hasStandings {
+            } else if l.hasStandings && l.id != "fibawc" {
                 add("ESPN", "\(l.short) standings") {
                     let groups = try await ESPN.standings(l, divisions: false)
                     let rows = groups.flatMap(\.rows)
@@ -66,6 +66,44 @@ enum DataChecks {
             }
         }
 
+        add("ESPN", "FIBA World Cup is the men's") {
+            let games = try await GameFeed.days(dcLeague("fibawc"), dcDaysBack(2))
+            let women = try await ESPN.standings(dcLeague("fibawc"), divisions: false).flatMap(\.rows).count
+            return "\(games.count) games, \(women) table rows (none until the 2027 tournament)"
+        }
+        for id in ["euroleague", "eurocup"] {
+            add("EuroLeague", "\(dcLeague(id).name) games and table") {
+                let l = dcLeague(id)
+                let games = try await l.source.schedule(l)
+                try dcExpect(games.count > 50, "only \(games.count) games")
+                try dcExpect(games.allSatisfy { !$0.home.name.isEmpty && !$0.away.name.isEmpty }, "games without team names")
+                try dcExpect(games.allSatisfy { $0.date < Date.distantFuture }, "games without a date")
+                let groups = try await l.source.standings(l, divisions: false)
+                let rows = groups.flatMap(\.rows)
+                try dcExpect(rows.count >= 18, "only \(rows.count) table rows")
+                return "\(games.count) games, \(rows.count) teams in \(groups.count) group(s), leader \(rows.first?.short ?? "?")"
+            }
+        }
+        add("EuroLeague", "Leaders, team, player and box score") {
+            let l = dcLeague("euroleague")
+            let leaders = try await l.statLeaders()
+            try dcExpect(leaders.count >= 5, "only \(leaders.count) leader categories")
+            let games = try await l.source.schedule(l)
+            guard let last = games.last(where: { $0.state == .post }) else { return "no finished game yet" }
+            let team = try await l.teamPage(last.home.id)
+            try dcExpect(team.roster.count >= 8, "roster of \(team.name): \(team.roster.count)")
+            try dcExpect(!team.games.isEmpty, "no games for \(team.name)")
+            let id = leaders.first?.leaders.first?.athleteId ?? ""
+            let player = try await l.playerPage(id)
+            try dcExpect(!player.seasonStats.isEmpty, "no stats for \(player.name)")
+            let box = try await l.boxDetail(last.id)
+            let players = box.box.values.reduce(0) { $0 + $1.count }
+            try dcExpect(players >= 16, "only \(players) players in the box score")
+            try dcExpect(!box.plays.isEmpty, "no play-by-play")
+            let total = (box.box[last.home.id] ?? []).reduce(0) { $0 + (Int($1.stats[1]) ?? 0) }
+            try dcExpect(String(total) == (last.home.score ?? ""), "box score points \(total) ≠ result \(last.home.score ?? "?")")
+            return "\(team.name): \(team.roster.count) players · \(player.name) · \(players) in box, \(box.plays.count) plays"
+        }
         add("ESPN", "NBA results have scores") {
             let games = try await GameFeed.days(dcLeague("nba"), dcDaysBack(6)).filter { $0.state == .post }
             try dcExpect(!games.isEmpty, "no finished games in the last week")
@@ -212,7 +250,7 @@ enum DataChecks {
         }
         add("OpenLigaDB", "3. Liga") {
             let l = dcLeague("bl3")
-            let table = try await OpenLiga.table(l)
+            let table = try await l.source.standings(l, divisions: false)
             let games = try await OpenLiga.games(l)
             try dcExpect((table.first?.rows.count ?? 0) >= 18, "table rows: \(table.first?.rows.count ?? 0)")
             return "\(table.first?.rows.count ?? 0) teams, leader \(table.first?.rows.first?.name ?? "?"), \(games.count) matches"

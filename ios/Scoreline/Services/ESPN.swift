@@ -250,7 +250,6 @@ enum ESPN {
     }
 
     static func scoreboard(_ league: League, date: Date) async throws -> [Game] {
-        if league.provider == .openliga { return try await OpenLiga.games(league, on: date) }
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(date))") else { return [] }
         // Days before yesterday are settled: cache them for a while.
         let settled = date < Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: Date()))!
@@ -260,8 +259,16 @@ enum ESPN {
         let dayOver = Calendar.current.startOfDay(for: date).addingTimeInterval(36 * 3600)
         let d = try await HTTP.shared.json(url, maxAge: settled ? 86_400 * 3 : ahead > 8 * 86_400 ? 3600 : ahead > 2 * 86_400 ? 300 : 15,
                                            notBefore: settled ? dayOver : nil)
-        return d["events"].array.map { game($0, league: league) }
+        return events(d, league).map { game($0, league: league) }
             .sorted { ($0.state.sortRank, $0.date) < ($1.state.sortRank, $1.date) }
+    }
+
+    /// The events of a scoreboard or schedule. ESPN's FIBA World Cup feed also carries the women's
+    /// tournament; the men play in 2023, 2027, 2031 …
+    static func events(_ d: J, _ league: League) -> [J] {
+        let all = d["events"].array
+        guard league.id == "fibawc" else { return all }
+        return all.filter { ($0["season"]["year"].int ?? 3) % 4 == 3 }
     }
 
     static func summary(_ league: League, id: String) async throws -> J {
@@ -311,9 +318,9 @@ enum ESPN {
     }
 
     static func standings(_ league: League, divisions: Bool) async throws -> [StandingGroup] {
-        if league.provider == .openliga { return try await OpenLiga.table(league) }
         guard let path = league.espn, let url = URL(string: "\(core)/\(path)/standings\(divisions ? "?level=3" : "")") else { return [] }
         let d = try await HTTP.shared.json(url, maxAge: 300)
+        if league.id == "fibawc", let year = d["children"][0]["standings"]["season"].int, year % 4 != 3 { return [] }
         var out: [StandingGroup] = []
         collect(d, into: &out)
         return out
@@ -365,7 +372,6 @@ enum ESPN {
     }
 
     static func leaders(_ league: League, group: Int? = nil) async throws -> [LeaderCategory] {
-        if league.provider == .openliga { return try await OpenLiga.leaders(league) }
         guard let path = league.espn else { return [] }
         if league.family == .soccer {
             guard let url = URL(string: "\(site)/\(path)/statistics") else { return [] }

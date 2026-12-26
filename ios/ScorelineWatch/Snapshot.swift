@@ -37,12 +37,12 @@ enum Snapshot {
 
     /// A game from its day's scoreboard (ESPN files late games under the US date, so the day before counts too).
     static func find(_ league: League, id: String, date: Date) async -> Game? {
-        if league.provider == .bbl { return try? await BBL.games().first { $0.id == id } }
+        if league.source.wholeSchedule { return try? await league.source.schedule(league).first { $0.id == id } }
         let cal = Calendar.current
         let day = cal.startOfDay(for: date)
         for offset in [0, -1] {
             guard let d = cal.date(byAdding: .day, value: offset, to: day) else { continue }
-            if let g = try? await ESPN.scoreboard(league, date: d).first(where: { $0.id == id }) { return g }
+            if let g = try? await league.source.scoreboard(league, date: d).first(where: { $0.id == id }) { return g }
         }
         return nil
     }

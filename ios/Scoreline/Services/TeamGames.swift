@@ -15,10 +15,6 @@ extension ESPN {
 
     /// Only a club's games (its schedules), without the table, roster and statistics of `team`.
     static func teamGames(_ league: League, id: String) async -> (games: [Game], competitions: [League]) {
-        if league.provider == .openliga {
-            let all = (try? await OpenLiga.games(league)) ?? []
-            return (all.filter { $0.home.id == id || $0.away.id == id }, [league])
-        }
         guard let path = league.espn else { return ([], [league]) }
         if league.family == .rugby {
             let all = (try? await seasonGames(league)) ?? []
@@ -26,9 +22,9 @@ extension ESPN {
         }
         let base = "\(site)/\(path)/teams/\(id)"
         async let schedJ = HTTP.shared.json(URL(string: "\(base)/schedule")!, maxAge: 300)
-        let events = (try? await schedJ)?["events"].array ?? []
+        let listed = (try? await schedJ).map { Self.events($0, league) } ?? []
 
-        var games = events.map { scheduleGame($0, league: league) }
+        var games = listed.map { scheduleGame($0, league: league) }
         var competitions: [League] = [league]
         if league.family == .soccer {
             // A club's other competitions are the domestic cup and Europe; a national team's are the other tournaments.
@@ -47,7 +43,7 @@ extension ESPN {
                         var evs: [J] = []
                         for suffix in ["", "?fixture=true"] {
                             if let u = URL(string: "\(site)/\(p)/teams/\(id)/schedule\(suffix)"),
-                               let j = try? await HTTP.shared.json(u, maxAge: 300) { evs += j["events"].array }
+                               let j = try? await HTTP.shared.json(u, maxAge: 300) { evs += Self.events(j, c) }
                         }
                         return (c, evs)
                     }
@@ -57,7 +53,7 @@ extension ESPN {
                 return out
             }
             if let fx = URL(string: "\(base)/schedule?fixture=true"), let more = try? await HTTP.shared.json(fx, maxAge: 300) {
-                games += more["events"].array.map { scheduleGame($0, league: league) }
+                games += Self.events(more, league).map { scheduleGame($0, league: league) }
             }
             for (c, evs) in found where !evs.isEmpty {
                 competitions.append(c)

@@ -26,7 +26,7 @@ private func columns(_ league: League) -> [Col] {
                 Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "gamesBehind", label: "GB", width: 32),
                 Col(key: "Last Ten Games", label: "L10", width: 34), Col(key: "streak", label: "STRK", width: 36)]
     default:
-        if league.provider == .bbl {
+        if league.source.wholeSchedule {
             // Five columns so names like "Braunschweig" fit; L10 is in the expanded row.
             return [Col(key: "wins", label: "W", width: 24), Col(key: "losses", label: "L", width: 24),
                     Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "differential", label: "+/-", width: 40),
@@ -52,7 +52,7 @@ private func details(_ league: League) -> [Col] {
                 Col(key: "pointsAgainst", label: "Runs allowed"), Col(key: "pointDifferential", label: "Run differential"),
                 Col(key: "vs. Div.", label: "vs. Division")]
     default:
-        if league.provider == .bbl {
+        if league.source.wholeSchedule {
             return [Col(key: "Last Ten Games", label: "Last 10"), Col(key: "Home", label: "Home"), Col(key: "Road", label: "Away"),
                     Col(key: "pointsFor", label: "Points scored"), Col(key: "pointsAgainst", label: "Points allowed"),
                     Col(key: "gamesPlayed", label: "Games")]
@@ -137,9 +137,11 @@ private func zones(_ league: League, group: StandingGroup, rows: [StandingRow], 
                 : i < 6 ? Zone(label: "Wild Card", color: Color(hex: "64d2ff")) : nil
         }
     default:
-        if league.provider == .bbl {
+        if league.source.wholeSchedule {
+            if league.id == "eurocup" { return Array(repeating: nil, count: n) }
+            let relegation = league.id == "bbl"
             return byIndex { i in
-                i < 6 ? playoffs : i < 10 ? playIn : i >= n - 2 ? Zone(label: "Relegation", color: Color(hex: "ff453a")) : nil
+                i < 6 ? playoffs : i < 10 ? playIn : relegation && i >= n - 2 ? Zone(label: "Relegation", color: Color(hex: "ff453a")) : nil
             }
         }
         if divisions { return Array(repeating: nil, count: n) }
@@ -268,7 +270,7 @@ struct StandingsSection: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if (league.family == .basketball || league.family == .baseball) && league.provider == .espn {
+            if (league.id == "nba" || league.id == "mlb") {
                 TextTabs(items: [false, true], selection: $divisions) {
                     $0 ? "Division" : (league.family == .baseball ? "League" : "Conference")
                 }
@@ -277,9 +279,9 @@ struct StandingsSection: View {
                    poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
                    savedFirst: true,
                    load: { () async throws -> StandingsData in
-                       if league.provider == .bbl { return StandingsData(groups: try await BBL.standings(), liveGames: []) }
+                       if league.source.wholeSchedule { return StandingsData(groups: try await league.source.standings(league, divisions: false), liveGames: []) }
                        async let running = liveForTable()
-                       let groups = try await ESPN.standings(league, divisions: divisions)
+                       let groups = try await league.source.standings(league, divisions: divisions)
                        let live = await running
                        var fixed = groups
                        var extra = false
@@ -417,7 +419,7 @@ struct StandingsTable: View {
                 HStack(spacing: 4) {
                     HStack(spacing: 4) {
                         RoundedRectangle(cornerRadius: 1.5).fill(zone?.color ?? .clear).frame(width: 3, height: 18)
-                        Text(r.stats["rank"].flatMap { league.family == .soccer || league.family == .rugby || league.provider == .bbl ? $0 : nil } ?? "\(index + 1)")
+                        Text(r.stats["rank"].flatMap { league.family == .soccer || league.family == .rugby || league.source.wholeSchedule ? $0 : nil } ?? "\(index + 1)")
                             .foregroundStyle(Theme.secondary)
                             .font(.footnote.weight(.semibold))
                     }
@@ -429,7 +431,7 @@ struct StandingsTable: View {
                             HStack(spacing: 4) {
                                 // One line, never cut: the full name if it fits, else slightly smaller,
                                 // else a short form ("Dinamo Zagreb" -> "D. Zagreb").
-                                let name = league.family == .soccer || league.family == .rugby || league.provider == .bbl ? tableName(r.short) : r.abbr
+                                let name = league.family == .soccer || league.family == .rugby || league.source.wholeSchedule ? tableName(r.short) : r.abbr
                                 ViewThatFits(in: .horizontal) {
                                     Text(name).lineLimit(1)
                                     Text(name).lineLimit(1).font(.system(size: 12.5, weight: .semibold))

@@ -195,6 +195,11 @@ jobs:
           shot 26d-cycling-teams    22 -selectedLeague cycling -cyclingTabV2 2
           shot 26e-team             16 -selectedLeague cycling -shotRoute "cyclingTeam:UAE Team Emirates XRG"
           shot 27-settings          6  -selectedLeague home -shotSettings YES
+          shot 28-euroleague        14 -selectedLeague euroleague
+          shot 28b-euroleague-game  16 -selectedLeague euroleague -shotRoute game:euroleague
+          shot 28c-euroleague-box   16 -selectedLeague euroleague -shotRoute game:euroleague -shotGameTab "Box Score"
+          shot 28d-euroleague-team  14 -selectedLeague euroleague -shotRoute team:euroleague:BAR
+          shot 29-africa-cup        14 -selectedLeague afcon
 
       - name: Watch screenshots
         timeout-minutes: 15

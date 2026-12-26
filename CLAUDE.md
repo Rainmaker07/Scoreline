@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.1.5, build 60)
+## Where things stand (version 2.2, build 61)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -122,6 +122,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.1.4: `ESPN.matchDays` takes the next year when a round's window opens in December but is played in February (the cup-round checks now test this); watch game header: score between the logos, names below.
 
 2.1.4 was CI-verified (109/109) and uploaded to TestFlight. 2.1.5: `League.teamGroup` / `Favorite.teamKey` (football team ids are shared by all club, and all national, competitions), `TeamCompetitions` (cached 12 h) expands alert subscriptions and `WidgetFavorite.also`; pull-to-refresh goes through `\.refreshTick` + `Refreshing` (never put a refresh counter into a `Loader` id); `.gameSheet($openGame)`; `scorePoll` for score lists. Plan agreed with the user (run all, push to TestFlight): 2.2 data-source cleanup + EuroLeague, Africa Cup, Copa América, FIBA World Cup; 2.3 design (date bar, next match, league switching, long-press menu, onboarding, live first, compact view, seasonal leagues, offline notes, Dynamic Type/VoiceOver, haptics); 2.4 alerts for tennis/cycling/F1, follow a single match, no-spoiler mode, "what if" table, EuroCup.
+
+2.2: team-sport sources sit behind `LeagueSource` (`Services/LeagueSource.swift`, `league.source`; iPhone-only pages in `LeaguePages.swift`): don't add `provider ==` checks in views. EuroLeague/EuroCup (`EuroLeague.swift`, `EuroLeaguePages.swift`; provider `.euroleague`, match page reuses `BBL.GameDetail`; live behaviour not yet observed during a game; push server path `euroleague/E|U`). New ESPN leagues `afcon`, `afconq`, `copa`, `fibawc`; ESPN's FIBA feed also carries the women's World Cup, so `ESPN.events` keeps years with `% 4 == 3`. No FIBA bracket yet. EuroBasket waits until there is data (2029).
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

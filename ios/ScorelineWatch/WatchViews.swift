@@ -466,9 +466,7 @@ struct WatchTable: View {
         .navigationTitle("Table")
         .containerBackground(Color(watchHex: league.color).gradient.opacity(0.6), for: .navigation)
         .polling(every: { 300 }) {
-            if league.provider == .bbl {
-                if let list = try? await BBL.standings() { groups = list }
-            } else if let list = try? await ESPN.standings(league, divisions: false) {
+            if let list = try? await league.source.standings(league, divisions: false) {
                 groups = list
             }
             loaded = true

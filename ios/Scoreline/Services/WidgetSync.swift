@@ -11,7 +11,7 @@ enum WidgetSync {
         await TeamCompetitions.update(favs)
         var list: [WidgetFavorite] = []
         for f in favs {
-            guard let l = f.league, l.isTeamSport, l.espn != nil || l.provider == .openliga || l.provider == .bbl else { continue }
+            guard let l = f.league, l.isTeamSport else { continue }
             let file = await AlertEngine.shareLogo(f.logo)
             var also: [String: String] = [:]
             for id in TeamCompetitions.leagues(of: f) where id != l.id { if let path = League.byId(id)?.espn { also[id] = path } }
@@ -37,8 +37,8 @@ enum WidgetSync {
         for f in favs {
             guard let league = League.byId(f.leagueId) else { continue }
             if cache[league.id] == nil {
-                if league.provider == .bbl {
-                    cache[league.id] = try? await BBL.games()
+                if league.source.wholeSchedule {
+                    cache[league.id] = try? await league.source.schedule(league)
                 } else {
                     let days = (-1...6).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
                     cache[league.id] = try? await GameFeed.days(league, days)

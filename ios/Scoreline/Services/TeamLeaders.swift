@@ -15,6 +15,15 @@ enum TeamLeaders {
 
     static func load(_ league: League, teamId: String, teamName: String) async -> [Leader] {
         switch league.provider {
+        case .euroleague:
+            guard let rows = try? await EuroLeague.playerStats(league) else { return [] }
+            let mine = rows.filter { $0["player"]["team"]["code"].str == teamId }
+            return [("pointsScored", "Points"), ("totalRebounds", "Rebounds"), ("assists", "Assists")].compactMap { key, label in
+                guard let best = mine.max(by: { ($0[key].double ?? 0) < ($1[key].double ?? 0) }) else { return nil }
+                let p = best["player"]
+                return Leader(category: label, name: EuroLeague.personName(p["name"].str), playerId: p["code"].str,
+                              position: nil, headshot: p["imageUrl"].url, value: String(format: "%.1f", best[key].double ?? 0))
+            }
         case .bbl:
             guard let rows = try? await BBL.seasonPlayerRows() else { return [] }
             let mine = rows.filter { r in
@@ -45,7 +54,7 @@ enum TeamLeaders {
             return out
         case .soccer:
             // League top scorers and assisters, filtered to this team.
-            guard let cats = try? await ESPN.leaders(league) else { return [] }
+            guard let cats = try? await league.statLeaders() else { return [] }
             return cats.compactMap { c in
                 guard let l = c.leaders.first(where: { FotMobMatch.sameTeam($0.team ?? "", teamName) }) else { return nil }
                 return Leader(category: c.label, name: l.name, playerId: l.athleteId ?? "", position: l.position, headshot: l.headshot, value: l.value)

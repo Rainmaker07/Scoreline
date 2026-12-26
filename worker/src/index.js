@@ -150,6 +150,7 @@ const LEAGUES = {
   bl3: "3. Liga", ucl: "Champions League", uel: "Europa League", uecl: "Conference League", seriea: "Serie A",
   laliga: "LALIGA", ligue1: "Ligue 1", champ: "Championship", dfb: "DFB-Pokal", fac: "FA Cup", wc: "World Cup",
   euro: "EURO", unl: "Nations League", friendly: "Friendlies", prem: "Premiership Rugby",
+  euroleague: "EuroLeague", eurocup: "EuroCup", afcon: "Africa Cup", afconq: "AFCON Qualifying", copa: "Copa América", fibawc: "FIBA World Cup",
 };
 
 const logos = (...teams) => teams.map((t) => t.logo).filter(Boolean);
@@ -179,7 +180,7 @@ export function alertsFor(path, g, old, subs) {
     if (oldState === "pre" && g.state === "in" && p.start) add(`${left.name} vs ${right.name}`, ["Started", league].filter(Boolean).join(" · "), `start-${g.id}`);
     // Only a score that went up is news: one that goes down is a goal ruled out again.
     const homeUp = Number(g.home.score) > Number(oldHome), awayUp = Number(g.away.score) > Number(oldAway);
-    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && !path.startsWith("bbl/") && (homeUp || awayUp)) {
+    if (oldState === "in" && g.state === "in" && p.scores && !path.startsWith("basketball") && !path.startsWith("bbl/") && !path.startsWith("euroleague/") && (homeUp || awayUp)) {
       const team = homeUp && awayUp ? `${left.name} & ${right.name}` : homeUp ? g.home.name : g.away.name;
       const emoji = soccerLike(path) ? "⚽ " : path.startsWith("rugby") ? "🏉 " : path.startsWith("baseball") ? "⚾ " : "";
       add(`${emoji}${team} score${homeUp && awayUp ? "" : "s"}${soccerLike(path) ? "!" : ""}`, `${line} · ${g.status}`, `score-${g.id}-${g.home.score}-${g.away.score}`,

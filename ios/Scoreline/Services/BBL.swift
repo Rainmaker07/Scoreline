@@ -304,6 +304,13 @@ enum BBL {
 
     // MARK: Play-by-play
 
+    /// Home win probability in a 40-minute game: ~11 points of spread, 2.5 points home advantage.
+    static func winChance(margin: Int, secondsLeft: Double) -> Double {
+        let frac = max(secondsLeft / 2400, 0.0005)
+        let z = (Double(margin) + 2.5 * frac) / (11.0 * frac.squareRoot())
+        return 0.5 * (1 + erf(z / 2.0.squareRoot()))
+    }
+
     /// Turns the site's actions into plays with a running score, plus a win probability
     /// estimate (score margin, time left and home advantage; BBL publishes none).
     static func playByPlay(_ actions: [J], names: [String: String], homeId: String, awayId: String) -> (plays: [PlayItem], points: [WinPoint]) {
@@ -321,14 +328,6 @@ enum BBL {
             let inPeriod = parts.count == 3 ? parts[1] * 60 + parts[2] : 0
             let periodsAfter = Double(max(0, 4 - period))
             return inPeriod + periodsAfter * 600
-        }
-        func estimate(_ margin: Int, _ left: Double) -> Double {
-            // Normal model: ~11 points of spread over a full game, 2.5 points home advantage.
-            let frac = max(left / 2400, 0.0005)
-            let mean = Double(margin) + 2.5 * frac
-            let sd = 11.0 * frac.squareRoot()
-            let z = mean / sd
-            return 0.5 * (1 + erf(z / 2.0.squareRoot()))
         }
         for a in actions {
             let type = a["type"].str
@@ -368,7 +367,7 @@ enum BBL {
                                 scoring: scoring, teamId: team == "0" ? "" : team, away: away, home: home, groupKey: "\(period)")
             plays.append(item)
             if scoring || type == "END" || points.isEmpty {
-                let pHome = estimate(home - away, secondsLeft(period, a["gameTime"].str))
+                let pHome = winChance(margin: home - away, secondsLeft: secondsLeft(period, a["gameTime"].str))
                 points.append(WinPoint(id: points.count, away: (1 - pHome) * 100, play: item))
             }
         }

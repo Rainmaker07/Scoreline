@@ -67,14 +67,13 @@ struct LeadersSection: View {
     private var leadersBody: some View {
         Loader(id: "\(league.id)-leaders" + (isMLB ? "-\(mlbLeague)-\(mlbType)" : ""),
                load: { () async throws -> [LeaderCategory] in
-                   if league.provider == .bbl { return try await BBL.leaders() }
                    if league.family == .rugby { return try await RugbyStats.leaders(league) }
                    if isMLB {
                        if mlbType == 2 { return try await ESPN.mlbFielding(group: mlbGroup) }
-                       let all = try await ESPN.leaders(league, group: mlbGroup)
+                       let all = try await league.statLeaders(group: mlbGroup)
                        return all.filter { ESPN.mlbPitchingCategories.contains($0.name) == (mlbType == 1) }
                    }
-                   return try await ESPN.leaders(league)
+                   return try await league.statLeaders()
                }) { cats in
             if cats.isEmpty {
                 MessageCard(text: "No stat leaders available yet this season.")

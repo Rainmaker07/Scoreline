@@ -26,7 +26,7 @@ struct BracketRound: Identifiable, Hashable {
 enum Brackets {
     /// Leagues with a bracket.
     static func has(_ league: League) -> Bool {
-        league.isCup || league.isUEFA || ["wc", "euro", "unl", "nba", "mlb"].contains(league.id)
+        league.isCup || league.isUEFA || ["wc", "euro", "unl", "afcon", "copa", "nba", "mlb"].contains(league.id)
     }
 
     /// `season` forces a playoff year (NBA / MLB); the data checks use it off-season.
@@ -81,6 +81,7 @@ enum Brackets {
         switch league.id {
         case "wc": return now < date(ly + 1, 9, 1)
         case "euro": return now < date(ly + 3, 3, 1)
+        case "afcon", "copa": return now < date(ly, 9, 1)
         case "unl": return latest >= lastStart(9)
         default:
             if league.isUEFA { return latest >= lastStart(7) }
@@ -154,7 +155,7 @@ enum Brackets {
             return all
         }
 
-        if ["wc", "euro"].contains(league.id) {
+        if ["wc", "euro", "afcon", "copa"].contains(league.id) {
             // One match per tie and ESPN's round windows overlap, so assign the games by order:
             // the first 16 matches are the round of 32, the next 8 the round of 16, and so on.
             var seen = Set<String>()

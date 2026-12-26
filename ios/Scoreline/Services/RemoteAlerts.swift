@@ -91,6 +91,7 @@ final class RemoteAlertBackend: AlertBackend {
         case .espn: return l.espn
         case .openliga: return "openliga/\(l.id)"
         case .bbl: return "bbl/bbl"
+        case .euroleague: return "euroleague/\(EuroLeague.code(l))"
         default: return nil
         }
     }

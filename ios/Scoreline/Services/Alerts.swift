@@ -225,7 +225,6 @@ final class AlertEngine: ObservableObject {
         await withTaskGroup(of: (String, [Game]?).self) { group -> [String: [Game]] in
             for (league, date) in wanted {
                 group.addTask {
-                    if league.provider == .bbl { return (league.id, try? await BBL.games()) }
                     // The day before (late games), the day itself and the next.
                     let cal = Calendar.current
                     let day = cal.startOfDay(for: date)

@@ -209,8 +209,7 @@ struct TeamView: View {
         ScrollView {
             Loader(id: "team-\(leagueId)-\(teamId)",
                    load: { () async throws -> TeamPage in
-                       if league.provider == .bbl { return try await BBL.team(teamId) }
-                       return try await ESPN.team(league, id: teamId)
+                       return try await league.teamPage(teamId)
                    }) { t in
                 VStack(spacing: 14) {
                     DetailHeader(
@@ -539,8 +538,7 @@ struct PlayerView: View {
         ScrollView {
             Loader(id: "player-\(leagueId)-\(playerId)",
                    load: { () async throws -> PlayerPage in
-                       if league.provider == .bbl { return try await BBL.player(playerId) }
-                       return try await ESPN.player(league, id: playerId)
+                       return try await league.playerPage(playerId)
                    }) { p in
                 VStack(spacing: 14) {
                     DetailHeader(image: p.headshot, isLogo: false, title: p.name, subtitle: p.team, color: nil,
@@ -666,8 +664,7 @@ private struct TeamPicker: View {
                    let groups: [StandingGroup]
                    // Cups and friendlies have no table: their list of teams.
                    if league.isCup || !league.hasStandings { return try await ESPN.teamList(league) }
-                   if league.provider == .bbl { groups = try await BBL.standings() }
-                   else { groups = try await ESPN.standings(league, divisions: false) }
+                   groups = try await league.source.standings(league, divisions: false)
                    var seen = Set<String>()
                    return groups.flatMap(\.rows).filter { seen.insert($0.id).inserted }.sorted { $0.name < $1.name }
                }) { teams in

@@ -15,37 +15,44 @@ enum GameFeed {
     static func load(_ league: League, tab: ScoreTab) async throws -> [Game] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        switch league.provider {
-        case .bbl:
-            let all = try await BBL.games()
+        // ESPN groups games by US date; we group by the local calendar day, so
+        // fetch the neighbouring ESPN day too and filter by local date.
+        func day(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: today)! }
+        if league.source.wholeSchedule {
+            let all = try await league.source.schedule(league)
             switch tab {
             case .yesterday:
-                let y = cal.date(byAdding: .day, value: -1, to: today)!
-                let recent = all.filter { cal.isDate($0.date, inSameDayAs: y) }
-                // The BBL plays mostly at weekends: fall back to the last finished round.
-                return recent.isEmpty ? all.filter { $0.state == .post && $0.date < today } : recent
+                let recent = all.filter { cal.isDate($0.date, inSameDayAs: day(-1)) }
+                if !recent.isEmpty { return recent }
+                // Not every day has games: the last finished round then.
+                let done = all.filter { $0.state == .post && $0.date < today }
+                guard let last = done.map(\.date).max() else { return [] }
+                return done.filter { last.timeIntervalSince($0.date) < 4 * 86_400 }
             case .today:
                 return all.filter(onToday)
             case .upcoming:
-                return all.filter { $0.date >= cal.date(byAdding: .day, value: 1, to: today)! }
+                let next = all.filter { $0.date >= day(1) }
+                guard let first = next.map(\.date).min() else { return [] }
+                return next.filter { $0.date.timeIntervalSince(first) < 14 * 86_400 }
             }
-        default:
-            // ESPN groups games by US date; we group by the local calendar day, so
-            // fetch the neighbouring ESPN day too and filter by local date.
-            func day(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: today)! }
-            switch tab {
-            case .yesterday:
-                return try await days(league, [day(-2), day(-1)]).filter { cal.isDate($0.date, inSameDayAs: day(-1)) }
-            case .today:
-                return try await days(league, [day(-1), day(0)]).filter(onToday)
-            case .upcoming:
-                return try await days(league, (0...7).map(day)).filter { $0.date >= day(1) }
-            }
+        }
+        switch tab {
+        case .yesterday:
+            return try await days(league, [day(-2), day(-1)]).filter { cal.isDate($0.date, inSameDayAs: day(-1)) }
+        case .today:
+            return try await days(league, [day(-1), day(0)]).filter(onToday)
+        case .upcoming:
+            return try await days(league, (0...7).map(day)).filter { $0.date >= day(1) }
         }
     }
 
     /// Single-day requests in parallel (ESPN refuses date ranges for team sports).
     static func days(_ league: League, _ dates: [Date]) async throws -> [Game] {
+        let source = league.source
+        if source.wholeSchedule {
+            let wanted = Set(dates.map { Calendar.current.startOfDay(for: $0) })
+            return try await source.schedule(league).filter { wanted.contains(Calendar.current.startOfDay(for: $0.date)) }
+        }
         // One failing day no longer loses every day: each day is retried once, then skipped.
         // At most eight requests run at a time.
         var failures = 0
@@ -54,10 +61,10 @@ enum GameFeed {
             var seen = Set<String>()
             var next = 0
             let fetch: @Sendable (Date) async -> [Game]? = { d in
-                if let g = try? await ESPN.scoreboard(league, date: d) { return g }
+                if let g = try? await source.scoreboard(league, date: d) { return g }
                 if HTTP.savedOnly { return nil }
                 try? await Task.sleep(nanoseconds: 400_000_000)
-                return try? await ESPN.scoreboard(league, date: d)
+                return try? await source.scoreboard(league, date: d)
             }
             while next < min(8, dates.count) {
                 let d = dates[next]

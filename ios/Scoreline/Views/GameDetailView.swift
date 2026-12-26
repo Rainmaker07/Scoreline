@@ -15,10 +15,10 @@ struct GameDetailView: View {
                        load: { OpenLiga.game(try await OpenLiga.match(game.league, id: game.id), league: game.league) }) { g in
                     OpenLigaGameDetail(game: g, embedded: embedded, dismiss: { dismiss() })
                 }
-            } else if game.league.provider == .bbl {
+            } else if game.league.source.wholeSchedule {
                 Loader(id: game.id,
                        poll: { (d: BBL.GameDetail) in gamePoll(d.game.state, start: d.game.date, live: 20) },
-                       load: { try await BBL.gameDetail(game.id) }) { d in
+                       load: { try await game.league.boxDetail(game.id) }) { d in
                     BBLGameDetailContent(detail: d, embedded: embedded, dismiss: { dismiss() })
                 }
             } else {
@@ -334,7 +334,7 @@ private struct BBLGameDetailContent: View {
                                 BoxRow(id: p.id, name: p.name, sub: p.position.isEmpty ? "#\(p.number)" : p.position,
                                        bench: !p.starter, stats: p.played ? pick(p.stats) : [],
                                        note: p.played ? nil : "DNP",
-                                       route: .player(leagueId: "bbl", playerId: p.id), headshot: p.headshot)
+                                       route: .player(leagueId: g.leagueId, playerId: p.id), headshot: p.headshot)
                             },
                             totals: []
                         )
@@ -541,7 +541,7 @@ struct TeamStatsBars: View {
     let rm: [String: String]
 
     var body: some View {
-        let extra: [StatPick] = league.provider == .bbl ? [StatPick(key: "efficiency", label: "Efficiency")] : []
+        let extra: [StatPick] = league.source.wholeSchedule ? [StatPick(key: "efficiency", label: "Efficiency")] : []
         let picks = ((statPicks[league.family] ?? []) + extra).filter { lm[$0.key] != nil && rm[$0.key] != nil }
         let lc = Color.visibleTint(left.tintHex) ?? .white
         let rc0 = Color.visibleTint(right.tintHex) ?? Color(white: 0.6)
@@ -946,9 +946,7 @@ private struct BBLLeadersCard: View {
     let right: Side
 
     private struct Leader { let id: String; let name: String; let position: String; let photo: URL?; let value: String }
-    private static let cats: [(label: String, index: Int, season: String)] = [
-        ("Points", 1, "pointsPerGame"), ("Rebounds", 5, "totalReboundsPerGame"), ("Assists", 6, "assistsPerGame"),
-    ]
+    private static let cats: [(label: String, index: Int)] = [("Points", 1), ("Rebounds", 5), ("Assists", 6)]
 
     private func gameLeader(_ teamId: String, _ idx: Int) -> Leader? {
         let players = (detail.box[teamId] ?? []).filter(\.played)
@@ -962,26 +960,24 @@ private struct BBLLeadersCard: View {
         if started {
             card(title: "Game Leaders", rows: Self.cats.map { c in (c.label, gameLeader(left.id, c.index), gameLeader(right.id, c.index)) })
         } else {
-            Loader(id: "bbl-season-leaders", load: { try await BBL.seasonPlayerRows() }) { rows in
+            let league = detail.game.league
+            Loader(id: "season-leaders-\(league.id)-\(left.id)-\(right.id)",
+                   load: { () async throws -> [[TeamLeaders.Leader]] in
+                       async let a = TeamLeaders.load(league, teamId: left.id, teamName: left.name)
+                       async let b = TeamLeaders.load(league, teamId: right.id, teamName: right.name)
+                       return await [a, b]
+                   }) { sides in
                 card(title: "Season Leaders", rows: Self.cats.map { c in
-                    (c.label + " per game", seasonLeader(rows, side: left, key: c.season), seasonLeader(rows, side: right, key: c.season))
+                    (c.label + " per game", seasonLeader(sides.first ?? [], c.label), seasonLeader(sides.last ?? [], c.label))
                 })
             }
         }
     }
 
-    private func seasonLeader(_ rows: [J], side: Side, key: String) -> Leader? {
-        let mine = rows.filter { r in
-            let t = r["seasonTeam"]
-            return t["id"].str == side.id || t["teamId"].str == side.id
-                || FotMobMatch.sameTeam(t["name"].str, side.name)
+    private func seasonLeader(_ list: [TeamLeaders.Leader], _ category: String) -> Leader? {
+        list.first { $0.category == category }.map {
+            Leader(id: $0.playerId, name: $0.name, position: $0.position ?? "", photo: $0.headshot, value: $0.value)
         }
-        guard let best = mine.max(by: { ($0[key].double ?? 0) < ($1[key].double ?? 0) }) else { return nil }
-        let p = best["seasonPlayer"]
-        return Leader(id: p["playerId"].string ?? p["id"].str,
-                      name: "\(p["firstName"].str.prefix(1)). \(p["lastName"].str)",
-                      position: p["position"].string.map(BBL.positionShort) ?? "",
-                      photo: p["imageUrl"].url, value: String(format: "%.1f", best[key].double ?? 0))
     }
 
     @ViewBuilder private func card(title: String, rows: [(String, Leader?, Leader?)]) -> some View {
@@ -1004,7 +1000,7 @@ private struct BBLLeadersCard: View {
 
     @ViewBuilder private func leader(_ l: Leader?, trailing: Bool) -> some View {
         if let l {
-            NavigationLink(value: Route.player(leagueId: "bbl", playerId: l.id)) {
+            NavigationLink(value: Route.player(leagueId: detail.game.leagueId, playerId: l.id)) {
                 HStack(spacing: 8) {
                     if !trailing { photo(l) }
                     VStack(alignment: trailing ? .trailing : .leading, spacing: 1) {
