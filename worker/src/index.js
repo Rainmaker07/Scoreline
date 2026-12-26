@@ -118,7 +118,9 @@ async function handleLeague(env, path, budget, now, subs, acts, sigs) {
     const old = sigs.get(key);
     if (old === sig) continue;
     const gameActs = acts.filter((a) => a.game_id === g.id);
-    const gameSubs = subs.filter((s) => s.entity === g.home.id || s.entity === g.away.id || s.kind === "competition");
+    // "match" subscriptions name the game itself; team subscriptions one of its sides.
+    const gameSubs = subs.filter((s) => s.kind === "match" ? s.entity === g.id
+      : s.entity === g.home.id || s.entity === g.away.id || s.kind === "competition");
     if (!gameActs.length && !gameSubs.length) continue; // nobody follows it
     // A source that lags (BBL's list still says "scheduled" after tip-off) must not drag a game backwards.
     // ("off" is a postponed or suspended game: it can be stopped at any time and resumed later.)
@@ -169,9 +171,9 @@ export function alertsFor(path, g, old, subs) {
     try { p = JSON.parse(s.prefs) || {}; } catch {}
     const cur = perToken.get(s.token);
     // A team subscription wins over a competition subscription.
-    if (!cur || (cur.s.kind === "competition" && s.kind === "team")) perToken.set(s.token, { s, p: { ...p } });
+    if (!cur || (cur.s.kind === "competition" && s.kind !== "competition")) perToken.set(s.token, { s, p: { ...p } });
     // Both teams followed: whatever is on for either of them.
-    else if (cur.s.kind === "team" && s.kind === "team") for (const k in p) cur.p[k] = cur.p[k] || p[k];
+    else if (cur.s.kind !== "competition" && s.kind !== "competition") for (const k in p) cur.p[k] = cur.p[k] || p[k];
   }
   for (const { s, p } of perToken.values()) {
     const to = { token: s.token, env: s.env, url: `scoreline://game/${s.league}/${g.id}` };
@@ -191,6 +193,8 @@ export function alertsFor(path, g, old, subs) {
       if (isBreak(st)) add(st === "ht" ? "Half-time" : g.status, line, `period-${g.id}-${g.status}`);
     }
     if (oldState !== "post" && g.state === "post" && p.final) {
+      // No-spoiler mode: no score in the message.
+      if (p.hideScores) { add(`${left.name} v ${right.name} is over`, league || "Finished", `final-${g.id}`); continue; }
       const l = Number(left.score), r = Number(right.score);
       const title = l === r ? "Full time" : l > r ? `${left.name} win ${l}–${r}` : `${right.name} win ${r}–${l}`;
       add(title, [line, league].filter(Boolean).join(" · "), `final-${g.id}`);

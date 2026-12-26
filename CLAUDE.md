@@ -42,7 +42,7 @@ below is what a fresh session needs; the README covers features for users.
 - `Scoreline/Services/`: data and logic. `ESPN.swift`, `ESPNTeams.swift` (ESPN site/v2: scoreboard
   day by day because ranges fail, summary, standings, common/v3 byathlete, news), `OpenLiga.swift`
   (3. Liga), `BBL.swift`, `Tennis.swift`, `Cycling*.swift`, `Brackets.swift`,
-  `News.swift`, `APIFootball.swift`, `FotMob*.swift` (switched off), `Wiki*.swift`, `ClubNames.swift`,
+  `News.swift`, `APIFootball.swift`, `MatchStats.swift`, `Wiki*.swift`, `ClubNames.swift`,
   `TeamLeaders.swift`, `RugbyStats.swift`, `Alerts.swift`, `Leagues.swift` (the league table).
 - `Scoreline/Views/`: SwiftUI screens (`RootView` has the switcher, settings, routing; `ScoresView`
   `LeaguePage`; `GameDetailView`/`GameExtras`; `DetailPages`; `BracketView`; `NewsViews`;
@@ -86,9 +86,9 @@ below is what a fresh session needs; the README covers features for users.
   is blocked from the workspace.
 - **OpenLigaDB:** 3. Liga (matches, table, top scorers). **BBL:** easycredit-bbl.de `__NEXT_DATA__`.
 - **Wikipedia/Wikidata:** Grand Tours, cycling teams/riders, Davis/Laver Cup, NBA Cup, logos.
-- **FotMob:** switched off (`FotMob.enabled = false`; HTTP 401). Don't try to bypass.
+- **FotMob:** removed in 2.4 (it blocks other apps). Don't bring it back without permitted access.
 - **API-Football** (v3.football.api-sports.io): xG, stats, ratings, events-based momentum, head-to-head
-  for football, mapped into the old `FotMobMatch.Data` so the existing cards show it. Needs the
+  for football, mapped into `MatchStats.Data` for the match page cards. Needs the
   user's own key (Settings → API-Football, or `API_FOOTBALL_KEY` in `Local.xcconfig`); free plan is
   100 requests/day, so finished matches are cached for good. With no key or over quota the cards
   hide. **Untested against real data** (CI has no key); the free plan may not cover the current season.
@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.3, build 62)
+## Where things stand (version 2.4, build 63)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -126,6 +126,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.2: team-sport sources sit behind `LeagueSource` (`Services/LeagueSource.swift`, `league.source`; iPhone-only pages in `LeaguePages.swift`): don't add `provider ==` checks in views. EuroLeague/EuroCup (`EuroLeague.swift`, `EuroLeaguePages.swift`; provider `.euroleague`, match page reuses `BBL.GameDetail`; live behaviour not yet observed during a game; push server path `euroleague/E|U`). New ESPN leagues `afcon`, `afconq`, `copa`, `fibawc`; ESPN's FIBA feed also carries the women's World Cup, so `ESPN.events` keeps years with `% 4 == 3`. No FIBA bracket yet. EuroBasket waits until there is data (2029).
 
 2.3: date bar and next match in `ScoresCard`; `LeagueStrip`; `MatchMenu` (context menu, `CalendarExport`); `OnboardingView` (skipped when launched with `-selectedLeague`/`-runDataChecks`; `-shotOnboarding YES` forces it); Home "Live now" through `LiveGamesKey`, `collapsedHome`; `CompactGameRow` (`compactRows`); tournament editions in `Services/Seasons.swift` (add the next editions' dates there when known); `NetStatus`; `Font.scaled` instead of `.system(size:)` (app views), Dynamic Type capped at xxLarge. Use `.scaled` in new views.
+
+2.4: `Services/EventAlerts.swift` (tennis, F1, cycling alerts, phone only: scheduled reminders plus results when the app gets to check; cycling has no start times, so race days at 10:00); `FollowedMatch` (`AlertSubscription.Kind.match`, the Worker matches it by game id); `Support/Spoilers.swift` (`hideScores`: rows, match page and notifications, `AlertPrefs.hideScores` for the Worker; widgets and watch still show scores); `Views/WhatIfView.swift`; `Services/SearchIndex.swift`; FotMob removed (`MatchStats` holds the API-Football match data, `PlayerPhotos` the photo lookup); `Support/PlayerNames.swift`. Offline logic tests are the data check group "Logic": add to it for new date, table or name rules. Not verified on a device.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

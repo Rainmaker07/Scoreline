@@ -61,11 +61,22 @@ struct AlertSettingsSheet: View {
             })
     }
 
+    private var defaults: AlertPrefs { competition ? .forCompetition(leagueId) : AlertPrefs() }
+    /// Tennis, cycling and Formula 1 have no goals or half-times.
+    private var event: String? {
+        if competition { return leagueId == "f1" || leagueId == "cycling" ? leagueId : nil }
+        switch favorite?.kind {
+        case .tennisPlayer: return "tennis"
+        case .rider: return "rider"
+        default: return nil
+        }
+    }
+
     private func pref(_ kp: WritableKeyPath<AlertPrefs, Bool>) -> Binding<Bool> {
         Binding(
-            get: { (store.alertPrefs[prefsKey] ?? (competition ? .competitionDefault : AlertPrefs()))[keyPath: kp] },
+            get: { (store.alertPrefs[prefsKey] ?? defaults)[keyPath: kp] },
             set: { v in
-                var p = store.alertPrefs[prefsKey] ?? (competition ? .competitionDefault : AlertPrefs())
+                var p = store.alertPrefs[prefsKey] ?? defaults
                 p[keyPath: kp] = v
                 store.alertPrefs[prefsKey] = p
             })
@@ -77,9 +88,21 @@ struct AlertSettingsSheet: View {
                 Section {
                     Toggle(competition ? "Follow \(title)" : "Follow \(title)", isOn: following)
                 } footer: {
-                    Text(competition ? "Alerts for every game in this competition." : "Also adds \(title) to My Teams.")
+                    Text(event == "f1" ? "Qualifying, sprint and race." : event == "cycling" ? "Race days and winners."
+                         : competition ? "Alerts for every game in this competition." : "Also adds \(title) to My Teams.")
                 }
-                if following.wrappedValue {
+                if following.wrappedValue, let event {
+                    Section {
+                        if event == "f1" || event == "tennis" { Toggle("Starts in 15 minutes", isOn: pref(\.reminder)) }
+                        if event == "cycling" { Toggle("Race day at 10:00", isOn: pref(\.reminder)) }
+                        if event == "tennis" { Toggle("Match start", isOn: pref(\.start)) }
+                        Toggle(event == "rider" ? "Podium finishes" : "Results", isOn: pref(\.final))
+                    } header: {
+                        Text("Notify me about")
+                    } footer: {
+                        Text("Reminders are on time. Starts and results arrive when iOS lets the app check, usually within an hour.")
+                    }
+                } else if following.wrappedValue {
                     Section("Notify me about") {
                         Toggle("Starts in 15 minutes", isOn: pref(\.reminder))
                         Toggle("Kick-off / start", isOn: pref(\.start))
@@ -105,6 +128,27 @@ struct AlertSettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await engine.refreshAuthorization() }
+        }
+    }
+}
+
+/// Alerts for this one match, on its page.
+struct MatchFollowButton: View {
+    let game: Game
+    @ObservedObject private var store = AppStore.shared
+
+    var body: some View {
+        if game.state != .post && !game.isCalledOff && game.league.isTeamSport {
+            let on = store.isFollowing(match: game)
+            Button { store.toggle(match: game) } label: {
+                Label(on ? "Match alerts on" : "Alert me", systemImage: on ? "bell.fill" : "bell")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(on ? Color.yellow.opacity(0.25) : .white.opacity(0.15), in: Capsule())
+                    .foregroundStyle(on ? .yellow : .white)
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -189,6 +233,20 @@ struct NotificationSettingsSection: View {
                         Text(f.name)
                     }
                 }
+            }
+            ForEach(store.followedMatches.sorted { $0.date < $1.date }) { m in
+                HStack(spacing: 12) {
+                    Image(systemName: "sportscourt").frame(width: 28, height: 28)
+                    VStack(alignment: .leading) {
+                        Text(m.title)
+                        Text(Fmt.day(m.date)).font(.caption).foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
+            .onDelete { rows in
+                let shown = store.followedMatches.sorted { $0.date < $1.date }
+                let gone = Set(rows.map { shown[$0].id })
+                store.followedMatches.removeAll { gone.contains($0.id) }
             }
             ForEach(Array(store.followedCompetitions).sorted(), id: \.self) { id in
                 if let l = League.byId(id) {

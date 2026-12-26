@@ -173,25 +173,64 @@ enum DataChecks {
             try dcExpect(!s["lastFiveGames"].array.isEmpty, "no recent form")
             return "predictor \(s["predictor"].exists ? "yes" : "no"), odds \(s["pickcenter"].array.isEmpty ? "no" : "yes"), injuries \(s["injuries"].array.count)"
         }
-        add("FotMob", "Champions League match data") {
-            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
-            guard let g = try await GameFeed.days(dcLeague("ucl"), dcDaysBack(14)).last(where: { $0.state == .post }) else {
-                return "no finished CL game in 2 weeks"
-            }
-            guard let d = await FotMobMatch.load(g) else { throw DataCheckFailure(message: "\(g.home.name) v \(g.away.name) (\(g.date)): not found on FotMob") }
-            try dcExpect(d.xg != nil && d.momentum.count > 5, "no xG or momentum")
-            return "\(g.home.abbr) v \(g.away.abbr): xG \(String(format: "%.2f-%.2f", d.xg!.home, d.xg!.away)), \(d.events.count) events"
+        add("Search", "National teams, players, riders and drivers") {
+            let germany = await SearchIndex.search("German")
+            try dcExpect(germany.contains { $0.subtitle == League.byId("wc")?.name || $0.subtitle == League.byId("unl")?.name }, "no national team")
+            let ranked = try await Tennis.rankings()
+            let drivers = try await F1.driverStandings()
+            guard let player = ranked.first, let driver = drivers.first else { return "no rankings at the moment" }
+            let players = await SearchIndex.search(player.name)
+            try dcExpect(players.contains { $0.name == player.name }, "\(player.name) not found")
+            let racing = await SearchIndex.search(driver.name)
+            try dcExpect(racing.contains { $0.name == driver.name }, "\(driver.name) not found")
+            return "\(germany.count) hits for German, found \(player.name) and \(driver.name)"
         }
-        add("FotMob", "Match data (xG, shots, ratings)") {
-            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
-            guard let g = try await GameFeed.days(dcLeague("epl"), dcDaysBack(9)).last(where: { $0.state == .post }) else {
-                throw DataCheckFailure(message: "no finished game")
+        // The app's own rules, checked without the network.
+        add("Logic", "Dates") {
+            guard let d = ESPNDate.parse("2026-12-26T17:30Z") else { throw DataCheckFailure(message: "ESPN date not read") }
+            try dcExpect(d.timeIntervalSince1970 == 1_798_306_200, "wrong time: \(d.timeIntervalSince1970)")
+            try dcExpect(ESPNDate.parse("2026-12-26T17:30:00.000Z") == d, "milliseconds not read")
+            try dcExpect(ESPNDate.parse("tomorrow") == nil, "nonsense accepted")
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(secondsFromGMT: 0)!
+            try dcExpect(ESPNDate.ymd(d, in: utc) == "20261226", ESPNDate.ymd(d, in: utc))
+            try dcExpect(Fmt.month(d).hasPrefix("Dez"), "month not German: \(Fmt.month(d))")
+            return Fmt.dayLong(d)
+        }
+        add("Logic", "Table order") {
+            func row(_ id: String, _ rank: Int, _ points: Int, _ scored: Int, _ against: Int) -> StandingRow {
+                StandingRow(id: id, name: id, short: id, abbr: id, logo: nil,
+                            stats: ["rank": "\(rank)", "points": "\(points)", "gamesPlayed": "10", "pointsFor": "\(scored)",
+                                    "pointsAgainst": "\(against)", "pointDifferential": "\(scored - against)"],
+                            noteColor: nil, noteText: rank == 1 ? "Champions League" : nil)
             }
-            guard let d = await FotMobMatch.load(g) else { throw DataCheckFailure(message: "\(g.home.name) v \(g.away.name): match not found on FotMob") }
-            try dcExpect(d.xg != nil, "no xG")
-            try dcExpect(!d.shots.isEmpty, "no shot map")
-            try dcExpect(!d.ratings.isEmpty, "no ratings")
-            return "\(g.home.abbr) v \(g.away.abbr): xG \(String(format: "%.2f-%.2f", d.xg?.home ?? 0, d.xg?.away ?? 0)), \(d.shots.count) shots"
+            let table = [row("A", 1, 20, 15, 10), row("B", 2, 18, 20, 10), row("C", 3, 17, 12, 12)]
+            var game = stubGame(id: "x", leagueId: "bl1", date: Date())
+            game.home.id = "C"; game.home.score = "3"
+            game.away.id = "A"; game.away.score = "0"
+            // C wins 3:0 and goes past B (20 points) and A.
+            let after = applyFinished(table, pending: ["C": [game], "A": [game]])
+            try dcExpect(after.map(\.id) == ["C", "A", "B"], "by goal difference: \(after.map(\.id))")
+            try dcExpect(after[0].noteText == "Champions League" && after[0].stats["rank"] == "1", "zone did not stay with the position")
+            try dcExpect(after[0].stats["points"] == "20" && after[1].stats["gamesPlayed"] == "11", "wrong totals")
+            // Level on points with head-to-head leagues: the old order stays.
+            let level = applyFinished(table, pending: ["C": [game], "A": [game]], headToHead: true)
+            try dcExpect(level.map(\.id) == ["A", "C", "B"], "head-to-head: \(level.map(\.id))")
+            game.state = .live
+            let live = applyLive(table, games: [game])
+            try dcExpect(live.rows.first?.id == "C" && live.live["C"]?.movement == 2, "live table")
+            try dcExpect(sortRows(dcLeague("epl"), table.reversed(), divisions: false).map(\.id) == ["A", "B", "C"], "rank order")
+            return "finished, head-to-head and live"
+        }
+        add("Logic", "Names") {
+            let koeln = ClubNames.fix(name: "FC Cologne", short: "Cologne", abbr: "COL")
+            try dcExpect(koeln.name == "1. FC Köln" && koeln.abbr == "KÖL", "\(koeln)")
+            try dcExpect(shortForm("Hamburger SV") == "HSV" && shortForm("Hannover 96") == "Hannover 96", "club short forms")
+            try dcExpect(tableName("Nottingham Forest") == "Forest", "table name")
+            try dcExpect(PlayerNames.eventName("Jón Dagur Þorsteinsson") == "J. Þorsteinsson", PlayerNames.eventName("Jón Dagur Þorsteinsson"))
+            try dcExpect(PlayerNames.eventName("Virgil van Dijk") == "V. van Dijk", PlayerNames.eventName("Virgil van Dijk"))
+            try dcExpect(SearchIndex.matches("FC Zürich", "zurich"), "accents in search")
+            return "clubs, players and search"
         }
         add("Weather", "Venues and forecast") {
             let races = try await F1.races()
@@ -825,14 +864,6 @@ enum DataChecks {
         }
 
         // MARK: Photos and logos
-        add("Images", "FotMob player photo") {
-            guard FotMob.enabled else { return "switched off (FotMob blocks other apps)" }
-            let url = await FotMob.photo(name: "Erling Haaland", team: "Manchester City")
-            guard let url else { throw DataCheckFailure(message: "player not found") }
-            let img = await ImageStore.shared.image(url)
-            try dcExpect(img != nil, "photo doesn't load")
-            return "OK"
-        }
         add("Images", "Competition logos") {
             let urls: [URL?] = [LogoAssets.nbaCup, LogoAssets.atp, LogoAssets.uciWorldTour,
                                 LogoAssets.australianOpen, LogoAssets.rolandGarros, LogoAssets.wimbledon, LogoAssets.usOpen,

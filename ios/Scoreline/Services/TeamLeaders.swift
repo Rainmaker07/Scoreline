@@ -28,7 +28,7 @@ enum TeamLeaders {
             guard let rows = try? await BBL.seasonPlayerRows() else { return [] }
             let mine = rows.filter { r in
                 let t = r["seasonTeam"]
-                return t["id"].str == teamId || t["teamId"].str == teamId || FotMobMatch.sameTeam(t["name"].str, teamName)
+                return t["id"].str == teamId || t["teamId"].str == teamId || MatchStats.sameTeam(t["name"].str, teamName)
             }
             return [("pointsPerGame", "Points"), ("totalReboundsPerGame", "Rebounds"), ("assistsPerGame", "Assists")].compactMap { key, label in
                 guard let best = mine.max(by: { ($0[key].double ?? 0) < ($1[key].double ?? 0) }) else { return nil }
@@ -56,7 +56,7 @@ enum TeamLeaders {
             // League top scorers and assisters, filtered to this team.
             guard let cats = try? await league.statLeaders() else { return [] }
             return cats.compactMap { c in
-                guard let l = c.leaders.first(where: { FotMobMatch.sameTeam($0.team ?? "", teamName) }) else { return nil }
+                guard let l = c.leaders.first(where: { MatchStats.sameTeam($0.team ?? "", teamName) }) else { return nil }
                 return Leader(category: c.label, name: l.name, playerId: l.athleteId ?? "", position: l.position, headshot: l.headshot, value: l.value)
             }
         case .basketball:

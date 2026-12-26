@@ -15,11 +15,22 @@ struct AlertPrefs: Codable, Hashable {
     var periods = false      // half-time, end of quarter / period
     var final = true         // final result
     var liveActivity = true  // Lock Screen live score while playing
+    /// No-spoiler mode: alerts without scores (also tells the push server).
+    var hideScores: Bool? = nil
 
     /// On when it's on in either.
     func merged(with o: AlertPrefs) -> AlertPrefs {
         AlertPrefs(reminder: reminder || o.reminder, start: start || o.start, scores: scores || o.scores,
-                   periods: periods || o.periods, final: final || o.final, liveActivity: liveActivity || o.liveActivity)
+                   periods: periods || o.periods, final: final || o.final, liveActivity: liveActivity || o.liveActivity,
+                   hideScores: hideScores ?? o.hideScores)
+    }
+
+    /// What a newly followed competition starts with. Formula 1 and cycling: starts and results.
+    static func forCompetition(_ leagueId: String) -> AlertPrefs {
+        if leagueId == "f1" || leagueId == "cycling" {
+            return AlertPrefs(reminder: true, start: false, scores: false, periods: false, final: true, liveActivity: false)
+        }
+        return competitionDefault
     }
 
     static let competitionDefault = AlertPrefs(reminder: false, start: false, scores: false, periods: false, final: true, liveActivity: false)
@@ -28,7 +39,7 @@ struct AlertPrefs: Codable, Hashable {
 /// One subscription: a team, player, rider or competition with its preferences.
 /// Codable so a future push server can receive exactly this list.
 struct AlertSubscription: Codable, Hashable {
-    enum Kind: String, Codable { case team, competition, tennisPlayer, rider }
+    enum Kind: String, Codable { case team, competition, tennisPlayer, rider, match }
     let kind: Kind
     let leagueId: String
     let entityId: String
@@ -78,6 +89,7 @@ final class AlertEngine: ObservableObject {
             store.$alertPrefs.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             store.$followedCompetitions.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             store.$hiddenLeagues.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            store.$followedMatches.dropFirst().map { _ in () }.eraseToAnyPublisher(),
         ]
         settingsWatch = Publishers.MergeMany(changes)
             .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
@@ -108,6 +120,8 @@ final class AlertEngine: ObservableObject {
         var p = p
         if !store.alertsEnabled { p.reminder = false; p.start = false; p.scores = false; p.periods = false; p.final = false }
         if !store.liveActivitiesEnabled { p.liveActivity = false }
+        // A Lock Screen score would give the result away.
+        if Spoilers.on { p.hideScores = true; p.scores = false; p.periods = false; p.liveActivity = false }
         return p
     }
 
@@ -137,7 +151,11 @@ final class AlertEngine: ObservableObject {
         }
         for id in store.followedCompetitions {
             out.append(AlertSubscription(kind: .competition, leagueId: id, entityId: id, name: League.byId(id)?.name ?? id,
-                                         prefs: effective(store.alertPrefs["league:\(id)"] ?? .competitionDefault)))
+                                         prefs: effective(store.alertPrefs["league:\(id)"] ?? .forCompetition(id))))
+        }
+        for m in store.followedMatches {
+            out.append(AlertSubscription(kind: .match, leagueId: m.leagueId, entityId: m.gameId, name: m.title,
+                                         prefs: effective(store.alertPrefs["match:\(m.id)"] ?? AlertPrefs())))
         }
         // Tennis players and riders belong to the "atp" / "cycling" leagues.
         return out.filter { !hidden.contains($0.leagueId) }
@@ -170,6 +188,7 @@ final class AlertEngine: ObservableObject {
         let subs = subscriptions
         await backend.sync(subs)
         await pruneReminders(subs)
+        await checkEvents(subs)
         guard !subs.isEmpty else {
             await endFinishedActivities()
             await WidgetSync.refreshGames()
@@ -202,16 +221,18 @@ final class AlertEngine: ObservableObject {
     /// `complete` is false when a league couldn't be loaded.
     private func watchedGames(_ subs: [AlertSubscription]) async -> (games: [(Game, AlertPrefs)], complete: Bool) {
         var byLeague: [String: [AlertSubscription]] = [:]
-        for s in subs where s.kind == .team || s.kind == .competition { byLeague[s.leagueId, default: []].append(s) }
+        for s in subs where s.kind == .team || s.kind == .competition || s.kind == .match { byLeague[s.leagueId, default: []].append(s) }
         let leagues = byLeague.keys.compactMap { League.byId($0) }.filter(\.isTeamSport)
         let loaded = await Self.games(of: leagues.map { ($0, Date()) })
         var out: [(Game, AlertPrefs)] = []
         for (leagueId, list) in byLeague {
             for g in loaded[leagueId] ?? [] where abs(g.date.timeIntervalSinceNow) < 86_400 * 1.5 {
                 let teams = list.filter { $0.kind == .team && ($0.entityId == g.home.id || $0.entityId == g.away.id) }.map(\.prefs)
-                // Following both teams: whatever is on for either of them.
-                if let first = teams.first {
-                    out.append((g, teams.dropFirst().reduce(first) { $0.merged(with: $1) }))
+                let single = list.filter { $0.kind == .match && $0.entityId == g.id }.map(\.prefs)
+                // Following both teams (or also the match itself): whatever is on for any of them.
+                let mine = teams + single
+                if let first = mine.first {
+                    out.append((g, mine.dropFirst().reduce(first) { $0.merged(with: $1) }))
                 } else if let competition = list.first(where: { $0.kind == .competition }) {
                     out.append((g, competition.prefs))
                 }
@@ -270,6 +291,10 @@ final class AlertEngine: ObservableObject {
             }
         }
         if oldState != "post" && g.state == .post && prefs.final {
+            if prefs.hideScores == true {
+                await post(id: "final-\(g.id)", title: "\(l.short) v \(r.short) is over", body: g.league.name, url: g.deepLink, logos: [l.logo, r.logo])
+                return
+            }
             let ls = Int(l.score ?? "") ?? 0, rs = Int(r.score ?? "") ?? 0
             let title = ls == rs ? "Full time" : ls > rs ? "\(l.short) win \(ls)–\(rs)" : "\(r.short) win \(rs)–\(ls)"
             await post(id: "final-\(g.id)", title: title, body: "\(line) · \(g.league.name)", url: g.deepLink, logos: [l.logo, r.logo])
@@ -285,7 +310,7 @@ final class AlertEngine: ObservableObject {
         NotificationArt.attach(images, to: content)
     }
 
-    private func post(id: String, title: String, body: String, url: String? = nil, logos: [URL?] = []) async {
+    func post(id: String, title: String, body: String, url: String? = nil, logos: [URL?] = []) async {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
@@ -305,7 +330,9 @@ final class AlertEngine: ObservableObject {
             // Reminders from older versions don't say what they're for: they are scheduled again if still wanted.
             guard let league = info["league"] as? String, let teams = info["teams"] as? [String] else { return true }
             return !subs.contains { s in
-                s.prefs.reminder && s.leagueId == league && (s.kind == .competition || teams.contains(s.entityId))
+                s.prefs.reminder && s.leagueId == league
+                    && (s.kind == .competition || teams.contains(s.entityId)
+                        || (s.kind == .match && request.identifier == "reminder-\(s.entityId)"))
             }
         }
         center.removePendingNotificationRequests(withIdentifiers: stale.map(\.identifier))

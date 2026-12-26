@@ -1,7 +1,7 @@
 import Foundation
 
 /// API-Football (api-sports.io): xG, match stats, player ratings, events and head-to-head
-/// for football, filling the cards FotMob used to fill. Needs the user's own key (free
+/// for football, for the match page. Needs the user's own key (free
 /// plan: 100 requests a day), so everything is cached hard: finished matches for good.
 enum APIFootball {
     static let base = "https://v3.football.api-sports.io"
@@ -61,8 +61,8 @@ enum APIFootball {
                                  maxAge: game.state == .pre ? 3600 * 6 : 86_400)
         for fx in list.array {
             let h = fx["teams"]["home"]["name"].str, a = fx["teams"]["away"]["name"].str
-            if FotMobMatch.sameTeam(h, game.home.name) && FotMobMatch.sameTeam(a, game.away.name)
-                || FotMobMatch.sameTeam(h, game.home.short) && FotMobMatch.sameTeam(a, game.away.short),
+            if MatchStats.sameTeam(h, game.home.name) && MatchStats.sameTeam(a, game.away.name)
+                || MatchStats.sameTeam(h, game.home.short) && MatchStats.sameTeam(a, game.away.short),
                let id = fx["fixture"]["id"].int {
                 fixtureCache[game.id] = id
                 return id
@@ -71,7 +71,7 @@ enum APIFootball {
         // One side matches and the kickoff agrees.
         for fx in list.array {
             let h = fx["teams"]["home"]["name"].str, a = fx["teams"]["away"]["name"].str
-            if FotMobMatch.sameTeam(h, game.home.name) || FotMobMatch.sameTeam(a, game.away.name),
+            if MatchStats.sameTeam(h, game.home.name) || MatchStats.sameTeam(a, game.away.name),
                let ts = fx["fixture"]["timestamp"].double, abs(ts - game.date.timeIntervalSince1970) < 600,
                let id = fx["fixture"]["id"].int {
                 fixtureCache[game.id] = id
@@ -81,11 +81,11 @@ enum APIFootball {
         return nil
     }
 
-    // MARK: Match data (as FotMobMatch.Data, so the existing cards show it)
+    // MARK: Match data 
 
-    private static let dataCache = LockedCache<String, (Date, GameState, FotMobMatch.Data)>()
+    private static let dataCache = LockedCache<String, (Date, GameState, MatchStats.Data)>()
 
-    static func load(_ game: Game) async -> FotMobMatch.Data? {
+    static func load(_ game: Game) async -> MatchStats.Data? {
         guard hasKey, leagueIds[game.leagueId] != nil else { return nil }
         // Three requests each time: a live match every 10 minutes leaves room in the 100 a day.
         let ttl: TimeInterval = game.state == .live ? 600 : game.state == .post ? 86_400 * 365 : 3600
@@ -118,7 +118,7 @@ enum APIFootball {
             for s in t["statistics"].array { out[s["type"].str] = s["value"] }
             return out
         }
-        var groups: [(title: String, rows: [FotMobMatch.StatRow])] = []
+        var groups: [(title: String, rows: [MatchStats.StatRow])] = []
         var xg: (home: Double, away: Double)?
         if teams.count == 2 {
             let h = values(teams[0]), a = values(teams[1])
@@ -136,9 +136,9 @@ enum APIFootball {
                 ("Corner Kicks", "Corners"), ("Offsides", "Offsides"), ("Fouls", "Fouls"),
                 ("Yellow Cards", "Yellow cards"), ("Red Cards", "Red cards"), ("Goalkeeper Saves", "Saves"),
             ]
-            let rows = labels.compactMap { key, title -> FotMobMatch.StatRow? in
+            let rows = labels.compactMap { key, title -> MatchStats.StatRow? in
                 guard h[key] != nil || a[key] != nil else { return nil }
-                return FotMobMatch.StatRow(title: title, home: text(h[key]), away: text(a[key]), homeValue: num(h[key]), awayValue: num(a[key]))
+                return MatchStats.StatRow(title: title, home: text(h[key]), away: text(a[key]), homeValue: num(h[key]), awayValue: num(a[key]))
             }
             if let x = rows.first(where: { $0.title.hasPrefix("Expected") }), let hx = x.homeValue, let ax = x.awayValue,
                h["expected_goals"]?.string != nil || h["expected_goals"]?.double != nil {
@@ -156,20 +156,20 @@ enum APIFootball {
         }
 
         // Ratings.
-        var ratings: [FotMobMatch.Rating] = []
+        var ratings: [MatchStats.Rating] = []
         for t in players.array {
             let home = t["team"]["id"].int == homeTeamId
             for p in t["players"].array {
                 let s = p["statistics"][0]
                 if let r = s["games"]["rating"].string.flatMap(Double.init) ?? s["games"]["rating"].double {
-                    ratings.append(FotMobMatch.Rating(name: p["player"]["name"].str, rating: r, home: home, position: s["games"]["position"].string))
+                    ratings.append(MatchStats.Rating(name: p["player"]["name"].str, rating: r, home: home, position: s["games"]["position"].string))
                 }
             }
         }
         ratings.sort { $0.rating > $1.rating }
 
         // Events and an events-based momentum line.
-        var evs: [FotMobMatch.Event] = []
+        var evs: [MatchStats.Event] = []
         var hs = 0, as_ = 0
         for e in events.array {
             let minute = (e["time"]["elapsed"].int ?? 0) + (e["time"]["extra"].int ?? 0)
@@ -179,16 +179,16 @@ enum APIFootball {
             if type == "goal" {
                 if detail.contains("missed") { continue }
                 if home { hs += 1 } else { as_ += 1 }
-                let kind: FotMobMatch.Event.Kind = detail.contains("own") ? .ownGoal : detail.contains("penalty") ? .penalty : .goal
-                evs.append(FotMobMatch.Event(minute: minute, kind: kind, home: home, player: name, score: (hs, as_)))
+                let kind: MatchStats.Event.Kind = detail.contains("own") ? .ownGoal : detail.contains("penalty") ? .penalty : .goal
+                evs.append(MatchStats.Event(minute: minute, kind: kind, home: home, player: name, score: (hs, as_)))
             } else if type == "card" {
-                evs.append(FotMobMatch.Event(minute: minute, kind: detail.contains("red") ? .red : .yellow, home: home, player: name, score: nil))
+                evs.append(MatchStats.Event(minute: minute, kind: detail.contains("red") ? .red : .yellow, home: home, player: name, score: nil))
             }
         }
         evs.sort { $0.minute < $1.minute }
         let momentum = momentumLine(evs, events: events.array, homeTeamId: homeTeamId, game: game)
 
-        let data = FotMobMatch.Data(matchId: fid, homeName: homeName, awayName: awayName, xg: xg, groups: groups, shots: [],
+        let data = MatchStats.Data(matchId: fid, homeName: homeName, awayName: awayName, xg: xg, groups: groups,
                                     momentum: momentum, ratings: ratings, playerOfTheMatch: ratings.first?.name,
                                     h2h: nil, h2hMatches: [], events: evs)
         if !groups.isEmpty || !ratings.isEmpty { dataCache[game.id] = (Date(), game.state, data) }
@@ -197,7 +197,7 @@ enum APIFootball {
 
     /// Pressure from events: goals, chances (missed penalties), cards and VAR swing the line
     /// towards a side and fade over a few minutes. -100 away ... +100 home.
-    private static func momentumLine(_ evs: [FotMobMatch.Event], events: [J], homeTeamId: Int?, game: Game) -> [(minute: Double, value: Double)] {
+    private static func momentumLine(_ evs: [MatchStats.Event], events: [J], homeTeamId: Int?, game: Game) -> [(minute: Double, value: Double)] {
         var impulses: [(Double, Double)] = []
         for e in evs {
             let sign: Double = e.home ? 1 : -1
@@ -224,7 +224,7 @@ enum APIFootball {
 
     // MARK: Head-to-head and quota
 
-    static func headToHead(_ game: Game) async -> FotMobMatch.Data? {
+    static func headToHead(_ game: Game) async -> MatchStats.Data? {
         guard hasKey, let fid = try? await fixtureId(for: game),
               let fx = try? await get("fixtures?id=\(fid)", maxAge: 86_400).array.first else { return nil }
         let h = fx["teams"]["home"]["id"].int ?? 0, a = fx["teams"]["away"]["id"].int ?? 0
@@ -241,8 +241,8 @@ enum APIFootball {
         }
         guard hw + d + aw > 0 else { return nil }
         matches.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-        return FotMobMatch.Data(matchId: fid, homeName: fx["teams"]["home"]["name"].str, awayName: fx["teams"]["away"]["name"].str,
-                                xg: nil, groups: [], shots: [], momentum: [], ratings: [], playerOfTheMatch: nil,
+        return MatchStats.Data(matchId: fid, homeName: fx["teams"]["home"]["name"].str, awayName: fx["teams"]["away"]["name"].str,
+                                xg: nil, groups: [], momentum: [], ratings: [], playerOfTheMatch: nil,
                                 h2h: (hw, d, aw), h2hMatches: Array(matches.prefix(6)), events: [])
     }
 

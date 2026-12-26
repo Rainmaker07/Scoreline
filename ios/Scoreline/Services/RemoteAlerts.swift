@@ -109,7 +109,7 @@ final class RemoteAlertBackend: AlertBackend {
         struct Sub: Codable { let kind: String; let leagueId: String; let entityId: String; let name: String; let espn: String; let prefs: AlertPrefs }
         struct Body: Codable { let token: String; let env: String; let subs: [Sub] }
         let subs: [Sub] = subscriptions.compactMap { s in
-            guard s.kind == .team || s.kind == .competition,
+            guard s.kind == .team || s.kind == .competition || s.kind == .match,
                   let path = Self.path(for: League.byId(s.leagueId)) else { return nil }
             return Sub(kind: s.kind.rawValue, leagueId: s.leagueId, entityId: s.entityId, name: s.name, espn: path, prefs: s.prefs)
         }.sorted { ($0.leagueId, $0.entityId) < ($1.leagueId, $1.entityId) }

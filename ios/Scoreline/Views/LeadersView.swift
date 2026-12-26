@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// Player face with a small team badge. Football photos come from FotMob
-/// (ESPN has none), matched by name and club.
+/// Player face with a small team badge. Without an ESPN headshot (football has none) the
+/// photo comes from Wikipedia.
 struct PlayerPhoto: View {
     let headshot: URL?
     let name: String
-    var isFootball = false
     let teamLogo: URL?
     let team: String
     var size: CGFloat = 40
@@ -34,7 +33,7 @@ struct PlayerPhoto: View {
         .task(id: name) {
             guard lookedUp?.name != name else { return }
             // Also replaces headshots that don't load (ESPN lists some that 404).
-            let url = await PlayerPhotos.best(primary: headshot, name: name, team: team, football: isFootball)
+            let url = await PlayerPhotos.best(primary: headshot, name: name, team: team)
             lookedUp = (name, url)
         }
     }
@@ -100,7 +99,7 @@ struct LeadersSection: View {
     @ViewBuilder private func leaderRow(_ i: Int, _ l: LeaderEntry) -> some View {
         let content = HStack(spacing: 12) {
             Text("\(i + 1)").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).frame(width: 20)
-            PlayerPhoto(headshot: l.headshot, name: l.name, isFootball: league.family == .soccer,
+            PlayerPhoto(headshot: l.headshot, name: l.name,
                         teamLogo: l.teamLogo, team: l.team ?? "")
             VStack(alignment: .leading, spacing: 1) {
                 Text(l.name).font(.subheadline.weight(.bold)).lineLimit(1)

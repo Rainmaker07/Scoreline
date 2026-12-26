@@ -15,6 +15,9 @@ final class AppStore: ObservableObject {
     /// Competitions followed for alerts (league ids).
     @Published var followedCompetitions: Set<String> { didSet { save(followedCompetitions.sorted(), "followedCompetitions") } }
 
+    /// Single matches followed for alerts.
+    @Published var followedMatches: [FollowedMatch] { didSet { save(followedMatches, "followedMatches") } }
+
     /// Master switches (per device): all alert notifications, and Live Activities started automatically.
     @Published var alertsEnabled: Bool { didSet { UserDefaults.standard.set(alertsEnabled, forKey: "alertsEnabled") } }
     @Published var liveActivitiesEnabled: Bool { didSet { UserDefaults.standard.set(liveActivitiesEnabled, forKey: "liveActivitiesEnabled") } }
@@ -30,6 +33,9 @@ final class AppStore: ObservableObject {
         newsHidden = Set(Self.load("newsHidden") ?? [String]())
         alertPrefs = Self.load("alertPrefs") ?? [:]
         followedCompetitions = Set(Self.load("followedCompetitions") ?? [String]())
+        // Old matches drop off the list.
+        let kept: [FollowedMatch] = Self.load("followedMatches") ?? []
+        followedMatches = kept.filter { $0.date > Date().addingTimeInterval(-2 * 86_400) }
     }
 
     /// Takes a value that arrived from iCloud (already stored in UserDefaults).
@@ -42,6 +48,7 @@ final class AppStore: ObservableObject {
         case "hiddenLeagues": take(Self.loadSet(key), \.hiddenLeagues)
         case "newsHidden": take(Self.loadSet(key), \.newsHidden)
         case "alertPrefs": take(Self.load(key), \.alertPrefs)
+        case "followedMatches": take(Self.load(key), \.followedMatches)
         case "followedCompetitions": take(Self.loadSet(key), \.followedCompetitions)
         default: break
         }
@@ -98,6 +105,23 @@ final class AppStore: ObservableObject {
         Set(favorites.filter { $0.kind == kind }.map { $0.name.lowercased() })
     }
 
+    // MARK: Single matches
+
+    func isFollowing(match g: Game) -> Bool { followedMatches.contains { $0.gameId == g.id && $0.leagueId == g.leagueId } }
+
+    func toggle(match g: Game) {
+        if isFollowing(match: g) {
+            followedMatches.removeAll { $0.gameId == g.id && $0.leagueId == g.leagueId }
+        } else {
+            followedMatches.append(FollowedMatch(leagueId: g.leagueId, gameId: g.id, date: g.date,
+                                                 title: "\(g.ordered.left.short) v \(g.ordered.right.short)"))
+            Task { @MainActor in
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                await AlertEngine.shared.requestPermission()
+            }
+        }
+    }
+
     // MARK: Persistence
 
     private func save<T: Encodable>(_ value: T, _ key: String) {
@@ -117,6 +141,14 @@ final class AppStore: ObservableObject {
     }
 }
 
+struct FollowedMatch: Codable, Hashable, Identifiable {
+    var id: String { "\(leagueId):\(gameId)" }
+    let leagueId: String
+    let gameId: String
+    let date: Date
+    let title: String
+}
+
 /// Navigation destinations shared by every screen.
 enum Route: Hashable {
     case team(leagueId: String, teamId: String)
@@ -131,4 +163,5 @@ enum Route: Hashable {
     case nbaCup
     case cyclingRace(WTRace)
     case cyclingTeam(String)
+    case f1Driver(F1.DriverRef)
 }

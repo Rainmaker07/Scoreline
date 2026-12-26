@@ -153,7 +153,7 @@ struct RiderAvatar: View {
         .clipShape(Circle())
         .task(id: name) {
             guard found?.name != name else { return }
-            let u = await PlayerPhotos.best(primary: nil, name: name, team: "", football: false)
+            let u = await PlayerPhotos.best(primary: nil, name: name, team: "")
             found = (name, u)
         }
     }

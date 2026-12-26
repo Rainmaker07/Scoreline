@@ -174,7 +174,7 @@ struct RootView: View {
                     .minimumScaleFactor(0.6)
             }
             Spacer(minLength: 8)
-            if let league, league.isTeamSport {
+            if let league, league.isTeamSport || league.id == "f1" || league.id == "cycling" {
                 AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
             }
             Button {
@@ -577,18 +577,21 @@ struct SettingsView: View {
     @AppStorage("spanishSurnames") private var spanishSurnames = true
     @AppStorage("compactRows") private var compactRows = false
     @AppStorage("hideSeasonal") private var hideSeasonal = true
+    @AppStorage(Spoilers.key) private var hideScores = false
 
     var body: some View {
         NavigationStack {
             List {
                 NotificationSettingsSection()
                 Section {
+                    Toggle("Hide scores until tapped", isOn: $hideScores)
+                        .onChange(of: hideScores) { _, _ in Task { await AlertEngine.shared.refresh() } }
                     Toggle("Compact match list", isOn: $compactRows)
                     Toggle("Hide tournaments between editions", isOn: $hideSeasonal)
                 } header: {
                     Text("Scores")
                 } footer: {
-                    Text("Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start.")
+                    Text("Hiding scores also takes them out of notifications and stops Live Activities; widgets and the watch still show them. Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start.")
                 }
                 Section {
                     Toggle("Keep Spanish double surnames", isOn: $spanishSurnames)
@@ -686,8 +689,24 @@ struct SearchView: View {
     let open: (Route) -> Void
     @State private var query = ""
     @State private var hits: [ESPN.SearchHit] = []
+    @State private var local: [SearchIndex.Hit] = []
     @State private var searching = false
     @Environment(\.dismiss) private var dismiss
+
+    private func row(name: String, subtitle: String, image: URL?, isTeam: Bool) -> some View {
+        HStack(spacing: 12) {
+            if isTeam {
+                LogoView(url: image, fallback: name, size: 30)
+            } else {
+                CachedImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
+                    .frame(width: 30, height: 30).clipShape(Circle())
+            }
+            VStack(alignment: .leading) {
+                Text(name).font(.body.weight(.semibold))
+                Text(subtitle).font(.caption).foregroundStyle(Theme.secondary)
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -697,21 +716,15 @@ struct SearchView: View {
                         open(h.kind == "team" ? .team(leagueId: h.leagueId, teamId: h.entityId)
                                               : .player(leagueId: h.leagueId, playerId: h.entityId))
                     } label: {
-                        HStack(spacing: 12) {
-                            if h.kind == "team" {
-                                LogoView(url: h.image, fallback: h.name, size: 30)
-                            } else {
-                                CachedImage(url: h.image) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
-                                    .frame(width: 30, height: 30).clipShape(Circle())
-                            }
-                            VStack(alignment: .leading) {
-                                Text(h.name).font(.body.weight(.semibold))
-                                Text(h.subtitle).font(.caption).foregroundStyle(Theme.secondary)
-                            }
-                        }
+                        row(name: h.name, subtitle: h.subtitle, image: h.image, isTeam: h.kind == "team")
                     }
                 }
-                if hits.isEmpty && !query.isEmpty && !searching {
+                ForEach(local.filter { l in !hits.contains { $0.name.caseInsensitiveCompare(l.name) == .orderedSame } }) { h in
+                    Button { open(h.route) } label: {
+                        row(name: h.name, subtitle: h.subtitle, image: h.image, isTeam: h.isTeam)
+                    }
+                }
+                if hits.isEmpty && local.isEmpty && !query.isEmpty && !searching {
                     Text("No teams or players found.").foregroundStyle(Theme.secondary)
                 }
             }
@@ -719,31 +732,23 @@ struct SearchView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Teams and players")
             .task(id: query) {
                 let q = query.trimmingCharacters(in: .whitespaces)
-                guard q.count >= 2 else { hits = []; searching = false; return }
+                guard q.count >= 2 else { hits = []; local = []; searching = false; return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 if Task.isCancelled { return }
                 searching = true
-                var results = await ESPN.search(q)
-                results += await BBLSearch.teams(matching: q)
+                async let own = SearchIndex.search(q)
+                let results = await ESPN.search(q)
                 // A newer search is running: it shows its own results.
                 if Task.isCancelled { return }
                 hits = results
+                let found = await own
+                if Task.isCancelled { return }
+                local = found
                 searching = false
             }
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-        }
-    }
-}
-
-enum BBLSearch {
-    static func teams(matching q: String) async -> [ESPN.SearchHit] {
-        guard let groups = try? await BBL.standings() else { return [] }
-        let needle = q.lowercased()
-        return groups.flatMap(\.rows).filter { $0.name.lowercased().contains(needle) || $0.short.lowercased().contains(needle) }.map {
-            ESPN.SearchHit(id: "bbl-\($0.id)", kind: "team", name: $0.name, subtitle: "easyCredit BBL",
-                           leagueId: "bbl", entityId: $0.id, image: $0.logo)
         }
     }
 }
@@ -769,6 +774,7 @@ struct RouteView: View {
         case .nbaCup: return "NBA Cup"
         case .league(let id): return "league \(id)"
         case .wiki(_, let n): return "page \(n)"
+        case .f1Driver(let d): return "driver \(d.name)"
         }
     }
 
@@ -792,6 +798,8 @@ struct RouteView: View {
             GameDetailView(game: game, embedded: true)
         case .tournament(let t):
             TournamentView(t: t)
+        case .f1Driver(let driver):
+            F1DriverPage(ref: driver)
         case .nbaCup:
             NBACupView()
         case .league(let id):

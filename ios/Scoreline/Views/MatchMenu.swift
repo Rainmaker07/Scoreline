@@ -19,6 +19,12 @@ struct MatchMenu: View {
                 }
             }
         }
+        if game.state != .post && !game.isCalledOff && game.league.isTeamSport {
+            let on = store.isFollowing(match: game)
+            Button { store.toggle(match: game) } label: {
+                Label(on ? "Stop match alerts" : "Alert me about this match", systemImage: on ? "bell.slash" : "bell")
+            }
+        }
         let near = game.state == .live || (game.state == .pre && !game.isCalledOff && game.date.timeIntervalSinceNow < 3 * 3600)
         if near && ActivityAuthorizationInfo().areActivitiesEnabled {
             Button { Task { _ = await AlertEngine.shared.startActivity(for: game) } } label: {
@@ -35,7 +41,7 @@ struct MatchMenu: View {
 
     static func summary(_ g: Game) -> String {
         let l = g.ordered.left, r = g.ordered.right
-        if g.state == .pre {
+        if g.state == .pre || Spoilers.shared.hides(g) {
             return "\(l.name) v \(r.name), \(Fmt.day(g.date)) \(Fmt.time(g.date)) (\(g.league.name))"
         }
         return "\(l.name) \(l.score ?? "0")–\(r.score ?? "0") \(r.name) (\(g.league.name), \(g.statusText))"

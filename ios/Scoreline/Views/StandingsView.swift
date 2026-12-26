@@ -161,6 +161,16 @@ struct LiveInfo: Hashable {
 /// Adds finished matches that ESPN's table has not counted yet (points 3/1/0, goals).
 /// `headToHead`: leagues where level teams aren't split by goal difference (La Liga, Serie A):
 /// they then keep the order ESPN gave them.
+/// The football order: points, goal difference, goals; with `headToHead` level teams keep their old order.
+private func tableOrder(_ x: StandingRow, _ y: StandingRow, before: [String: Int], headToHead: Bool) -> Bool {
+    func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
+    if headToHead {
+        let a = n(x, "points"), b = n(y, "points")
+        return a != b ? a > b : (before[x.id] ?? 0) < (before[y.id] ?? 0)
+    }
+    return (n(x, "points"), n(x, "pointDifferential"), n(x, "pointsFor")) > (n(y, "points"), n(y, "pointDifferential"), n(y, "pointsFor"))
+}
+
 func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead: Bool = false) -> [StandingRow] {
     guard !pending.isEmpty else { return rows }
     var updated = rows.map { row -> StandingRow in
@@ -179,17 +189,8 @@ func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead:
         return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
                            stats: s, noteColor: row.noteColor, noteText: row.noteText)
     }
-    func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
     let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-    updated.sort {
-        if headToHead {
-            let a = n($0, "points"), b = n($1, "points")
-            return a != b ? a > b : (before[$0.id] ?? 0) < (before[$1.id] ?? 0)
-        }
-        let a = (n($0, "points"), n($0, "pointDifferential"), n($0, "pointsFor"))
-        let b = (n($1, "points"), n($1, "pointDifferential"), n($1, "pointsFor"))
-        return a > b
-    }
+    updated.sort { tableOrder($0, $1, before: before, headToHead: headToHead) }
     let zones = rows.map { ($0.noteText, $0.noteColor) }
     return updated.enumerated().map { i, r in
         var s = r.stats
@@ -228,16 +229,7 @@ func applyLive(_ rows: [StandingRow], games: [Game], headToHead: Bool = false) -
         return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
                            stats: s, noteColor: row.noteColor, noteText: row.noteText)
     }
-    func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
-    updated.sort {
-        if headToHead {
-            let a = n($0, "points"), b = n($1, "points")
-            return a != b ? a > b : (before[$0.id] ?? 0) < (before[$1.id] ?? 0)
-        }
-        let a = ($0.stats["points"].flatMap { Int($0) } ?? 0, n($0, "pointDifferential"), n($0, "pointsFor"))
-        let b = ($1.stats["points"].flatMap { Int($0) } ?? 0, n($1, "pointDifferential"), n($1, "pointsFor"))
-        return a > b
-    }
+    updated.sort { tableOrder($0, $1, before: before, headToHead: headToHead) }
     // Zones belong to positions, not teams: keep each position's original zone.
     let zonesByPosition = rows.map { ($0.noteText, $0.noteColor) }
     var result: [StandingRow] = []
@@ -267,6 +259,14 @@ struct StandingsSection: View {
     let league: League
     var refresh = 0
     @State private var divisions = false
+
+    /// The table shown in the "What if" calculator.
+    @State private var whatIf: WhatIfTable?
+
+    private struct WhatIfTable: Identifiable {
+        let id = UUID()
+        let groups: [StandingGroup]
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -300,6 +300,13 @@ struct StandingsSection: View {
                 if data.groups.isEmpty {
                     MessageCard(text: "No standings available.")
                 } else {
+                    if league.family == .soccer && !league.isCup {
+                        Button { whatIf = WhatIfTable(groups: data.groups) } label: {
+                            Label("What if …?", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                     VStack(spacing: 14) {
                         if data.includesResults {
                             Text("Includes results ESPN hasn't counted yet")
@@ -312,6 +319,7 @@ struct StandingsSection: View {
                 }
             }
         }
+        .sheet(item: $whatIf) { WhatIfView(league: league, groups: $0.groups) }
     }
 }
 

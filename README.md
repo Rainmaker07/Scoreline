@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.3 (build 62)**. The installed version is shown under Settings → About.
+**Version 2.4 (build 63)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -23,7 +23,7 @@ A native SwiftUI score tracker styled after Apple Sports.
 * Favourite teams, players and riders, with a My Teams section on Home.
 * Tap any team or player to open their page: schedule, roster, stats, game log and career.
   Football teams and players can be filtered by competition (league, cup or European).
-* Football player photos come from FotMob, matched by name and club.
+* Football player photos come from Wikipedia (ESPN has none).
 
 ## Notifications and Live Activities
 
@@ -38,7 +38,7 @@ A native SwiftUI score tracker styled after Apple Sports.
 
 Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simulator:
 
-* **Data source checks:** about 40 live checks of ESPN, easycredit-bbl.de, Wikipedia and FotMob
+* **Data source checks:** about 40 live checks of ESPN, easycredit-bbl.de, Wikipedia and others
   (standings, scores, box scores, lineups, team and player pages, tennis draws and rankings,
   Grand Tours, WorldTour races, rider pages, logos and photos). The results appear in the run's
   summary, and the build is marked failed if a source changed its format. The same checks can be
@@ -106,6 +106,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.1.5 (60) | Following a team covers all its competitions (cups, Europe, national-team tournaments) in alerts, widget and stars. Fixes: links show the real kick-off time, postponed matches say so, notifications open over any screen, live La Liga and Serie A tables keep head-to-head order, cups list their teams, hidden sports leave Home. Pull-to-refresh keeps the page until new data arrives, Home checks idle leagues less often, a “Try again” button, Live Activity button only near kick-off. |
 | 2.2 (61) | New: EuroLeague and EuroCup (scores, tables, team and player pages, statistics, box scores, play-by-play, alerts), Africa Cup of Nations and its qualifying, Copa América, FIBA World Cup (men’s). One shared interface for the team-sport data sources. |
 | 2.3 (62) | Easier to use: jump to any day, “Next match” on empty days, a row of league icons, long-press a match (follow, Live Activity, share, calendar), a first-start setup, running matches first on Home with leagues that fold away, a compact list, tournaments hidden between editions, an offline note and “Updated” time, larger text and VoiceOver, a tap of vibration for goals and new follows. |
+| 2.4 (63) | Alerts for tennis players, riders, cycling and Formula 1; alerts for a single match; no-spoiler mode (scores hidden until tapped); a “What if …?” table calculator for football leagues; search also finds national teams, 3. Liga, tennis players, riders and F1 drivers. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

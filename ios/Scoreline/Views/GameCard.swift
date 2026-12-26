@@ -93,6 +93,8 @@ struct GameRow: View {
     var favorite = false
     /// False when a day header above already shows the date.
     var showDate = true
+    /// No-spoiler mode: the result is not shown.
+    var hidden = false
 
     var body: some View {
         let l = game.ordered.left
@@ -108,7 +110,7 @@ struct GameRow: View {
                 if game.state == .pre {
                     RecordText(text: l.record)
                 } else {
-                    ScoreText(text: l.score ?? "-", dim: game.state == .post && ln < rn, size: size)
+                    ScoreText(text: hidden ? "?" : l.score ?? "-", dim: !hidden && game.state == .post && ln < rn, size: size)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -126,6 +128,7 @@ struct GameRow: View {
                     }
                 } else {
                     StatusLine(state: game.state, text: game.statusText)
+                    if hidden { Image(systemName: "eye.slash").font(.caption2).foregroundStyle(Theme.secondary) }
                 }
             }
             .frame(width: 64)
@@ -133,7 +136,7 @@ struct GameRow: View {
                 if game.state == .pre {
                     RecordText(text: r.record)
                 } else {
-                    ScoreText(text: r.score ?? "-", dim: game.state == .post && rn < ln, size: size)
+                    ScoreText(text: hidden ? "?" : r.score ?? "-", dim: !hidden && game.state == .post && rn < ln, size: size)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -150,14 +153,15 @@ struct GameRow: View {
         .contentShape(Rectangle())
         .goalFeedback(game)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenSummary(game, favorite: favorite))
+        .accessibilityLabel(spokenSummary(game, favorite: favorite, hidden: hidden))
     }
 }
 
 /// What VoiceOver says for a match.
-func spokenSummary(_ g: Game, favorite: Bool) -> String {
+func spokenSummary(_ g: Game, favorite: Bool, hidden: Bool = false) -> String {
     let l = g.ordered.left, r = g.ordered.right
     let follow = favorite ? ", followed" : ""
+    if hidden { return "\(l.name) against \(r.name), result hidden\(follow)" }
     if g.state == .pre {
         let when = g.isCalledOff ? g.statusText : "\(Fmt.day(g.date)) \(Fmt.time(g.date))"
         return "\(l.name) against \(r.name), \(when)\(follow)"
@@ -186,6 +190,7 @@ struct CompactGameRow: View {
     let game: Game
     var favorite = false
     var showDate = true
+    var hidden = false
 
     var body: some View {
         let l = game.ordered.left
@@ -221,17 +226,17 @@ struct CompactGameRow: View {
         .contentShape(Rectangle())
         .goalFeedback(game)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenSummary(game, favorite: favorite))
+        .accessibilityLabel(spokenSummary(game, favorite: favorite, hidden: hidden))
     }
 
     private func line(_ side: Side, other: Side) -> some View {
-        let dim = game.state == .post && (Double(side.score ?? "") ?? 0) < (Double(other.score ?? "") ?? 0)
+        let dim = !hidden && game.state == .post && (Double(side.score ?? "") ?? 0) < (Double(other.score ?? "") ?? 0)
         return HStack(spacing: 8) {
             LogoView(url: side.logo, fallback: side.abbr.isEmpty ? side.short : side.abbr, size: 18)
             Text(tableName(side.short)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: 6)
             if game.state != .pre {
-                Text(side.score ?? "-").font(.headline.weight(.heavy)).monospacedDigit()
+                Text(hidden ? "?" : side.score ?? "-").font(.headline.weight(.heavy)).monospacedDigit()
             }
         }
         .foregroundStyle(dim ? Theme.secondary : .white)
@@ -267,6 +272,8 @@ struct GameList: View {
     /// The league's name under each match (lists that mix leagues).
     var showLeague = false
     @AppStorage("compactRows") private var compact = false
+    @AppStorage(Spoilers.key) private var hideScores = false
+    @ObservedObject private var spoilers = Spoilers.shared
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
@@ -287,7 +294,9 @@ struct GameList: View {
                 } else if i > 0 {
                     Divider().overlay(Theme.separator)
                 }
-                Button { openGame = g } label: {
+                // A hidden result: the first tap shows it, the next one opens the match.
+                let hidden = hideScores && g.state != .pre && spoilers.hides(g)
+                Button { if hidden { spoilers.reveal(g.id) } else { openGame = g } } label: {
                     VStack(spacing: 0) {
                         if showLeague {
                             Text(g.league.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondary)
@@ -295,12 +304,12 @@ struct GameList: View {
                                 .padding(.top, 8)
                         }
                         if compact {
-                            CompactGameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
+                            CompactGameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders, hidden: hidden)
                         } else {
-                            GameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
-                            ScorersLine(game: g)
+                            GameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders, hidden: hidden)
+                            if !hidden { ScorersLine(game: g) }
                             if let note = g.note, !note.isEmpty,
-                               g.league.family != .soccer || g.state != .post || note.contains("Penalties") {
+                               g.league.family != .soccer || g.state != .post || note.contains("Penalties"), !(hidden && note.contains("Penalties")) {
                                 Text(note).font(.caption).foregroundStyle(Theme.secondary).padding(.bottom, 10)
                             }
                         }

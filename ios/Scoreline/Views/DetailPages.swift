@@ -148,8 +148,7 @@ struct DetailHeader: View {
     var customPhoto: CustomPhotos.Kind? = nil
     var customName: String? = nil
     var trailing: AnyView? = nil
-    /// Player pages: look further (FotMob, Wikipedia) when the headshot is missing.
-    var football = false
+    /// Player pages: look further (Wikipedia) when the headshot is missing.
     var lookUpPhoto = false
     @State private var resolved: URL??
 
@@ -189,7 +188,7 @@ struct DetailHeader: View {
                 .clipShape(Circle())
                 .task(id: title) {
                     guard lookUpPhoto else { return }
-                    resolved = .some(await PlayerPhotos.best(primary: image, name: title, team: subtitle ?? "", football: football))
+                    resolved = .some(await PlayerPhotos.best(primary: image, name: title, team: subtitle ?? ""))
                 }
             }
         }
@@ -340,7 +339,7 @@ private struct TeamLeadersCard: View {
                         if i > 0 { Divider().overlay(Theme.separator) }
                         NavigationLink(value: Route.player(leagueId: league.id, playerId: l.playerId)) {
                             HStack(spacing: 12) {
-                                PlayerPhoto(headshot: l.headshot, name: l.name, isFootball: league.family == .soccer,
+                                PlayerPhoto(headshot: l.headshot, name: l.name,
                                             teamLogo: nil, team: teamName, size: 38)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(l.category).font(.caption).foregroundStyle(Theme.secondary)
@@ -400,6 +399,7 @@ private struct TeamGames: View {
     let games: [Game]
     var showCompetition = false
     @State private var showAll = false
+    @ObservedObject private var spoilers = Spoilers.shared
 
     var body: some View {
         let past = games.filter { $0.state == .post }
@@ -437,7 +437,7 @@ private struct TeamGames: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.secondary)
                         .padding(.top, 8)
-                        GameRow(game: g, showDate: false)
+                        GameRow(game: g, showDate: false, hidden: spoilers.hides(g))
                     }
                 }
                 .buttonStyle(.plain)
@@ -491,8 +491,8 @@ private struct TeamRoster: View {
                     .frame(width: 38, height: 38)
                     .background(Theme.card2, in: Circle())
             } else {
-                // ESPN photo first; football players without one get their FotMob photo.
-                PlayerPhoto(headshot: p.headshot, name: p.name, isFootball: league.family == .soccer,
+                // ESPN photo first; players without one get their Wikipedia photo.
+                PlayerPhoto(headshot: p.headshot, name: p.name,
                             teamLogo: nil, team: team, size: 38)
             }
             VStack(alignment: .leading, spacing: 1) {
@@ -542,7 +542,7 @@ struct PlayerView: View {
                    }) { p in
                 VStack(spacing: 14) {
                     DetailHeader(image: p.headshot, isLogo: false, title: p.name, subtitle: p.team, color: nil,
-                                 football: league.family == .soccer, lookUpPhoto: true)
+                                 lookUpPhoto: true)
                     VStack(spacing: 14) {
                         if let teamId = p.teamId, let team = p.team {
                             NavigationLink(value: Route.team(leagueId: leagueId, teamId: teamId)) {

@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Preview (before the game)
 
-/// Pre-game preview from ESPN's summary (and FotMob for football): matchup predictor,
+/// Pre-game preview from ESPN's summary (and API-Football): matchup predictor,
 /// odds, recent form, season series / head-to-head, injuries.
 struct PreviewSection: View {
     let league: League
@@ -18,9 +18,9 @@ struct PreviewSection: View {
             OddsCard(summary: summary, left: left, right: right)
             FormCard(leagueId: league.id, summary: summary, left: left, right: right)
             SeriesCard(leagueId: league.id, summary: summary)
-            // FotMob's all-time head-to-head when ESPN has no recent meetings.
+            // All-time head-to-head when ESPN has no recent meetings.
             if league.family == .soccer, summary["seasonseries"].array.first?["events"].array.isEmpty ?? true {
-                Loader(id: "fm-h2h-\(game.id)", load: { FotMob.enabled ? await FotMobMatch.load(game) : await APIFootball.headToHead(game) }) { data in
+                Loader(id: "fm-h2h-\(game.id)", load: { await APIFootball.headToHead(game) }) { data in
                     if let data { HeadToHeadCard(data: data) }
                 }
             }
@@ -264,7 +264,7 @@ private struct InjuriesCard: View {
 }
 
 private struct HeadToHeadCard: View {
-    let data: FotMobMatch.Data
+    let data: MatchStats.Data
     var body: some View {
         if let h = data.h2h, h.home + h.draws + h.away > 0 {
             VStack(alignment: .leading, spacing: 10) {
@@ -285,7 +285,7 @@ private struct HeadToHeadCard: View {
                     }
                     .font(.footnote)
                 }
-                Text(FotMob.enabled ? "FotMob" : "API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
+                Text("API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
             }
             .card()
         }
@@ -300,9 +300,9 @@ private struct HeadToHeadCard: View {
     }
 }
 
-// MARK: - FotMob match data (football)
+// MARK: - Match data (football)
 
-struct FotMobStatsSection: View {
+struct MatchStatsSection: View {
     let game: Game
     let homeColor: String?
     let awayColor: String?
@@ -310,7 +310,7 @@ struct FotMobStatsSection: View {
     var awayAlt: String? = nil
     @Environment(\.pageColor) private var pageColor
 
-    @State private var data: FotMobMatch.Data?
+    @State private var data: MatchStats.Data?
     @State private var loading = true
 
     var body: some View {
@@ -319,20 +319,19 @@ struct FotMobStatsSection: View {
                 VStack(spacing: 14) {
                     if let xg = data.xg { XGCard(data: data, xg: xg, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
                     if data.momentum.count > 5 { MomentumCard(data: data, live: game.state == .live, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
-                    if !data.shots.isEmpty { ShotMapCard(data: data, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt) }
                     if !data.ratings.isEmpty { RatingsCard(data: data) }
                     ForEach(Array(data.groups.dropFirst().enumerated()), id: \.offset) { _, g in
                         StatGroupCard(title: g.title, rows: g.rows, homeColor: homeColor, awayColor: awayColor, homeAlt: homeAlt, awayAlt: awayAlt)
                     }
-                    Text(FotMob.enabled ? "Advanced stats: FotMob" : "Advanced stats: API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
+                    Text("Advanced stats: API-Football").font(.caption2).foregroundStyle(Theme.tertiary)
                 }
-            } else if loading && (FotMob.enabled || APIFootball.hasKey) {
+            } else if loading && APIFootball.hasKey {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(20)
             }
         }
         .task(id: "\(game.id)-\(game.state.rawValue)") {
             while !Task.isCancelled {
-                let d = await FotMobMatch.load(game)
+                let d = await APIFootball.load(game)
                 if Task.isCancelled { return }
                 if let d { data = d }
                 loading = false
@@ -344,7 +343,7 @@ struct FotMobStatsSection: View {
 }
 
 private struct XGCard: View {
-    let data: FotMobMatch.Data
+    let data: MatchStats.Data
     let xg: (home: Double, away: Double)
     let homeColor: String?
     let awayColor: String?
@@ -376,7 +375,7 @@ private struct XGCard: View {
 /// Pressure by minute. Drag along it to see the minute, the score then and who was
 /// on top; goals, cards and big chances are marked above the bars and listed below.
 private struct MomentumCard: View {
-    let data: FotMobMatch.Data
+    let data: MatchStats.Data
     let live: Bool
     let homeColor: String?
     let awayColor: String?
@@ -385,7 +384,7 @@ private struct MomentumCard: View {
     @Environment(\.pageColor) private var pageColor
     @State private var minute: Double?
 
-    private var keyEvents: [FotMobMatch.Event] { data.events.filter { $0.kind != .yellow } }
+    private var keyEvents: [MatchStats.Event] { data.events.filter { $0.kind != .yellow } }
 
     private func score(at m: Double) -> (Int, Int) {
         var sc = (0, 0)
@@ -395,7 +394,7 @@ private struct MomentumCard: View {
         return sc
     }
 
-    private func symbol(_ k: FotMobMatch.Event.Kind) -> String {
+    private func symbol(_ k: MatchStats.Event.Kind) -> String {
         switch k {
         case .goal, .penalty: return "⚽️"
         case .ownGoal: return "⚽️"
@@ -405,7 +404,7 @@ private struct MomentumCard: View {
         }
     }
 
-    private func label(_ e: FotMobMatch.Event) -> String {
+    private func label(_ e: MatchStats.Event) -> String {
         switch e.kind {
         case .goal: return "Goal"
         case .penalty: return "Penalty goal"
@@ -527,66 +526,8 @@ private struct MomentumCard: View {
     }
 }
 
-/// Both teams' shots on one pitch: home attacks right, away left. Dot size = xG, filled = goal.
-private struct ShotMapCard: View {
-    let data: FotMobMatch.Data
-    let homeColor: String?
-    let awayColor: String?
-    var homeAlt: String? = nil
-    var awayAlt: String? = nil
-    @Environment(\.pageColor) private var pageColor
-
-    var body: some View {
-        let hc = Color.teamColor(homeColor, alt: homeAlt, page: pageColor)
-        let ac = Color.teamColor(awayColor, alt: awayAlt, page: pageColor)
-        VStack(alignment: .leading, spacing: 8) {
-            CardTitle("Shot map")
-            GeometryReader { geo in
-                let w = geo.size.width, h = geo.size.height
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(Color(hex: "2f5d3a"))
-                    Group {
-                        Rectangle().stroke(.white.opacity(0.45), lineWidth: 1).padding(4)
-                        Rectangle().fill(.white.opacity(0.45)).frame(width: 1)
-                        Circle().stroke(.white.opacity(0.45), lineWidth: 1).frame(width: h * 0.27)
-                        Rectangle().stroke(.white.opacity(0.45), lineWidth: 1)
-                            .frame(width: w * 0.157, height: h * 0.59).position(x: 4 + w * 0.0785, y: h / 2)
-                        Rectangle().stroke(.white.opacity(0.45), lineWidth: 1)
-                            .frame(width: w * 0.157, height: h * 0.59).position(x: w - 4 - w * 0.0785, y: h / 2)
-                    }
-                    ForEach(Array(data.shots.enumerated()), id: \.offset) { _, s in
-                        // FotMob: x 0...105 towards the opponent's goal, y 0...68.
-                        let x = s.home ? s.x / 105 * w : (1 - s.x / 105) * w
-                        let y = s.home ? s.y / 68 * h : (1 - s.y / 68) * h
-                        let d = 6 + CGFloat(min(s.xg, 0.8)) * 26
-                        let c = s.home ? hc : ac
-                        Circle()
-                            .fill(s.isGoal ? c : c.opacity(s.onTarget ? 0.45 : 0.15))
-                            .overlay(Circle().stroke(s.isGoal ? Color.white : c, lineWidth: s.isGoal ? 1.5 : 1))
-                            .frame(width: d, height: d)
-                            .position(x: x, y: y)
-                    }
-                }
-            }
-            .aspectRatio(105.0 / 68.0, contentMode: .fit)
-            HStack(spacing: 12) {
-                legend(hc, data.homeName)
-                legend(ac, data.awayName)
-                Spacer()
-                Text("Filled = goal · size = xG").font(.caption2).foregroundStyle(Theme.secondary)
-            }
-        }
-        .card()
-    }
-
-    private func legend(_ c: Color, _ t: String) -> some View {
-        HStack(spacing: 4) { Circle().fill(c).frame(width: 8, height: 8); Text(t).lineLimit(1) }
-            .font(.caption.weight(.semibold))
-    }
-}
-
 private struct RatingsCard: View {
-    let data: FotMobMatch.Data
+    let data: MatchStats.Data
     @State private var showAll = false
 
     var body: some View {
@@ -621,7 +562,7 @@ private struct RatingsCard: View {
 
 private struct StatGroupCard: View {
     let title: String
-    let rows: [FotMobMatch.StatRow]
+    let rows: [MatchStats.StatRow]
     let homeColor: String?
     let awayColor: String?
     var homeAlt: String? = nil

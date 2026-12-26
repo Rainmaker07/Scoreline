@@ -4,7 +4,7 @@ import UIKit
 /// iCloud sync without CloudKit schemas: favourites and settings through the key-value store,
 /// custom photos through the iCloud Documents container. Local data always works without iCloud.
 enum CloudSync {
-    static let keys = ["favorites", "leagueOrder", "hiddenLeagues", "newsHidden", "alertPrefs", "followedCompetitions"]
+    static let keys = ["favorites", "leagueOrder", "hiddenLeagues", "newsHidden", "alertPrefs", "followedCompetitions", "followedMatches"]
     private static var applying = false
 
     static func start() {
