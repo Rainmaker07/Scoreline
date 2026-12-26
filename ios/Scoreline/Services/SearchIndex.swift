@@ -78,7 +78,7 @@ enum SearchIndex {
 
     private static func drivers(_ q: String) async -> [Hit] {
         let list = (try? await F1.driverStandings()) ?? []
-        return list.filter { matches($0.name, q) }.compactMap { s in
+        return list.filter { matches($0.name, q) }.compactMap { s -> Hit? in
             guard let driver = s.driver else { return nil }
             return Hit(id: "f1-\(s.id)", name: s.name, subtitle: "Formula 1 · \(s.team)", image: nil,
                        isTeam: false, route: .f1Driver(driver))
