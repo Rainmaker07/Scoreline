@@ -21,14 +21,7 @@ struct LeagueScreen: View {
                 }
             }
         }
-        .sheet(item: $openGame) { g in
-            NavigationStack {
-                GameDetailView(game: g).navigationDestination(for: Route.self) { RouteView(route: $0) }
-            }
-            .presentationBackground { PageBackground(color: g.league.color) }
-            .environment(\.pageColor, g.league.color)
-            .environmentObject(store)
-        }
+        .gameSheet($openGame)
     }
 }
 
@@ -102,7 +95,7 @@ struct CupRoundsSection: View {
     @State private var selected: String?
 
     var body: some View {
-        Loader(id: "\(league.id)-rounds-\(refresh)", load: { try await ESPN.cupRounds(league) }) { rounds in
+        Loader(id: "\(league.id)-rounds", load: { try await ESPN.cupRounds(league) }) { rounds in
             if rounds.isEmpty {
                 MessageCard(text: "No rounds scheduled yet.")
             } else {
@@ -112,7 +105,7 @@ struct CupRoundsSection: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ChipRow(items: rounds.map(\.label), selected: round.label, title: { $0 }) { selected = $0 }
                     Text(Fmt.text(round.detail)).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
-                    Loader(id: "\(league.id)-round-\(round.label)-\(refresh)",
+                    Loader(id: "\(league.id)-round-\(round.label)",
                            poll: { (games: [Game]) in games.compactMap { gamePoll($0.state, start: $0.date, live: 20) }.min() },
                            load: { try await ESPN.cupGames(league, round: round) }) { games in
                         if games.isEmpty {
@@ -175,11 +168,21 @@ struct HomeView: View {
                 }
             }
             .padding(.top, -18)
-            SectionHeader(title: "More Sports")
-            HStack(spacing: 10) {
-                moreCard(league: League.byId("atp")!, subtitle: "Grand Slam draws & results")
-                moreCard(league: League.byId("cycling")!, subtitle: "Stages & classifications")
+            let others = store.visibleLeagues.filter { !$0.isTeamSport }
+            if !others.isEmpty {
+                SectionHeader(title: "More Sports")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(others) { l in moreCard(league: l, subtitle: Self.about(l)) }
+                }
             }
+        }
+    }
+
+    private static func about(_ l: League) -> String {
+        switch l.family {
+        case .tennis: return "Grand Slam draws & results"
+        case .cycling: return "Stages & classifications"
+        default: return "Races & standings"
         }
     }
 
@@ -204,8 +207,8 @@ struct TodaySection: View {
     let open: () -> Void
 
     var body: some View {
-        Loader(id: "home-\(league.id)-\(refresh)",
-               poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : 180 },
+        Loader(id: "home-\(league.id)",
+               poll: { (games: [Game]) in scorePoll(games) },
                savedFirst: true,
                load: { try await GameFeed.load(league, tab: .today) }) { games in
             if games.isEmpty {
@@ -277,7 +280,7 @@ struct MyTeamsCard: View {
     @Binding var openGame: Game?
 
     var body: some View {
-        Loader(id: "myteams-\(favorites.map(\.id).joined())-\(refresh)",
+        Loader(id: "myteams-\(favorites.map(\.id).joined())",
                poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 30 : 300 },
                savedFirst: true,
                load: { () async throws -> [Game] in

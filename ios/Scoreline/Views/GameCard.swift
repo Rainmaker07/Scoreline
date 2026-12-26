@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// How often a list of games looks again: often while one is on, rarely when nothing is due.
+func scorePoll(_ games: [Game]) -> TimeInterval {
+    if games.contains(where: { $0.state == .live }) { return 20 }
+    let now = Date()
+    let due = games.filter { $0.state == .pre && !$0.isCalledOff }.map { $0.date.timeIntervalSince(now) }
+    if due.contains(where: { $0 < 900 && $0 > -4 * 3600 }) { return 30 }
+    if let next = due.filter({ $0 > 0 }).min() { return min(max(next - 600, 60), 1200) }
+    return 1200
+}
+
 struct TeamColumn: View {
     let side: Side
     var logoSize: CGFloat = 40
@@ -105,7 +115,7 @@ struct GameRow: View {
             .layoutPriority(1)
             VStack(spacing: 3) {
                 if game.state == .pre {
-                    Text(game.isCalledOff ? (game.statusText == "Canceled" ? "Canc." : "PPD") : Fmt.time(game.date))
+                    Text(game.isCalledOff ? game.statusText : Fmt.time(game.date))
                         .font(.headline.weight(.bold))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -172,8 +182,8 @@ struct GameList: View {
     var body: some View {
         let cal = Calendar.current
         // Sorted once per redraw (not again for every row).
-        let followed = Set(store.favorites.filter { $0.kind == .team }.map { "\($0.leagueId):\($0.entityId)" })
-        let favorites = Set(games.filter { followed.contains("\($0.leagueId):\($0.home.id)") || followed.contains("\($0.leagueId):\($0.away.id)") }.map(\.id))
+        let followed = store.followedTeamKeys
+        let favorites = Set(games.filter { followed.contains($0.league.teamKey($0.home.id)) || followed.contains($0.league.teamKey($0.away.id)) }.map(\.id))
         let list = sorted(favorites)
         VStack(spacing: 0) {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, g in
@@ -234,8 +244,8 @@ struct ScoresCard: View {
             }
             .padding(.vertical, 16)
             Divider().overlay(Theme.separator)
-            Loader(id: "\(league.id)-\(tab.rawValue)-\(refresh)",
-                   poll: { (games: [Game]) in games.contains(where: { $0.state == .live }) ? 20 : 180 },
+            Loader(id: "\(league.id)-\(tab.rawValue)",
+                   poll: { (games: [Game]) in scorePoll(games) },
                    savedFirst: true,
                    load: { try await GameFeed.load(league, tab: tab) }) { games in
                 if games.isEmpty {
@@ -257,7 +267,7 @@ struct ScoresCard: View {
             for t in ScoreTab.allCases where t != tab {
                 if Task.isCancelled { return }
                 if let games = try? await GameFeed.load(league, tab: t) {
-                    LoaderMemory.set("\(league.id)-\(t.rawValue)-\(refresh)", games)
+                    LoaderMemory.set("\(league.id)-\(t.rawValue)", games)
                     ImageStore.shared.prefetch(games.flatMap { [$0.home.logo, $0.away.logo] }.compactMap { $0 })
                 }
             }

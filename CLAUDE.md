@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.1.4, build 59)
+## Where things stand (version 2.1.5, build 60)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -120,6 +120,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.1.2: `CyclingPeople.roster(in:)` joins the two half tables and prefers the team's own article (current squad); season articles for 2026 often don't exist, so wins carry `winsYear`.
 2.1.3 (code audit): `HTTP.parsed` shares parsed responses (`json` and `BBL.page` use it; `dropMemory` on a memory warning); `Game.isKnockout` from ESPN's `season.slug` (kept out of live tables); a `Loader` whose content is empty stops polling, so always draw something; `ESPN.cupGames` filters by US date; `OpenLiga.quietUntil` (season file every 15 min when no match is on); `AlertEngine.refresh` runs one check at a time and loads leagues side by side; `ChartScrub` (dragging doesn't redraw the chart); widget loads days 2-5 only when needed and falls back to `widget-last.json`; Worker reads subs and saved states once per cron run (free plan: 50 D1 queries), state "off" for postponed/suspended, league order rotates. Verified in CI (109/109) and uploaded to TestFlight; not seen on a device.
 2.1.4: `ESPN.matchDays` takes the next year when a round's window opens in December but is played in February (the cup-round checks now test this); watch game header: score between the logos, names below.
+
+2.1.4 was CI-verified (109/109) and uploaded to TestFlight. 2.1.5: `League.teamGroup` / `Favorite.teamKey` (football team ids are shared by all club, and all national, competitions), `TeamCompetitions` (cached 12 h) expands alert subscriptions and `WidgetFavorite.also`; pull-to-refresh goes through `\.refreshTick` + `Refreshing` (never put a refresh counter into a `Loader` id); `.gameSheet($openGame)`; `scorePoll` for score lists. Plan agreed with the user (run all, push to TestFlight): 2.2 data-source cleanup + EuroLeague, Africa Cup, Copa América, FIBA World Cup; 2.3 design (date bar, next match, league switching, long-press menu, onboarding, live first, compact view, seasonal leagues, offline notes, Dynamic Type/VoiceOver, haptics); 2.4 alerts for tennis/cycling/F1, follow a single match, no-spoiler mode, "what if" table, EuroCup.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

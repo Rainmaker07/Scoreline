@@ -664,6 +664,8 @@ private struct TeamPicker: View {
         Loader(id: "picker-\(league.id)",
                load: { () async throws -> [StandingRow] in
                    let groups: [StandingGroup]
+                   // Cups and friendlies have no table: their list of teams.
+                   if league.isCup || !league.hasStandings { return try await ESPN.teamList(league) }
                    if league.provider == .bbl { groups = try await BBL.standings() }
                    else { groups = try await ESPN.standings(league, divisions: false) }
                    var seen = Set<String>()

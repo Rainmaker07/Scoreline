@@ -7,7 +7,7 @@ struct BracketSection: View {
     var refresh = 0
 
     var body: some View {
-        Loader(id: "bracket-\(league.id)-\(refresh)",
+        Loader(id: "bracket-\(league.id)",
                poll: { (rounds: [BracketRound]) -> TimeInterval? in
                    rounds.flatMap(\.ties).flatMap(\.games).compactMap { gamePoll($0.state, start: $0.date, live: 60) }.min()
                },
@@ -111,11 +111,7 @@ struct BracketTieView: View {
         .navigationTitle("\(tie.a.abbr) v \(tie.b.abbr)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $openGame) { g in
-            NavigationStack { GameDetailView(game: g).navigationDestination(for: Route.self) { RouteView(route: $0) } }
-                .presentationBackground { PageBackground(color: g.league.color) }
-                .environment(\.pageColor, g.league.color)
-        }
+        .gameSheet($openGame)
     }
 
     private func side(_ s: Side, won: Bool) -> some View {

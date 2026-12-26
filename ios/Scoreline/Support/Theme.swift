@@ -202,7 +202,7 @@ struct FavoriteButton: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        let on = store.favorites.contains { $0.id == favorite.id }
+        let on = store.stored(favorite) != nil
         Button {
             withAnimation(.snappy) { store.toggle(favorite) }
         } label: {

@@ -55,6 +55,15 @@ struct League: Identifiable, Hashable {
     var hasStatLeaders: Bool { provider == .espn || provider == .bbl || provider == .openliga }
     /// National-team competitions (grouped separately in the league menu).
     var isNationalTeams: Bool { ["wc", "euro", "unl", "friendly"].contains(id) }
+    /// Competitions in the same group use the same team ids, so following a team covers all of them.
+    var teamGroup: String {
+        guard provider == .espn, family == .soccer else { return id }
+        return isNationalTeams ? "football-nations" : "football-clubs"
+    }
+    /// "football-clubs:132": the same for a team in every competition it plays in.
+    func teamKey(_ teamId: String) -> String { "\(teamGroup):\(teamId)" }
+    /// Level teams are split by their games against each other, not by goal difference.
+    var headToHead: Bool { id == "laliga" || id == "seriea" }
     /// No table: friendlies.
     var hasStandings: Bool { id != "friendly" }
 

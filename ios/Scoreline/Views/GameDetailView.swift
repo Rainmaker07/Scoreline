@@ -25,7 +25,8 @@ struct GameDetailView: View {
                 Loader(id: game.id,
                        poll: { (s: J) in
                            let st = statusInfo(s["header"]["competitions"][0]["status"], family: game.league.family)
-                           return gamePoll(game.isCalledOff ? .post : st.state, start: game.date, live: 15)
+                           let start = ESPNDate.parse(s["header"]["competitions"][0]["date"].string) ?? game.date
+                           return gamePoll(game.isCalledOff ? .post : st.state, start: start, live: 15)
                        },
                        load: { try await ESPN.summary(game.league, id: game.id) }) { summary in
                     GameDetailContent(game: game, summary: summary, embedded: embedded, dismiss: { dismiss() })
@@ -87,7 +88,10 @@ struct GameHero: View {
                 .frame(maxWidth: .infinity)
                 .layoutPriority(1)
                 VStack(spacing: 3) {
-                    if game.state == .pre {
+                    if game.isCalledOff {
+                        Text(game.statusText).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(Fmt.day(game.date)).font(.caption).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    } else if game.state == .pre {
                         Text(Fmt.time(game.date)).font(.title3.weight(.bold)).monospacedDigit()
                         // Always one line: "Mi. 25. Nov.", else "Mi. 25.11."
                         ViewThatFits(in: .horizontal) {
@@ -205,6 +209,8 @@ private struct GameDetailContent: View {
         let s = sides
         g.home = s.home
         g.away = s.away
+        // A game opened from a link doesn't know its start yet.
+        if let start = ESPNDate.parse(comp["date"].string) { g.date = start }
         if comp["status"].exists {
             let st = statusInfo(comp["status"], family: league.family)
             g.state = st.state

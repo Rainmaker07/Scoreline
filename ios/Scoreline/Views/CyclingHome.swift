@@ -8,7 +8,7 @@ struct CyclingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             RainbowBar().padding(.top, -6)
-            Loader(id: "cycling-hub-\(refresh)",
+            Loader(id: "cycling-hub",
                    poll: { (h: CyclingHub) in h.liveTour != nil ? 600 : 1800 },
                    load: { try await CyclingHub.load() }) { hub in
                 if let e = hub.liveTour { TourPoster(edition: e) } else { RaceHero(hub: hub) }
@@ -259,7 +259,7 @@ struct CyclingSeasonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Loader(id: "wt-\(year)-\(refresh)", load: { try await WorldTour.calendar(year) }) { races in
+            Loader(id: "wt-\(year)", load: { try await WorldTour.calendar(year) }) { races in
                 VStack(alignment: .leading, spacing: 14) {
                     SeasonProfile(races: races, year: $year) { scrollTo("race-\($0.id)") }
                     if races.isEmpty {
@@ -501,13 +501,13 @@ struct CyclingRankingsView: View {
                 }
             }
             if kind == 2 {
-                Loader(id: "wins-\(year)-\(refresh)", load: { try await CyclingRankings.winLeaders(year) }) { list in
+                Loader(id: "wins-\(year)", load: { try await CyclingRankings.winLeaders(year) }) { list in
                     table(Self.lines(list), unit: "wins", empty: "No WorldTour results for \(String(year)) yet.")
                 }
                 Text("Counts one-day wins, overall wins and stage wins in WorldTour races (Wikipedia).")
                     .font(.caption2).foregroundStyle(Theme.tertiary).padding(.horizontal, 4)
             } else {
-                Loader(id: "uci-rank-\(year)-\(refresh)", load: { try await CyclingRankings.rankings(year) }) { r in
+                Loader(id: "uci-rank-\(year)", load: { try await CyclingRankings.rankings(year) }) { r in
                     table(Self.lines(r.riders), unit: "points", empty: "The \(String(year)) UCI ranking isn’t on Wikipedia yet.")
                 }
             }

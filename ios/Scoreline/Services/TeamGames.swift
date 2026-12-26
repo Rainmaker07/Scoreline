@@ -31,10 +31,11 @@ extension ESPN {
         var games = events.map { scheduleGame($0, league: league) }
         var competitions: [League] = [league]
         if league.family == .soccer {
-            // The club's other competitions: domestic cup and European cups.
+            // A club's other competitions are the domestic cup and Europe; a national team's are the other tournaments.
             let country = league.espn?.contains("ger.") == true ? "ger" : league.espn?.contains("eng.") == true ? "eng" : ""
             let candidates = League.all.filter { other in
-                guard other.family == .soccer, other.id != league.id, !other.isNationalTeams, let p = other.espn else { return false }
+                guard other.id != league.id, other.teamGroup == league.teamGroup, let p = other.espn else { return false }
+                if league.isNationalTeams { return true }
                 // Cups only (not the other leagues of the same country).
                 return p.contains("uefa") || (!country.isEmpty && p.contains("\(country)."))
                     && !["bl1", "bl2", "bl3", "epl", "champ"].contains(other.id)

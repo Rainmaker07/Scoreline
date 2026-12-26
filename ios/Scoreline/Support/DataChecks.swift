@@ -182,6 +182,16 @@ enum DataChecks {
             try dcExpect(!t.games.isEmpty, "no schedule")
             return "\(t.name): \(t.games.count) games"
         }
+        add("ESPN", "Teams of a cup") {
+            let teams = try await ESPN.teamList(dcLeague("dfb"))
+            try dcExpect(teams.count >= 30, "only \(teams.count) teams")
+            return "\(teams.count) teams"
+        }
+        add("ESPN", "National team across competitions") {
+            let t = await ESPN.teamGames(dcLeague("unl"), id: "481")
+            try dcExpect(!t.games.isEmpty, "no games for Germany")
+            return "\(t.games.count) games: \(t.competitions.map(\.short).joined(separator: ", "))"
+        }
         add("ESPN", "Brackets") {
             var out: [String] = []
             for id in ["nba", "mlb", "wc", "ucl", "dfb"] {

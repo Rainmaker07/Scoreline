@@ -192,6 +192,20 @@ extension ESPN {
 
     // MARK: Team
 
+    /// All teams of a competition without a table (cups, friendlies).
+    static func teamList(_ league: League) async throws -> [StandingRow] {
+        guard let path = league.espn, let url = URL(string: "\(site)/\(path)/teams?limit=300") else { return [] }
+        let d = try await HTTP.shared.json(url, maxAge: 86_400)
+        return d["sports"][0]["leagues"][0]["teams"].array.map { entry -> StandingRow in
+            let t = entry["team"]
+            let fixed = ClubNames.fix(name: t["displayName"].str,
+                                      short: displayShort(t["shortDisplayName"].string ?? t["name"].str, full: t["displayName"].str),
+                                      abbr: t["abbreviation"].str)
+            return StandingRow(id: t["id"].str, name: fixed.name, short: fixed.short, abbr: fixed.abbr,
+                               logo: teamLogo(t), stats: [:], noteColor: nil, noteText: nil)
+        }.sorted { $0.name < $1.name }
+    }
+
     static func team(_ league: League, id: String) async throws -> TeamPage {
         if league.provider == .openliga { return try await OpenLiga.team(league, id: id) }
         guard let path = league.espn else { throw FetchError.parse("No ESPN path") }

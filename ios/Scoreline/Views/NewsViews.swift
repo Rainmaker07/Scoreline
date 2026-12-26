@@ -80,7 +80,7 @@ struct NewsTab: View {
                     let active = leagues.contains { $0.id == filter } ? filter : "all"
                     chips(active)
                     let shown = active == "all" ? leagues : leagues.filter { $0.id == active }
-                    Loader(id: "newstab-\(active)-\(leagues.map(\.id).joined(separator: ","))-\(refresh)", load: { await News.feed(shown, perLeague: active == "all" ? 6 : 25) }) { list in
+                    Loader(id: "newstab-\(active)-\(leagues.map(\.id).joined(separator: ","))", load: { await News.feed(shown, perLeague: active == "all" ? 6 : 25) }) { list in
                         if list.isEmpty {
                             MessageCard(text: "No news right now.", isError: false)
                         } else {
@@ -99,10 +99,8 @@ struct NewsTab: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .refreshable {
-                await HTTP.shared.requireFresh()
-                refresh += 1
-            }
+            .refreshable { await Refreshing.run { refresh += 1 } }
+            .environment(\.refreshTick, refresh)
             .background(PageBackground(color: "1c2a4a"))
             .toolbar(.hidden, for: .navigationBar)
         }

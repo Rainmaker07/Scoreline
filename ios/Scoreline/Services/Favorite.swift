@@ -13,4 +13,6 @@ struct Favorite: Codable, Hashable, Identifiable {
 
     var id: String { "\(kind.rawValue):\(leagueId):\(entityId)" }
     var league: League? { League.byId(leagueId) }
+    /// One key per team across competitions (see `League.teamGroup`).
+    var teamKey: String { league?.teamKey(entityId) ?? "\(leagueId):\(entityId)" }
 }

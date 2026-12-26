@@ -13,6 +13,34 @@ func gamePoll(_ state: GameState, start: Date, live: TimeInterval) -> TimeInterv
     }
 }
 
+private struct RefreshTickKey: EnvironmentKey { static let defaultValue = 0 }
+
+extension EnvironmentValues {
+    /// Goes up with every pull-to-refresh: what is on screen loads again, keeping what it shows.
+    var refreshTick: Int {
+        get { self[RefreshTickKey.self] }
+        set { self[RefreshTickKey.self] = newValue }
+    }
+}
+
+/// Keeps the pull-to-refresh spinner until the pages have their new data.
+enum Refreshing {
+    private static let lock = NSLock()
+    private static var pending = 0
+
+    static func begin() { lock.lock(); pending += 1; lock.unlock() }
+    static func end() { lock.lock(); pending -= 1; lock.unlock() }
+    private static var busy: Bool { lock.lock(); defer { lock.unlock() }; return pending > 0 }
+
+    static func run(_ bump: @MainActor () -> Void) async {
+        await HTTP.shared.requireFresh()
+        await bump()
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        // At most eight seconds: a slow source finishes on its own.
+        for _ in 0..<77 where busy { try? await Task.sleep(nanoseconds: 100_000_000) }
+    }
+}
+
 private struct PollingPausedKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
@@ -42,13 +70,24 @@ struct Loader<T, Content: View>: View {
     @State private var wasAway = false
     /// Counts returns from the background: each one loads again.
     @State private var returns = 0
+    @Environment(\.refreshTick) private var tick
+    @State private var seenTick: Int?
+    @State private var retries = 0
 
     var body: some View {
         Group {
             if let value {
                 content(value)
             } else if let failure {
-                MessageCard(text: "Couldn’t load: \(failure)", isError: true)
+                VStack(spacing: 8) {
+                    MessageCard(text: "Couldn’t load: \(failure)", isError: true)
+                    Button("Try again") {
+                        self.failure = nil
+                        retries += 1
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+                }
             } else {
                 ProgressView()
                     .tint(.white)
@@ -60,8 +99,12 @@ struct Loader<T, Content: View>: View {
             if phase == .background { wasAway = true }
             if phase == .active && wasAway { wasAway = false; returns += 1 }
         }
-        .task(id: "\(id)#\(returns)#\(paused)") {
+        .task(id: "\(id)#\(returns)#\(paused)#\(tick)#\(retries)") {
+            var pulled = seenTick != nil && seenTick != tick
+            seenTick = tick
             if paused && loadedID == id { return }
+            if pulled { Refreshing.begin() }
+            defer { if pulled { Refreshing.end() } }
             if loadedID != id {
                 // Show the last result for this page at once, then refresh it.
                 value = LoaderMemory.get(id) as? T
@@ -80,11 +123,13 @@ struct Loader<T, Content: View>: View {
                     LoaderMemory.set(id, v)
                     failure = nil
                     loadedID = id
+                    if pulled { pulled = false; Refreshing.end() }
                     guard !paused, let next = poll(v) else { return }
                     try await Task.sleep(nanoseconds: UInt64(next * 1_000_000_000))
                 } catch {
                     if Task.isCancelled { return }
                     if value == nil { failure = error.localizedDescription }
+                    if pulled { pulled = false; Refreshing.end() }
                     // Out of sight: tried again when the page comes back.
                     if paused { return }
                     try? await Task.sleep(nanoseconds: 60_000_000_000)

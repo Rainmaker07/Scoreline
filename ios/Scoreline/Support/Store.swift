@@ -66,20 +66,30 @@ final class AppStore: ObservableObject {
     // MARK: Favourites
 
     func isFavorite(league: String, id: String, kind: Favorite.Kind = .team) -> Bool {
-        favorites.contains { $0.kind == kind && $0.leagueId == league && $0.entityId == id }
+        stored(Favorite(kind: kind, leagueId: league, entityId: id, name: "", abbr: "", logo: nil)) != nil
+    }
+
+    /// The saved favourite for this team or player; a team counts in any of its competitions.
+    func stored(_ f: Favorite) -> Favorite? {
+        if f.kind == .team { return favorites.first { $0.kind == .team && $0.teamKey == f.teamKey } }
+        return favorites.first { $0.id == f.id }
     }
 
     func toggle(_ f: Favorite) {
-        if let i = favorites.firstIndex(where: { $0.id == f.id }) {
-            favorites.remove(at: i)
+        if let old = stored(f) {
+            favorites.removeAll { $0.id == old.id }
         } else {
             favorites.append(f)
         }
     }
 
     func favoriteTeamIds(_ leagueId: String) -> Set<String> {
-        Set(favorites.filter { $0.kind == .team && $0.leagueId == leagueId }.map(\.entityId))
+        let group = League.byId(leagueId)?.teamGroup ?? leagueId
+        return Set(favorites.filter { $0.kind == .team && ($0.league?.teamGroup ?? $0.leagueId) == group }.map(\.entityId))
     }
+
+    /// Keys of every followed team (see `League.teamKey`).
+    var followedTeamKeys: Set<String> { Set(favorites.filter { $0.kind == .team }.map(\.teamKey)) }
 
     func favoriteNames(kind: Favorite.Kind) -> Set<String> {
         Set(favorites.filter { $0.kind == kind }.map { $0.name.lowercased() })

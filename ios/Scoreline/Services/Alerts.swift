@@ -122,18 +122,24 @@ final class AlertEngine: ObservableObject {
     }
 
     var subscriptions: [AlertSubscription] {
-        var out: [AlertSubscription] = store.favorites.map { f in
+        // Alerts for hidden (unfollowed) leagues pause; their settings stay saved.
+        let hidden = store.hiddenLeagues
+        var out: [AlertSubscription] = []
+        var seen = Set<String>()
+        for f in store.favorites where !hidden.contains(f.leagueId) {
             let kind: AlertSubscription.Kind = f.kind == .team ? .team : f.kind == .rider ? .rider : .tennisPlayer
-            return AlertSubscription(kind: kind, leagueId: f.leagueId, entityId: f.entityId, name: f.name,
-                                     prefs: effective(store.alertPrefs[f.id] ?? AlertPrefs()))
+            let prefs = effective(store.alertPrefs[f.id] ?? AlertPrefs())
+            // A team counts in every competition it plays in (cups, Europe, other tournaments).
+            let leagues = f.kind == .team ? TeamCompetitions.leagues(of: f) : [f.leagueId]
+            for leagueId in leagues where seen.insert("\(kind.rawValue):\(leagueId):\(f.entityId)").inserted {
+                out.append(AlertSubscription(kind: kind, leagueId: leagueId, entityId: f.entityId, name: f.name, prefs: prefs))
+            }
         }
         for id in store.followedCompetitions {
             out.append(AlertSubscription(kind: .competition, leagueId: id, entityId: id, name: League.byId(id)?.name ?? id,
                                          prefs: effective(store.alertPrefs["league:\(id)"] ?? .competitionDefault)))
         }
-        // Alerts for hidden (unfollowed) leagues pause; their settings stay saved.
         // Tennis players and riders belong to the "atp" / "cycling" leagues.
-        let hidden = store.hiddenLeagues
         return out.filter { !hidden.contains($0.leagueId) }
     }
 
@@ -160,6 +166,7 @@ final class AlertEngine: ObservableObject {
         // Every running Live Activity is kept current, also for games you don't follow.
         if backend.deliversRemotely { for a in Activity<ScoreActivityAttributes>.activities { observePushTokens(a) } }
         await refreshRunningActivities()
+        await TeamCompetitions.update(store.favorites)
         let subs = subscriptions
         await backend.sync(subs)
         await pruneReminders(subs)

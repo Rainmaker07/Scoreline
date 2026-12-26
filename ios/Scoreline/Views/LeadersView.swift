@@ -65,7 +65,7 @@ struct LeadersSection: View {
     }
 
     private var leadersBody: some View {
-        Loader(id: "\(league.id)-leaders-\(refresh)" + (isMLB ? "-\(mlbLeague)-\(mlbType)" : ""),
+        Loader(id: "\(league.id)-leaders" + (isMLB ? "-\(mlbLeague)-\(mlbType)" : ""),
                load: { () async throws -> [LeaderCategory] in
                    if league.provider == .bbl { return try await BBL.leaders() }
                    if league.family == .rugby { return try await RugbyStats.leaders(league) }

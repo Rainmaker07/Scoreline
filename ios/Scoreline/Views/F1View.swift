@@ -107,7 +107,7 @@ private struct F1StatusCard: View {
     }
 
     var body: some View {
-        Loader(id: "f1-status-\(refresh)", poll: { (i: Info) in
+        Loader(id: "f1-status", poll: { (i: Info) in
                    if i.races.contains(where: { $0.isLive }) { return 120 }
                    let soon = i.races.contains { !$0.isFinished && $0.date.timeIntervalSinceNow < 12 * 3600 }
                    return soon ? 300 : nil
@@ -216,7 +216,7 @@ private struct F1Rankings: View {
     @AppStorage("f1Teams") private var teams = false
 
     var body: some View {
-        Loader(id: "f1-rankings-\(refresh)", load: { try await F1.rankings() }) { r in
+        Loader(id: "f1-rankings", load: { try await F1.rankings() }) { r in
             VStack(spacing: 0) {
                 Text("\(r.season) Rankings").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
                 Picker("", selection: $teams) {
@@ -279,7 +279,7 @@ private struct F1Calendar: View {
     let refresh: Int
 
     var body: some View {
-        Loader(id: "f1-races-\(refresh)", load: { try await F1.races() }) { races in
+        Loader(id: "f1-races", load: { try await F1.races() }) { races in
             VStack(spacing: 10) {
                 ForEach(races) { r in
                     NavigationLink { F1RacePage(race: r) } label: { row(r) }.buttonStyle(.plain)

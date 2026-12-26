@@ -65,14 +65,17 @@ struct FavouritesProvider: TimelineProvider {
         // The leagues of your first teams (not a random pick), at most six to keep the widget quick.
         var ordered: [String] = []
         for p in favs.compactMap(\.espn) where !ordered.contains(p) { ordered.append(p) }
-        let paths = ordered.prefix(6)
+        // Then the cups and European or tournament games of those teams.
+        for p in favs.flatMap({ ($0.also ?? [:]).values.sorted() }) where !ordered.contains(p) { ordered.append(p) }
+        let paths = ordered.prefix(9)
         // Yesterday to tomorrow first; the days after only for leagues of teams that still have no next game.
         let near = await Self.fetch(paths: Array(paths), days: -1...1)
         var events = near.events
         let waiting = paths.filter { path in
             favs.contains { fav in
-                fav.espn == path && !(events[path] ?? []).contains { ev in
-                    Self.plays(fav.teamId, in: ev) && ev.status?.type?.state != "post"
+                let mine = ([fav.espn].compactMap { $0 }) + Array((fav.also ?? [:]).values)
+                return mine.contains(path) && !mine.contains { p in
+                    (events[p] ?? []).contains { Self.plays(fav.teamId, in: $0) && $0.status?.type?.state != "post" }
                 }
             }
         }
@@ -95,8 +98,12 @@ struct FavouritesProvider: TimelineProvider {
                 }
                 continue
             }
-            guard let path = fav.espn, let list = events[path] else { continue }
-            let parsed = list.filter { Self.plays(fav.teamId, in: $0) }.compactMap { Self.parse($0, fav: fav) }
+            var parsed: [WidgetGameData] = []
+            var sources: [(String, String)] = [(fav.leagueId, fav.espn ?? "")]
+            sources += (fav.also ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+            for (leagueId, path) in sources {
+                parsed += (events[path] ?? []).filter { Self.plays(fav.teamId, in: $0) }.compactMap { Self.parse($0, fav: fav, leagueId: leagueId, path: path) }
+            }
             let live = parsed.filter { $0.state == 1 }
             let upcoming = parsed.filter { $0.state == 0 }.sorted { $0.date < $1.date }
             let done = parsed.filter { $0.state == 2 }.sorted { $0.date > $1.date }
@@ -146,7 +153,7 @@ struct FavouritesProvider: TimelineProvider {
         return r.events ?? []
     }
 
-    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite) -> WidgetGameData? {
+    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite, leagueId: String, path: String) -> WidgetGameData? {
         guard let comps = ev.competitions?.first?.competitors, comps.count == 2,
               let me = comps.first(where: { $0.team?.id == fav.teamId }),
               let other = comps.first(where: { $0.team?.id != fav.teamId }) else { return nil }
@@ -163,14 +170,14 @@ struct FavouritesProvider: TimelineProvider {
         let date = ev.date.flatMap { isoParser.date(from: $0) } ?? Date()
         let status: String
         if off {
-            status = typeName.contains("CANCEL") || typeName.contains("ABANDONED") ? "Canc." : "PPD"
+            status = typeName.contains("CANCEL") || typeName.contains("ABANDONED") ? "Canceled" : "Postponed"
         } else if shown == 0 {
             status = (Calendar.current.isDateInToday(date) ? timeFormatter : dayTimeFormatter).string(from: date)
         } else {
             status = ev.status?.type?.shortDetail ?? (shown == 1 ? "Live" : "Final")
         }
         // Football lists the home side first, US sports the away side.
-        let soccer = (fav.espn ?? "").hasPrefix("soccer")
+        let soccer = path.hasPrefix("soccer")
         let myHome = me.homeAway == "home"
         let myLeft = soccer ? myHome : !myHome
         let myScore = shown == 0 ? "" : (me.score ?? "0")
@@ -180,7 +187,7 @@ struct FavouritesProvider: TimelineProvider {
         let myLogo = fav.logoFile
         let otherLogo = logo(other.team?.logo)
         return WidgetGameData(
-            id: ev.id, leagueId: fav.leagueId, state: shown, date: date, status: status,
+            id: ev.id, leagueId: leagueId, state: shown, date: date, status: status,
             leftName: myLeft ? myName : otherName, rightName: myLeft ? otherName : myName,
             leftScore: myLeft ? myScore : otherScore, rightScore: myLeft ? otherScore : myScore,
             leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo,

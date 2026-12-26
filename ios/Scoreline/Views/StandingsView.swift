@@ -199,7 +199,8 @@ func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead:
 }
 
 /// Adds in-progress matches to the standings as if they ended at the current score.
-func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], live: [String: LiveInfo]) {
+/// `headToHead`: level teams keep ESPN's order instead of being split by goal difference.
+func applyLive(_ rows: [StandingRow], games: [Game], headToHead: Bool = false) -> (rows: [StandingRow], live: [String: LiveInfo]) {
     let live = games.filter { $0.state == .live }
     guard !live.isEmpty else { return (rows, [:]) }
     let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -227,6 +228,10 @@ func applyLive(_ rows: [StandingRow], games: [Game]) -> (rows: [StandingRow], li
     }
     func n(_ r: StandingRow, _ k: String) -> Int { Int((r.stats[k] ?? "").replacingOccurrences(of: "+", with: "")) ?? 0 }
     updated.sort {
+        if headToHead {
+            let a = n($0, "points"), b = n($1, "points")
+            return a != b ? a > b : (before[$0.id] ?? 0) < (before[$1.id] ?? 0)
+        }
         let a = ($0.stats["points"].flatMap { Int($0) } ?? 0, n($0, "pointDifferential"), n($0, "pointsFor"))
         let b = ($1.stats["points"].flatMap { Int($0) } ?? 0, n($1, "pointDifferential"), n($1, "pointsFor"))
         return a > b
@@ -268,7 +273,7 @@ struct StandingsSection: View {
                     $0 ? "Division" : (league.family == .baseball ? "League" : "Conference")
                 }
             }
-            Loader(id: "\(league.id)-standings-\(divisions)-\(refresh)",
+            Loader(id: "\(league.id)-standings-\(divisions)",
                    poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
                    savedFirst: true,
                    load: { () async throws -> StandingsData in
@@ -279,13 +284,12 @@ struct StandingsSection: View {
                        var fixed = groups
                        var extra = false
                        if league.family == .soccer && league.provider == .espn {
-                           let byDifference = !["soccer/esp.1", "soccer/ita.1"].contains(league.espn ?? "")
                            let pending = await ESPN.uncountedResults(league, rows: groups.flatMap(\.rows))
                            if !pending.isEmpty {
                                extra = true
                                fixed = groups.map { g in
                                    guard g.rows.contains(where: { pending[$0.id] != nil }) else { return g }
-                                   return StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending, headToHead: !byDifference))
+                                   return StandingGroup(name: g.name, rows: applyFinished(g.rows, pending: pending, headToHead: league.headToHead))
                                }
                            }
                        }
@@ -330,7 +334,7 @@ struct StandingsTable: View {
     var body: some View {
         let sorted = sortRows(league, group.rows, divisions: divisions)
         let applied: (rows: [StandingRow], live: [String: LiveInfo]) =
-            league.family == .soccer ? applyLive(sorted, games: liveGames) : (rows: sorted, live: [:])
+            league.family == .soccer ? applyLive(sorted, games: liveGames, headToHead: league.headToHead) : (rows: sorted, live: [:])
         let rows = applied.rows
         let live = applied.live
         let zs = zones(league, group: group, rows: rows, divisions: divisions)

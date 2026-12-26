@@ -12,7 +12,7 @@ struct AlertBell: View {
 
     var body: some View {
         let on = competition ? store.followedCompetitions.contains(key.replacingOccurrences(of: "league:", with: ""))
-                             : (favorite.map { f in store.favorites.contains { $0.id == f.id } } ?? false)
+                             : (favorite.map { store.stored($0) != nil } ?? false)
         Button { open = true } label: {
             Image(systemName: on ? "bell.fill" : "bell")
                 .font(.system(size: 15, weight: .bold))
@@ -40,19 +40,21 @@ struct AlertSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var leagueId: String { key.replacingOccurrences(of: "league:", with: "") }
+    /// A team followed from another competition keeps its settings under that entry.
+    private var prefsKey: String { favorite.flatMap { store.stored($0)?.id } ?? key }
 
     private var following: Binding<Bool> {
         Binding(
             get: {
                 if competition { return store.followedCompetitions.contains(leagueId) }
                 guard let f = favorite else { return false }
-                return store.favorites.contains { $0.id == f.id }
+                return store.stored(f) != nil
             },
             set: { on in
                 if competition {
                     if on { store.followedCompetitions.insert(leagueId) } else { store.followedCompetitions.remove(leagueId) }
                 } else if let f = favorite {
-                    let has = store.favorites.contains { $0.id == f.id }
+                    let has = store.stored(f) != nil
                     if on != has { store.toggle(f) }
                 }
                 if on { Task { await engine.requestPermission() } }
@@ -61,11 +63,11 @@ struct AlertSettingsSheet: View {
 
     private func pref(_ kp: WritableKeyPath<AlertPrefs, Bool>) -> Binding<Bool> {
         Binding(
-            get: { (store.alertPrefs[key] ?? (competition ? .competitionDefault : AlertPrefs()))[keyPath: kp] },
+            get: { (store.alertPrefs[prefsKey] ?? (competition ? .competitionDefault : AlertPrefs()))[keyPath: kp] },
             set: { v in
-                var p = store.alertPrefs[key] ?? (competition ? .competitionDefault : AlertPrefs())
+                var p = store.alertPrefs[prefsKey] ?? (competition ? .competitionDefault : AlertPrefs())
                 p[keyPath: kp] = v
-                store.alertPrefs[key] = p
+                store.alertPrefs[prefsKey] = p
             })
     }
 
@@ -113,7 +115,9 @@ struct LiveActivityButton: View {
     @State private var running = false
 
     var body: some View {
-        if game.state != .post && ActivityAuthorizationInfo().areActivitiesEnabled {
+        // Only around the start: iOS ends an activity after some hours.
+        let near = game.state == .live || (game.state == .pre && !game.isCalledOff && game.date.timeIntervalSinceNow < 3 * 3600)
+        if (near || running) && ActivityAuthorizationInfo().areActivitiesEnabled {
             Button {
                 Task { @MainActor in
                     if running {
@@ -133,6 +137,9 @@ struct LiveActivityButton: View {
             }
             .buttonStyle(.plain)
             .task { running = AlertEngine.shared.activity(for: game.id) != nil }
+        } else {
+            // Still looks for a running activity (one started earlier).
+            Color.clear.frame(height: 0).task { running = AlertEngine.shared.activity(for: game.id) != nil }
         }
     }
 }

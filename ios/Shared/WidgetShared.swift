@@ -9,6 +9,8 @@ struct WidgetFavorite: Codable, Hashable {
     let name: String
     let abbr: String
     let logoFile: String?
+    /// Its other competitions (cups, Europe, tournaments): league id -> ESPN path.
+    var also: [String: String]? = nil
     var key: String { "\(leagueId):\(teamId)" }
 }
 

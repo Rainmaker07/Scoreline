@@ -19,14 +19,20 @@ struct RootView: View {
         guard url.host == "game", parts.count == 2, League.byId(parts[0]) != nil else { return }
         CrashLog.crumb("Open link \(url.absoluteString)")
         let game = stubGame(id: parts[1], leagueId: parts[0], date: Date())
-        if sheet != nil {
-            // Close Settings (or another sheet) first, then show the match.
+        // Whatever is in front (settings, an article, another match) closes first, then the match shows.
+        let root = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).first { $0.isKeyWindow }?.rootViewController
+        if root?.presentedViewController != nil {
             sheet = nil
+            openGame = nil
+            root?.dismiss(animated: true)
             Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 450_000_000)
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                mainTab = 0
                 openGame = game
             }
         } else {
+            mainTab = 0
             openGame = game
         }
     }
@@ -70,16 +76,7 @@ struct RootView: View {
             if d.bool(forKey: "shotSettings") { sheet = .settings }
             if let spec = d.string(forKey: "shotRoute"), let route = await ScreenshotMode.route(spec) { path.append(route) }
         }
-        .sheet(item: $openGame) { g in
-            NavigationStack {
-                GameDetailView(game: g)
-                    .navigationDestination(for: Route.self) { RouteView(route: $0) }
-            }
-            .presentationDragIndicator(.visible)
-            .presentationBackground { PageBackground(color: g.league.color) }
-            .environment(\.pageColor, g.league.color)
-            .environmentObject(store)
-        }
+        .gameSheet($openGame)
         .sheet(item: $sheet) { s in
             Group {
                 switch s {
@@ -116,10 +113,8 @@ struct RootView: View {
                 }
                 .environment(\.scrollPageTo, { id in withAnimation(.snappy) { proxy.scrollTo(id, anchor: UnitPoint(x: 0, y: 0.15)) } })
                 .scrollIndicators(.hidden)
-                .refreshable {
-                    await HTTP.shared.requireFresh()
-                    refresh += 1
-                }
+                .refreshable { await Refreshing.run { refresh += 1 } }
+                .environment(\.refreshTick, refresh)
                 // Behind the News tab or a match sheet the page stops polling.
                 .environment(\.pollingPaused, mainTab != 0 || openGame != nil)
                 .background(PageBackground(color: league?.color ?? "1c2a4a"))
@@ -213,6 +208,26 @@ struct RootView: View {
             HomeView(refresh: refresh, openGame: $openGame) { selected = $0 }
         }
     }
+}
+
+/// A match in a sheet, the same from every page.
+private struct GameSheet: View {
+    let game: Game
+
+    var body: some View {
+        NavigationStack {
+            GameDetailView(game: game)
+                .navigationDestination(for: Route.self) { RouteView(route: $0) }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationBackground { PageBackground(color: game.league.color) }
+        .environment(\.pageColor, game.league.color)
+        .environmentObject(AppStore.shared)
+    }
+}
+
+extension View {
+    func gameSheet(_ game: Binding<Game?>) -> some View { sheet(item: game) { GameSheet(game: $0) } }
 }
 
 /// League-coloured backdrop over the whole page, darkening towards the bottom (Apple Sports

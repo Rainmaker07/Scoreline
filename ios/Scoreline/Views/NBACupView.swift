@@ -12,14 +12,7 @@ struct NBACupView: View {
         .navigationTitle("NBA Cup")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $openGame) { g in
-            NavigationStack {
-                GameDetailView(game: g).navigationDestination(for: Route.self) { RouteView(route: $0) }
-            }
-            .presentationBackground { PageBackground(color: g.league.color) }
-            .environment(\.pageColor, g.league.color)
-            .environmentObject(store)
-        }
+        .gameSheet($openGame)
     }
 }
 
@@ -43,7 +36,7 @@ struct NBACupContent: View {
                     Text("Knockout").tag(1)
                 }
                 .pickerStyle(.segmented)
-                Loader(id: "nbacup-\(year)-\(refresh)",
+                Loader(id: "nbacup-\(year)",
                        poll: { (d: NBACupData) in
                            let games = d.groups.flatMap { $0.games } + d.knockout.flatMap { $0.games }
                            return games.compactMap { gamePoll($0.state, start: $0.date, live: 30) }.min()

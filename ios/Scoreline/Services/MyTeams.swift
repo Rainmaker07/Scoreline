@@ -54,7 +54,12 @@ enum MyTeams {
                         days.insert(cal.date(byAdding: .day, value: -1, to: d)!)
                     }
                 }
-                if !days.isEmpty, let board = try? await GameFeed.days(league, Array(days)) {
+                // A cup or European game is on that competition's scoreboard, not the league's.
+                if !days.isEmpty {
+                    var board: [Game] = []
+                    for other in Set(pick.map(\.leagueId)).compactMap(League.byId) {
+                        board += (try? await GameFeed.days(other, Array(days))) ?? []
+                    }
                     pick = pick.map { g in board.first { $0.id == g.id } ?? g }
                 }
             }

@@ -43,7 +43,7 @@ struct ScoringEvent: Hashable {
 struct Game: Identifiable, Hashable {
     let id: String
     let leagueId: String
-    let date: Date
+    var date: Date
     var state: GameState
     var statusText: String
     var home: Side

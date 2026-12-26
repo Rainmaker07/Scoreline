@@ -81,7 +81,7 @@ struct CyclingTeamsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Loader(id: "wt-teams-\(refresh)", load: { () async throws -> [Row] in
+            Loader(id: "wt-teams", load: { () async throws -> [Row] in
                 let teams = try await CyclingTeams.worldTeams()
                 // Logo and season wins from each team page (six at a time).
                 let rows: [Row] = await withTaskGroup(of: Row.self) { group in

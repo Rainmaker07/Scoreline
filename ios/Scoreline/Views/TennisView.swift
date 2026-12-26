@@ -33,7 +33,7 @@ private struct TournamentList: View {
                         Chip(title: t.label, selected: tier == t) { tier = t }
                     }
                 }
-            Loader(id: "season-\(year)-\(refresh)", load: { try await Tennis.season(year) }) { all in
+            Loader(id: "season-\(year)", load: { try await Tennis.season(year) }) { all in
                 let list = all.filter { tier == nil || $0.tier == tier }
                 let live = list.filter(\.isLive)
                 VStack(alignment: .leading, spacing: 14) {
@@ -184,7 +184,7 @@ private struct RaceList: View {
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
     var body: some View {
-        Loader(id: "atp-race-\(year)-\(refresh)", load: { () async throws -> (title: String, entries: [ATPRace.Entry], ids: [String: String], photos: [String: URL]) in
+        Loader(id: "atp-race-\(year)", load: { () async throws -> (title: String, entries: [ATPRace.Entry], ids: [String: String], photos: [String: URL]) in
             let race = try await ATPRace.load(year: year)
             // ESPN ids and headshots from the 52-week ranking, matched by name.
             let ranks = (try? await Tennis.rankings()) ?? []
@@ -256,7 +256,7 @@ private struct ATPRankingsList: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        Loader(id: "rankings-\(refresh)", load: { try await Tennis.rankings() }) { ranks in
+        Loader(id: "rankings", load: { try await Tennis.rankings() }) { ranks in
             let starred = store.favoriteNames(kind: .tennisPlayer)
             VStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
