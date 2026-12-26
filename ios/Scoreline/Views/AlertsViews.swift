@@ -15,7 +15,7 @@ struct AlertBell: View {
                              : (favorite.map { store.stored($0) != nil } ?? false)
         Button { open = true } label: {
             Image(systemName: on ? "bell.fill" : "bell")
-                .font(.system(size: 15, weight: .bold))
+                .font(.scaled(size: 15, weight: .bold))
                 .foregroundStyle(on ? .yellow : .white)
                 .frame(width: 32, height: 32)
                 .background(.white.opacity(0.18), in: Circle())

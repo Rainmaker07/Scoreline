@@ -138,9 +138,23 @@ struct HomeView: View {
     @Binding var openGame: Game?
     let go: (String) -> Void
     @EnvironmentObject private var store: AppStore
+    /// Matches on right now, from every league section below.
+    @State private var live: [Game] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if !live.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        LivePulse()
+                        Text("Live now").font(.title3.weight(.bold))
+                    }
+                    .padding(.horizontal, 4)
+                    GameList(games: live, openGame: $openGame, showLeague: true)
+                        .padding(.horizontal, 14)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                }
+            }
             let teams = store.favorites.filter { $0.kind == .team }
             if !teams.isEmpty {
                 FavoritesStrip(favorites: teams)
@@ -168,6 +182,7 @@ struct HomeView: View {
                 }
             }
             .padding(.top, -18)
+            .onPreferenceChange(LiveGamesKey.self) { live = $0 }
             let others = store.visibleLeagues.filter { !$0.isTeamSport }
             if !others.isEmpty {
                 SectionHeader(title: "More Sports")
@@ -199,44 +214,72 @@ struct HomeView: View {
     }
 }
 
-/// A league's games today on the home screen (hidden when there are none).
+/// The matches each Home section reports as running.
+private struct LiveGamesKey: PreferenceKey {
+    static let defaultValue: [Game] = []
+    static func reduce(value: inout [Game], nextValue: () -> [Game]) { value += nextValue() }
+}
+
+/// A league's games today on the home screen (hidden when there are none). Running matches
+/// move up to "Live now"; a tap on the arrow folds the league away.
 struct TodaySection: View {
     let league: League
     var refresh = 0
     @Binding var openGame: Game?
     let open: () -> Void
+    @AppStorage("collapsedHome") private var collapsedRaw = ""
+
+    private var collapsed: Bool { collapsedRaw.split(separator: ",").contains(Substring(league.id)) }
+
+    private func toggle() {
+        var set = Set(collapsedRaw.split(separator: ",").map(String.init))
+        if set.remove(league.id) == nil { set.insert(league.id) }
+        collapsedRaw = set.sorted().joined(separator: ",")
+    }
 
     var body: some View {
         Loader(id: "home-\(league.id)",
                poll: { (games: [Game]) in scorePoll(games) },
                savedFirst: true,
                load: { try await GameFeed.load(league, tab: .today) }) { games in
-            if games.isEmpty {
+            let running = games.filter { $0.state == .live }
+            let rest = games.filter { $0.state != .live }
+            if rest.isEmpty {
                 // Still a view: without one the section would stop looking for new games.
                 Color.clear.frame(height: 0)
+                    .preference(key: LiveGamesKey.self, value: running)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button(action: open) {
-                        HStack(spacing: 10) {
-                            LeagueIcon(league: league, size: 24)
-                            Text(league.name).font(.title3.weight(.bold))
-                            let live = games.filter { $0.state == .live }.count
-                            if live > 0 {
-                                HStack(spacing: 5) { LivePulse(); Text("\(live) live") }
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Theme.live)
+                    HStack(spacing: 10) {
+                        Button(action: open) {
+                            HStack(spacing: 10) {
+                                LeagueIcon(league: league, size: 24)
+                                Text(league.name).font(.title3.weight(.bold))
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
                         }
-                        .padding(.horizontal, 4)
+                        .buttonStyle(.plain)
+                        Spacer()
+                        Button { withAnimation(.snappy) { toggle() } } label: {
+                            HStack(spacing: 6) {
+                                if collapsed { Text("\(rest.count)").font(.footnote.weight(.semibold)) }
+                                Image(systemName: collapsed ? "chevron.down" : "chevron.up").font(.footnote.weight(.semibold))
+                            }
+                            .foregroundStyle(Theme.secondary)
+                            .frame(minWidth: 44, minHeight: 30, alignment: .trailing)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(collapsed ? "Show \(league.name)" : "Hide \(league.name)")
                     }
-                    .buttonStyle(.plain)
-                    GameList(games: games, openGame: $openGame)
-                        .padding(.horizontal, 14)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .padding(.horizontal, 4)
+                    if !collapsed {
+                        GameList(games: rest, openGame: $openGame)
+                            .padding(.horizontal, 14)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    }
                 }
                 .padding(.top, 18)
+                .preference(key: LiveGamesKey.self, value: running)
             }
         }
     }

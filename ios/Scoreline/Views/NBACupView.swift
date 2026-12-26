@@ -132,8 +132,8 @@ private struct CupGroupTable: View {
                         .frame(width: 24, alignment: .leading)
                         HStack(spacing: 6) {
                             LogoView(url: r.logo, fallback: r.abbr, size: 20)
-                            Text(r.abbr).font(.system(size: 14, weight: .semibold))
-                            if let zone { Text(zone.label).font(.system(size: 11, weight: .bold)).foregroundStyle(zone.color) }
+                            Text(r.abbr).font(.scaled(size: 14, weight: .semibold))
+                            if let zone { Text(zone.label).font(.scaled(size: 11, weight: .bold)).foregroundStyle(zone.color) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         ForEach(cols, id: \.0) { c in

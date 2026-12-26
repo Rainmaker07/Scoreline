@@ -49,7 +49,7 @@ struct KindBadge: View {
         }
         .lineLimit(1)
         .fixedSize()
-        .font(.system(size: 10, weight: .bold))
+        .font(.scaled(size: 10, weight: .bold))
         .foregroundStyle(colors.fg)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)

@@ -191,8 +191,14 @@ actor HTTP {
             remember(k, data, date: now)
             let dir = permanent ? permanentDir : cacheDir
             try? data.write(to: dir.appendingPathComponent(k), options: .atomic)
+            #if os(iOS)
+            await NetStatus.shared.received()
+            #endif
             return Copy(date: now, data: data)
         } catch {
+            #if os(iOS)
+            if (error as? URLError) != nil, (error as? URLError)?.code != .cancelled { await NetStatus.shared.lost() }
+            #endif
             if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old) } // offline fallback
             throw error
         }

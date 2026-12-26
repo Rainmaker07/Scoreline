@@ -151,7 +151,7 @@ struct LogoView: View {
                 ZStack {
                     Circle().fill(Theme.card2)
                     Text(String(fallback.prefix(3)).uppercased())
-                        .font(.system(size: size * 0.28, weight: .heavy))
+                        .font(.scaled(size: size * 0.28, weight: .heavy))
                 }
             } else {
                 Color.clear
@@ -207,7 +207,7 @@ struct FavoriteButton: View {
             withAnimation(.snappy) { store.toggle(favorite) }
         } label: {
             Image(systemName: on ? "star.fill" : "star")
-                .font(.system(size: 15, weight: .bold))
+                .font(.scaled(size: 15, weight: .bold))
                 .foregroundStyle(on ? .yellow : .white)
                 .frame(width: 32, height: 32)
                 .background(.white.opacity(0.18), in: Circle())

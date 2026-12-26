@@ -110,7 +110,7 @@ struct LeadersSection: View {
             Spacer(minLength: 8)
             // Same size for every row, including the leader.
             Text(l.value)
-                .font(.system(size: 20, weight: .heavy))
+                .font(.scaled(size: 20, weight: .heavy))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()

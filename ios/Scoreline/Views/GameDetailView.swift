@@ -65,7 +65,7 @@ struct GameHero: View {
                 HStack {
                     Button(action: dismiss) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.scaled(size: 14, weight: .bold))
                             .frame(width: 32, height: 32)
                             .background(.white.opacity(0.18), in: Circle())
                     }
@@ -138,7 +138,7 @@ struct GameHero: View {
         TeamLink(leagueId: game.leagueId, teamId: s.id, name: s.name, abbr: s.abbr, logo: s.logo) {
             VStack(spacing: 6) {
                 LogoView(url: s.logo, fallback: s.abbr, size: 64)
-                Text(s.short).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(s.short).font(.scaled(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 if game.state != .pre, let r = s.record, !r.isEmpty {
                     Text(r).font(.caption).foregroundStyle(.white.opacity(0.7))
                 }
@@ -593,7 +593,7 @@ struct StatBar: View {
                 Spacer()
                 Text(display(right, b)).opacity(b >= a ? 1 : 0.6)
             }
-            .font(.system(size: 15, weight: .bold))
+            .font(.scaled(size: 15, weight: .bold))
             .monospacedDigit()
             GeometryReader { geo in
                 let half = (geo.size.width - 4) / 2
@@ -851,7 +851,7 @@ struct BoxTable: View {
                 .frame(width: statsWidth(widths))
                 .overlay(alignment: .topTrailing) {
                     if fitted.count > shownColumns(widths) {
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                        Image(systemName: "chevron.right").font(.scaled(size: 9, weight: .bold))
                             .foregroundStyle(Theme.tertiary).frame(height: 22).offset(x: 8)
                     }
                 }
@@ -924,7 +924,7 @@ struct BoxTable: View {
             }
             Text(r.name).lineLimit(1).minimumScaleFactor(0.75)
             if !r.sub.isEmpty {
-                Text(r.sub).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Text(r.sub).font(.scaled(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
             }
         }
         .font(.footnote.weight(.medium))
@@ -1253,7 +1253,7 @@ private struct RugbyLineupsCard: View {
             ForEach(Array(players.enumerated()), id: \.offset) { _, p in
                 let n = Int(p["jersey"].str) ?? 99
                 if n == 16 {
-                    Text("REPLACEMENTS").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.secondary).padding(.top, 8)
+                    Text("REPLACEMENTS").font(.scaled(size: 9, weight: .bold)).foregroundStyle(Theme.secondary).padding(.top, 8)
                 }
                 NavigationLink(value: Route.player(leagueId: "prem", playerId: p["athlete"]["id"].str)) {
                     HStack(spacing: 6) {

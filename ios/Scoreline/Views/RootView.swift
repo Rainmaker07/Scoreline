@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var sheet: MenuSheet?
     @State private var showCrashBanner = false
     @State private var mainTab = 0
+    @State private var onboarding = false
 
     private var league: League? { League.byId(selected) }
 
@@ -66,6 +67,7 @@ struct RootView: View {
         }
         .task {
             if CrashLog.hasUnseen { showCrashBanner = true }
+            onboarding = OnboardingView.isDue(store)
             await AppExpiry.reschedule()
             Task.detached(priority: .background) { HTTP.shared.prune() }
             CrashLog.crumb("Launch, league \(selected)")
@@ -77,6 +79,12 @@ struct RootView: View {
             if let spec = d.string(forKey: "shotRoute"), let route = await ScreenshotMode.route(spec) { path.append(route) }
         }
         .gameSheet($openGame)
+        .sheet(isPresented: $onboarding) {
+            OnboardingView()
+                .environmentObject(store)
+                .preferredColorScheme(.dark)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .sheet(item: $sheet) { s in
             Group {
                 switch s {
@@ -106,7 +114,10 @@ struct RootView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         topBar
+                        LeagueStrip(selected: $selected)
+                        OfflineBanner()
                         content
+                        UpdatedLine()
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
@@ -153,12 +164,12 @@ struct RootView: View {
                 // League pages: the league is the title; the switcher shows just its icon.
                 LeagueIcon(league: league, size: 32)
                 Text(league.name)
-                    .font(.system(size: 28, weight: .heavy))
+                    .font(.scaled(size: 28, weight: .heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
             } else {
                 Text("Scoreline")
-                    .font(.system(size: 34, weight: .heavy))
+                    .font(.scaled(size: 34, weight: .heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -258,7 +269,7 @@ struct LeagueIcon: View {
             LogoView(url: logo, fallback: league.short, size: size)
         } else {
             Image(systemName: league.glyph ?? "sportscourt")
-                .font(.system(size: size * 0.8))
+                .font(.scaled(size: size * 0.8))
                 .frame(width: size, height: size)
         }
     }
@@ -495,14 +506,19 @@ struct EditLeaguesView: View {
                 withAnimation(.snappy) { toggle(l, follow: !followed) }
             } label: {
                 Image(systemName: followed ? "star.fill" : "star")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.scaled(size: 15, weight: .semibold))
                     .foregroundStyle(followed ? .black : .white)
                     .frame(width: 30, height: 30)
                     .background(followed ? Color.white : Color.white.opacity(0.15), in: Circle())
             }
             .buttonStyle(.borderless)
             LeagueIcon(league: l, size: 26)
-            Text(l.name).foregroundStyle(followed ? .white : Theme.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(l.name).foregroundStyle(followed ? .white : Theme.secondary)
+                if let next = l.nextEdition() {
+                    Text("Back \(Fmt.dateYear(next))").font(.caption2).foregroundStyle(Theme.secondary)
+                }
+            }
             Spacer()
         }
         .opacity(followed ? 1 : 0.75)
@@ -559,11 +575,21 @@ struct SettingsView: View {
     @ObservedObject private var customPhotos = CustomPhotos.shared
     @State private var cleared = false
     @AppStorage("spanishSurnames") private var spanishSurnames = true
+    @AppStorage("compactRows") private var compactRows = false
+    @AppStorage("hideSeasonal") private var hideSeasonal = true
 
     var body: some View {
         NavigationStack {
             List {
                 NotificationSettingsSection()
+                Section {
+                    Toggle("Compact match list", isOn: $compactRows)
+                    Toggle("Hide tournaments between editions", isOn: $hideSeasonal)
+                } header: {
+                    Text("Scores")
+                } footer: {
+                    Text("Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start.")
+                }
                 Section {
                     Toggle("Keep Spanish double surnames", isOn: $spanishSurnames)
                 } header: {
@@ -618,6 +644,8 @@ struct SettingsView: View {
                     LabeledContent("Version", value: AppVersion.display)
                 }
             }
+            // The league menu and Home follow the switch at once.
+            .onChange(of: hideSeasonal) { _, _ in AppStore.shared.objectWillChange.send() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

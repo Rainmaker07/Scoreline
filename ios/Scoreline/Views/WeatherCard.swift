@@ -40,10 +40,10 @@ struct WeatherCard: View {
                 Image(systemName: f.symbol)
                     .symbolVariant(.fill)
                     .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 30))
+                    .font(.scaled(size: 30))
                     .frame(width: 40)
                 Text("\(Int(f.temperature.rounded()))°")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.scaled(size: 30, weight: .bold))
                     .monospacedDigit()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.condition).font(.subheadline.weight(.semibold))

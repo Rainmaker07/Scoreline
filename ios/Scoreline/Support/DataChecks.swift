@@ -104,6 +104,11 @@ enum DataChecks {
             try dcExpect(String(total) == (last.home.score ?? ""), "box score points \(total) ≠ result \(last.home.score ?? "?")")
             return "\(team.name): \(team.roster.count) players · \(player.name) · \(players) in box, \(box.plays.count) plays"
         }
+        add("ESPN", "Next match day") {
+            guard let next = await dcLeague("nba").nextMatchDay() else { return "no match scheduled" }
+            try dcExpect(next > Date(), "next match day is in the past")
+            return "NBA: \(Fmt.day(next))"
+        }
         add("ESPN", "NBA results have scores") {
             let games = try await GameFeed.days(dcLeague("nba"), dcDaysBack(6)).filter { $0.state == .post }
             try dcExpect(!games.isEmpty, "no finished games in the last week")

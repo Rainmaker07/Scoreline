@@ -96,7 +96,7 @@ struct BracketTieView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     side(tie.a, won: tie.winner == 0)
-                    Text(tie.scoreA.map { "\($0)–\(tie.scoreB ?? 0)" } ?? "vs").font(.system(size: 36, weight: .heavy)).monospacedDigit()
+                    Text(tie.scoreA.map { "\($0)–\(tie.scoreB ?? 0)" } ?? "vs").font(.scaled(size: 36, weight: .heavy)).monospacedDigit()
                     side(tie.b, won: tie.winner == 1)
                 }
                 .padding(.top, 10)

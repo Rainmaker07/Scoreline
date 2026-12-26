@@ -219,7 +219,7 @@ private struct SeriesCard: View {
                 Text("\(home["score"].str)–\(away["score"].str)").font(.subheadline.weight(.bold)).monospacedDigit()
                     .frame(width: 46)
                 team(away, trailing: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
+                Image(systemName: "chevron.right").font(.scaled(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
             }
             .padding(.vertical, 8)
             .contentShape(Rectangle())
@@ -355,10 +355,10 @@ private struct XGCard: View {
         VStack(spacing: 8) {
             CardTitle("Expected goals (xG)")
             HStack {
-                Text(String(format: "%.2f", xg.home)).font(.system(size: 30, weight: .heavy)).monospacedDigit()
+                Text(String(format: "%.2f", xg.home)).font(.scaled(size: 30, weight: .heavy)).monospacedDigit()
                     .foregroundStyle(Color.teamColor(homeColor, alt: homeAlt, page: pageColor))
                 Spacer()
-                Text(String(format: "%.2f", xg.away)).font(.system(size: 30, weight: .heavy)).monospacedDigit()
+                Text(String(format: "%.2f", xg.away)).font(.scaled(size: 30, weight: .heavy)).monospacedDigit()
                     .foregroundStyle(Color.teamColor(awayColor, alt: awayAlt, page: pageColor))
             }
             HStack { Text(data.homeName); Spacer(); Text(data.awayName) }
@@ -421,7 +421,7 @@ private struct MomentumCard: View {
             let w = geo.size.width
             ForEach(Array(keyEvents.enumerated()), id: \.offset) { _, e in
                 let x = min(max(11, w * Double(e.minute) / maxMinute), w - 11)
-                Text(symbol(e.kind)).font(.system(size: 12))
+                Text(symbol(e.kind)).font(.scaled(size: 12))
                     .frame(width: 20, height: 20)
                     .background((e.home ? hc : ac).opacity(0.35), in: Circle())
                     .position(x: x, y: e.home ? 10 : geo.size.height - 10)

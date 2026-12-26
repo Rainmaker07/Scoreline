@@ -395,7 +395,7 @@ private struct WinProbabilityCard: View {
                     RuleMark(x: .value("Period", s.index))
                         .foregroundStyle(Color.white.opacity(0.12))
                         .annotation(position: .bottom, alignment: .center) {
-                            Text(s.label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                            Text(s.label).font(.scaled(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
                         }
                 }
                 ForEach(moments) { m in
@@ -492,7 +492,7 @@ private struct KeyMomentsCard: View {
                 .font(.caption.weight(.bold)).monospacedDigit()
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.white.opacity(0.1), in: Capsule())
-            Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
+            Image(systemName: "chevron.right").font(.scaled(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
                 .padding(.top, 5)
         }
         .padding(.vertical, 8)

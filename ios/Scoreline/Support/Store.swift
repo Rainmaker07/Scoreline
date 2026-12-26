@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// User preferences persisted in UserDefaults: favourites, league order, hidden leagues.
 final class AppStore: ObservableObject {
@@ -58,7 +59,8 @@ final class AppStore: ObservableObject {
     }
 
     var visibleLeagues: [League] {
-        leagueOrder.compactMap(League.byId).filter { !hiddenLeagues.contains($0.id) }
+        let seasonal = UserDefaults.standard.object(forKey: "hideSeasonal") as? Bool ?? true
+        return leagueOrder.compactMap(League.byId).filter { !hiddenLeagues.contains($0.id) && !(seasonal && $0.nextEdition() != nil) }
     }
 
     var orderedLeagues: [League] { leagueOrder.compactMap(League.byId) }
@@ -80,6 +82,7 @@ final class AppStore: ObservableObject {
             favorites.removeAll { $0.id == old.id }
         } else {
             favorites.append(f)
+            Task { @MainActor in UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
         }
     }
 

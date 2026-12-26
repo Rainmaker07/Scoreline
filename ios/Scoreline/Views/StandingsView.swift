@@ -389,7 +389,7 @@ struct StandingsTable: View {
     private func zoneLabel(_ z: Zone) -> some View {
         HStack(spacing: 6) {
             Circle().fill(z.color).frame(width: 7, height: 7)
-            Text(z.label.uppercased()).font(.system(size: 10, weight: .bold)).foregroundStyle(z.color)
+            Text(z.label.uppercased()).font(.scaled(size: 10, weight: .bold)).foregroundStyle(z.color)
         }
         .padding(.top, 4)
     }
@@ -405,7 +405,7 @@ struct StandingsTable: View {
     @ViewBuilder private func movement(_ m: Int?) -> some View {
         if let m, m != 0 {
             Text(m > 0 ? "▲\(m)" : "▼\(-m)")
-                .font(.system(size: 9, weight: .bold))
+                .font(.scaled(size: 9, weight: .bold))
                 .foregroundStyle(m > 0 ? Theme.win : Theme.live)
         }
     }
@@ -434,16 +434,16 @@ struct StandingsTable: View {
                                 let name = league.family == .soccer || league.family == .rugby || league.source.wholeSchedule ? tableName(r.short) : r.abbr
                                 ViewThatFits(in: .horizontal) {
                                     Text(name).lineLimit(1)
-                                    Text(name).lineLimit(1).font(.system(size: 12.5, weight: .semibold))
+                                    Text(name).lineLimit(1).font(.scaled(size: 12.5, weight: .semibold))
                                     Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
                                 }
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.scaled(size: 14, weight: .semibold))
                                 if !hasLine { movement(live?.movement) }
                             }
                             if let t = live?.text, !t.isEmpty {
                                 // The rank change moves to the score line, leaving room for the name.
                                 HStack(spacing: 4) {
-                                    Text(t).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                    Text(t).font(.scaled(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .foregroundStyle((live?.margin ?? 0) > 0 ? Theme.win : (live?.margin ?? 0) < 0 ? Theme.live : Theme.secondary)
                                     movement(live?.movement)

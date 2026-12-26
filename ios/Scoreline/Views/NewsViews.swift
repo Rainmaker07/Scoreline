@@ -68,10 +68,10 @@ struct NewsTab: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("News").font(.system(size: 34, weight: .heavy))
+                        Text("News").font(.scaled(size: 34, weight: .heavy))
                         Spacer()
                         Button { editing = true } label: {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 17, weight: .semibold))
+                            Image(systemName: "slider.horizontal.3").font(.scaled(size: 17, weight: .semibold))
                                 .frame(width: 38, height: 38).background(.white.opacity(0.12), in: Circle())
                         }
                         .buttonStyle(.plain)
@@ -260,7 +260,7 @@ struct HighlightsCard: View {
                     CachedImage(url: v.thumbnail) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(Image(systemName: "play.circle.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.9)))
+                .overlay(Image(systemName: "play.circle.fill").font(.scaled(size: 44)).foregroundStyle(.white.opacity(0.9)))
                 .overlay(alignment: .bottomTrailing) {
                     if let s = v.seconds, s > 0 {
                         Text(String(format: "%d:%02d", s / 60, s % 60)).font(.caption.weight(.bold)).monospacedDigit()
@@ -278,7 +278,7 @@ struct HighlightsCard: View {
                 CachedImage(url: v.thumbnail) { $0.resizable().scaledToFill() } placeholder: { Theme.card2 }
                     .frame(width: 180, height: 101)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(Image(systemName: "play.circle.fill").font(.system(size: 30)).foregroundStyle(.white.opacity(0.9)))
+                    .overlay(Image(systemName: "play.circle.fill").font(.scaled(size: 30)).foregroundStyle(.white.opacity(0.9)))
                 if let s = v.seconds, s > 0 {
                     Text(String(format: "%d:%02d", s / 60, s % 60)).font(.caption2.weight(.bold)).monospacedDigit()
                         .padding(.horizontal, 5).padding(.vertical, 2)

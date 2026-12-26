@@ -93,6 +93,19 @@ extension ESPN {
         return events(d, league).map { game($0, league: league) }.sorted { $0.date < $1.date }
     }
 
+    /// The first match day from `from` on, from the league's calendar.
+    static func nextDay(_ league: League, from: Date) async -> Date? {
+        guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard"),
+              let d = try? await HTTP.shared.json(url, maxAge: 3600) else { return nil }
+        let listed = events(d, league).compactMap { ESPNDate.parse($0["date"].string) }.filter { $0 >= from }
+        if let next = listed.min() { return next }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let days = d["leagues"][0]["calendar"].array.compactMap { $0.string.flatMap { f.date(from: String($0.prefix(10))) } }
+        return days.filter { $0 >= from }.min()
+    }
+
     /// "Off Season", "Live", "Regular Season" … for the league menu.
     static func status(_ league: League) async -> String? {
         guard let path = league.espn, let url = URL(string: "\(site)/\(path)/scoreboard") else { return nil }

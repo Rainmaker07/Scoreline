@@ -161,7 +161,7 @@ struct PitchView: View {
         let shadow = Color.black.opacity(0.85)
         return VStack(spacing: 1) {
             Text(p.number)
-                .font(.system(size: 12, weight: .heavy))
+                .font(.scaled(size: 12, weight: .heavy))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
                 .background(fill, in: Circle())
@@ -170,8 +170,8 @@ struct PitchView: View {
                 .overlay(alignment: .topTrailing) {
                     if p.goals > 0 {
                         HStack(spacing: 0) {
-                            Text("⚽").font(.system(size: 9))
-                            if p.goals > 1 { Text("\(p.goals)").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white) }
+                            Text("⚽").font(.scaled(size: 9))
+                            if p.goals > 1 { Text("\(p.goals)").font(.scaled(size: 8, weight: .heavy)).foregroundStyle(.white) }
                         }
                         .padding(.horizontal, 2)
                         .background(Color.black.opacity(0.55), in: Capsule())
@@ -188,10 +188,10 @@ struct PitchView: View {
                 }
             HStack(spacing: 3) {
                 Text(p.name)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.scaled(size: 9, weight: .bold))
                     .foregroundStyle(.white)
                 if let off = p.subbedOff {
-                    Text("↓\(off)").font(.system(size: 8, weight: .heavy)).foregroundStyle(Color(hex: "ffb340"))
+                    Text("↓\(off)").font(.scaled(size: 8, weight: .heavy)).foregroundStyle(Color(hex: "ffb340"))
                 }
             }
             .lineLimit(1)

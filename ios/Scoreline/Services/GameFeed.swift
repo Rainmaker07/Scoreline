@@ -46,6 +46,13 @@ enum GameFeed {
         }
     }
 
+    /// The games of one local day.
+    static func on(_ league: League, day: Date) async throws -> [Game] {
+        let cal = Calendar.current
+        let around = [-1, 0, 1].compactMap { cal.date(byAdding: .day, value: $0, to: day) }
+        return try await days(league, around).filter { cal.isDate($0.date, inSameDayAs: day) }
+    }
+
     /// Single-day requests in parallel (ESPN refuses date ranges for team sports).
     static func days(_ league: League, _ dates: [Date]) async throws -> [Game] {
         let source = league.source

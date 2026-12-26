@@ -13,7 +13,7 @@ struct F1RacePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(race.name).font(.system(size: 26, weight: .heavy))
+                    Text(race.name).font(.scaled(size: 26, weight: .heavy))
                     Text("\(race.circuit) · \(race.place)").font(.subheadline).foregroundStyle(Theme.secondary)
                     Text("\(Fmt.day(race.date)) · \(Fmt.time(race.date))").font(.subheadline.weight(.semibold))
                 }
@@ -405,7 +405,7 @@ private struct F1StintBar: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: F1.compoundColor(s.compound)))
                         if width > 18 {
-                            Text("\(laps)").font(.system(size: 10, weight: .bold)).foregroundStyle(.black.opacity(0.75))
+                            Text("\(laps)").font(.scaled(size: 10, weight: .bold)).foregroundStyle(.black.opacity(0.75))
                         }
                     }
                     .frame(width: width)

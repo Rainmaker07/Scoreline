@@ -65,13 +65,13 @@ struct StatTableView: View {
                                     } else if let logo = table.rowLogos[i] {
                                         LogoView(url: logo, fallback: "", size: 16)
                                     } else {
-                                        Image(systemName: "soccerball").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                                        Image(systemName: "soccerball").font(.scaled(size: 12)).foregroundStyle(Theme.secondary)
                                             .frame(width: 16, height: 16)
                                     }
                                 }
                                 Text(r.name).font(.footnote.weight(.semibold)).lineLimit(1).truncationMode(.tail)
                                 if route(i) != nil {
-                                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.tertiary)
+                                    Image(systemName: "chevron.right").font(.scaled(size: 9, weight: .bold)).foregroundStyle(Theme.tertiary)
                                 }
                             }
                             .frame(height: 30, alignment: .leading)
@@ -104,7 +104,7 @@ struct StatTableView: View {
                 .scrollTargetBehavior(.viewAligned)
                 .overlay(alignment: .topTrailing) {
                     if shown < widths.count {
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                        Image(systemName: "chevron.right").font(.scaled(size: 9, weight: .bold))
                             .foregroundStyle(Theme.tertiary).frame(height: 22).offset(x: 8)
                     }
                 }
@@ -182,7 +182,7 @@ struct DetailHeader: View {
                 LogoView(url: image, fallback: title, size: 88)
             } else {
                 CachedImage(url: photo) { $0.resizable().scaledToFill() } placeholder: {
-                    Image(systemName: "person.fill").font(.system(size: 40)).foregroundStyle(Theme.secondary)
+                    Image(systemName: "person.fill").font(.scaled(size: 40)).foregroundStyle(Theme.secondary)
                 }
                 .frame(width: 104, height: 104)
                 .background(Theme.card2)
@@ -276,7 +276,7 @@ struct FormBadges: View {
             HStack(spacing: 4) {
                 ForEach(Array(form.enumerated()), id: \.offset) { _, f in
                     Text(f)
-                        .font(.system(size: 11, weight: .heavy))
+                        .font(.scaled(size: 11, weight: .heavy))
                         .frame(width: 20, height: 20)
                         .background(f == "W" ? Theme.win : f == "L" ? Theme.live : Color(white: 0.45), in: RoundedRectangle(cornerRadius: 5))
                 }
@@ -487,7 +487,7 @@ private struct TeamRoster: View {
         HStack(spacing: 12) {
             if isRugby {
                 Text(p.statLine.flatMap { line in RugbySquad.flags.values.first { line.contains($0) } } ?? "🏉")
-                    .font(.system(size: 20))
+                    .font(.scaled(size: 20))
                     .frame(width: 38, height: 38)
                     .background(Theme.card2, in: Circle())
             } else {
@@ -769,7 +769,7 @@ private struct TennisResultsCard: View {
             Text(r.result == "Won" ? "🏆 Won" : r.result)
                 .font(.subheadline.weight(r.result == "Won" ? .bold : .regular))
                 .foregroundStyle(r.result == "Won" ? Color.yellow : Theme.secondary)
-            if link { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary) }
+            if link { Image(systemName: "chevron.right").font(.scaled(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary) }
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
@@ -825,7 +825,7 @@ private struct TennisTitlesCard: View {
             Text(m.tournament).font(.subheadline.weight(.semibold)).lineLimit(2)
             TierBadge(tier: m.tier, name: m.tournament)
             Spacer(minLength: 4)
-            if link { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary) }
+            if link { Image(systemName: "chevron.right").font(.scaled(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary) }
         }
         .contentShape(Rectangle())
     }
@@ -854,7 +854,7 @@ private struct TennisMatchesCard: View {
                         }
                         Spacer(minLength: 6)
                         Text(m.score).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize()
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
+                        Image(systemName: "chevron.right").font(.scaled(size: 10, weight: .bold)).foregroundStyle(Theme.tertiary)
                     }
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
@@ -922,7 +922,7 @@ struct TennisMatchView: View {
                     Text("\(g.0)").font(.title3.weight(g.0 > g.1 ? .heavy : .regular)).monospacedDigit()
                         .foregroundStyle(g.0 > g.1 ? .white : Theme.secondary)
                     if let tb = g.2, g.0 < g.1 {
-                        Text("\(tb)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        Text("\(tb)").font(.scaled(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
                     }
                 }
                 .frame(minWidth: 26)

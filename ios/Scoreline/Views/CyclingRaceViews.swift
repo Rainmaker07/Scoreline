@@ -50,7 +50,7 @@ private struct RaceHeader: View {
     var body: some View {
         VStack(spacing: 6) {
             RaceLogo(race: race, size: 76, round: true)
-            Text(race.name).font(.system(size: 28, weight: .black)).multilineTextAlignment(.center)
+            Text(race.name).font(.scaled(size: 28, weight: .black)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Text(details.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)

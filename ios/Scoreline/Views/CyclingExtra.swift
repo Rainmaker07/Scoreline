@@ -292,7 +292,7 @@ struct RaceLogo: View {
                                 in: RoundedRectangle(cornerRadius: round ? size / 2 : 8, style: round ? .circular : .continuous))
             } else {
                 Image(systemName: race.isOneDay ? "flag.checkered" : "map")
-                    .font(.system(size: size * (round ? 0.38 : 0.5)))
+                    .font(.scaled(size: size * (round ? 0.38 : 0.5)))
                     .foregroundStyle(race.isGrandTour ? Color.yellow : Theme.secondary)
                     .frame(width: size, height: size)
                     .background(round ? Color.black.opacity(0.45) : .clear, in: Circle())

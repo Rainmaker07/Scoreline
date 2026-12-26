@@ -23,11 +23,11 @@ struct TeamColumn: View {
             let name = tableName(side.short)
             ViewThatFits(in: .horizontal) {
                 Text(name).lineLimit(1)
-                Text(name).lineLimit(1).font(.system(size: 12, weight: .semibold))
+                Text(name).lineLimit(1).font(.scaled(size: 12, weight: .semibold))
                 // Last resort (one long word such as "Timberwolves"): shrink, never "Timberwol…".
                 Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.5).allowsTightening(true)
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.scaled(size: 14, weight: .semibold))
             .foregroundStyle(.white.opacity(0.85))
             if showRecord, let r = side.record, !r.isEmpty {
                 Text(r).font(.caption).foregroundStyle(Theme.secondary)
@@ -144,10 +144,97 @@ struct GameRow: View {
         .padding(.vertical, 14)
         .overlay(alignment: .topLeading) {
             if favorite {
-                Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow).padding(.top, 6)
+                Image(systemName: "star.fill").font(.scaled(size: 9)).foregroundStyle(.yellow).padding(.top, 6)
             }
         }
         .contentShape(Rectangle())
+        .goalFeedback(game)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenSummary(game, favorite: favorite))
+    }
+}
+
+/// What VoiceOver says for a match.
+func spokenSummary(_ g: Game, favorite: Bool) -> String {
+    let l = g.ordered.left, r = g.ordered.right
+    let follow = favorite ? ", followed" : ""
+    if g.state == .pre {
+        let when = g.isCalledOff ? g.statusText : "\(Fmt.day(g.date)) \(Fmt.time(g.date))"
+        return "\(l.name) against \(r.name), \(when)\(follow)"
+    }
+    return "\(l.name) \(l.score ?? "0"), \(r.name) \(r.score ?? "0"), \(g.statusText)\(follow)"
+}
+
+private struct GoalFeedback: ViewModifier {
+    let game: Game
+
+    func body(content: Content) -> some View {
+        let goals = (Int(game.home.score ?? "") ?? 0) + (Int(game.away.score ?? "") ?? 0)
+        // A light tap when a football score goes up while the list is on screen.
+        content.sensoryFeedback(.success, trigger: goals) { old, new in
+            game.state == .live && game.league.family == .soccer && new > old
+        }
+    }
+}
+
+extension View {
+    func goalFeedback(_ game: Game) -> some View { modifier(GoalFeedback(game: game)) }
+}
+
+/// The compact list: two lines per match, about twice as many on screen.
+struct CompactGameRow: View {
+    let game: Game
+    var favorite = false
+    var showDate = true
+
+    var body: some View {
+        let l = game.ordered.left
+        let r = game.ordered.right
+        HStack(spacing: 10) {
+            VStack(spacing: 4) {
+                line(l, other: r)
+                line(r, other: l)
+            }
+            VStack(spacing: 1) {
+                if game.state == .pre {
+                    Text(game.isCalledOff ? game.statusText : Fmt.time(game.date))
+                        .font(.footnote.weight(.bold)).monospacedDigit()
+                    if showDate && !Calendar.current.isDateInToday(game.date) {
+                        Text(Fmt.day(game.date)).font(.caption2).foregroundStyle(Theme.secondary)
+                    }
+                } else {
+                    Text(game.statusText).font(.caption.weight(.semibold))
+                        .foregroundStyle(game.state == .live ? Theme.live : Theme.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .lineLimit(2)
+            .minimumScaleFactor(0.6)
+            .frame(width: 62)
+        }
+        .padding(.vertical, 8)
+        .overlay(alignment: .leading) {
+            if favorite {
+                Image(systemName: "star.fill").font(.scaled(size: 7)).foregroundStyle(.yellow).offset(x: -10)
+            }
+        }
+        .contentShape(Rectangle())
+        .goalFeedback(game)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenSummary(game, favorite: favorite))
+    }
+
+    private func line(_ side: Side, other: Side) -> some View {
+        let dim = game.state == .post && (Double(side.score ?? "") ?? 0) < (Double(other.score ?? "") ?? 0)
+        return HStack(spacing: 8) {
+            LogoView(url: side.logo, fallback: side.abbr.isEmpty ? side.short : side.abbr, size: 18)
+            Text(tableName(side.short)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 6)
+            if game.state != .pre {
+                Text(side.score ?? "-").font(.headline.weight(.heavy)).monospacedDigit()
+            }
+        }
+        .foregroundStyle(dim ? Theme.secondary : .white)
     }
 }
 
@@ -177,6 +264,9 @@ struct GameList: View {
     let games: [Game]
     @Binding var openGame: Game?
     var showDayHeaders = false
+    /// The league's name under each match (lists that mix leagues).
+    var showLeague = false
+    @AppStorage("compactRows") private var compact = false
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
@@ -199,15 +289,25 @@ struct GameList: View {
                 }
                 Button { openGame = g } label: {
                     VStack(spacing: 0) {
-                        GameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
-                        ScorersLine(game: g)
-                        if let note = g.note, !note.isEmpty,
-                           g.league.family != .soccer || g.state != .post || note.contains("Penalties") {
-                            Text(note).font(.caption).foregroundStyle(Theme.secondary).padding(.bottom, 10)
+                        if showLeague {
+                            Text(g.league.name).font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                        }
+                        if compact {
+                            CompactGameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
+                        } else {
+                            GameRow(game: g, favorite: favorites.contains(g.id), showDate: !showDayHeaders)
+                            ScorersLine(game: g)
+                            if let note = g.note, !note.isEmpty,
+                               g.league.family != .soccer || g.state != .post || note.contains("Penalties") {
+                                Text(note).font(.caption).foregroundStyle(Theme.secondary).padding(.bottom, 10)
+                            }
                         }
                     }
                 }
                 .buttonStyle(.plain)
+                .contextMenu { MatchMenu(game: g) }
             }
         }
     }
@@ -222,45 +322,68 @@ struct GameList: View {
     }
 }
 
-/// Yesterday / Today / Upcoming card, like Apple Sports.
+/// Yesterday / Today / Upcoming card, plus any day from the calendar.
 struct ScoresCard: View {
     let league: League
     var refresh = 0
     @Binding var openGame: Game?
     @State private var tab: ScoreTab = .today
+    /// A day picked in the calendar (nil: one of the three tabs).
+    @State private var day: Date?
+    @State private var picking = false
+    @State private var nextMatch: Date?
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 0) {
                 ForEach(ScoreTab.allCases, id: \.self) { t in
-                    Button { withAnimation(.snappy) { tab = t } } label: {
+                    Button { withAnimation(.snappy) { tab = t; day = nil } } label: {
                         Text(t.rawValue)
                             .font(.headline)
-                            .foregroundStyle(t == tab ? .white : Theme.secondary)
+                            .foregroundStyle(t == tab && day == nil ? .white : Theme.secondary)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
                 }
+                Button { picking = true } label: {
+                    Image(systemName: "calendar")
+                        .font(.headline)
+                        .foregroundStyle(day == nil ? Theme.secondary : .white)
+                        .frame(width: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Choose a day")
             }
             .padding(.vertical, 16)
             Divider().overlay(Theme.separator)
-            Loader(id: "\(league.id)-\(tab.rawValue)",
-                   poll: { (games: [Game]) in scorePoll(games) },
-                   savedFirst: true,
-                   load: { try await GameFeed.load(league, tab: tab) }) { games in
-                if games.isEmpty {
-                    Text(emptyText)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 28)
-                } else {
-                    GameList(games: games, openGame: $openGame, showDayHeaders: tab == .upcoming)
+            if let day {
+                dayBar(day)
+                Loader(id: "\(league.id)-day-\(Int(day.timeIntervalSince1970))",
+                       poll: { (games: [Game]) in scorePoll(games) },
+                       savedFirst: true,
+                       load: { try await GameFeed.on(league, day: day) }) { games in
+                    if games.isEmpty {
+                        empty("No games on \(Fmt.dayLong(day)).")
+                    } else {
+                        GameList(games: games, openGame: $openGame)
+                    }
+                }
+            } else {
+                Loader(id: "\(league.id)-\(tab.rawValue)",
+                       poll: { (games: [Game]) in scorePoll(games) },
+                       savedFirst: true,
+                       load: { try await GameFeed.load(league, tab: tab) }) { games in
+                    if games.isEmpty {
+                        empty(emptyText)
+                    } else {
+                        GameList(games: games, openGame: $openGame, showDayHeaders: tab == .upcoming)
+                    }
                 }
             }
         }
         .padding(.horizontal, 14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .sheet(isPresented: $picking) { calendar }
         .task(id: "\(league.id)-\(refresh)") {
             // Load the other two tabs in the background so switching is instant.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -271,7 +394,56 @@ struct ScoresCard: View {
                     ImageStore.shared.prefetch(games.flatMap { [$0.home.logo, $0.away.logo] }.compactMap { $0 })
                 }
             }
+            if !Task.isCancelled { nextMatch = await league.nextMatchDay() }
         }
+    }
+
+    private func empty(_ text: String) -> some View {
+        VStack(spacing: 10) {
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondary)
+            // Nothing today: say when the next one is, and go there on a tap.
+            if tab != .yesterday, day == nil, let next = nextMatch {
+                Button { withAnimation(.snappy) { day = Calendar.current.startOfDay(for: next) } } label: {
+                    Text("Next match: \(Fmt.day(next))").font(.subheadline.weight(.bold))
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    private func dayBar(_ shown: Date) -> some View {
+        func step(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: shown) }
+        return HStack {
+            Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 34) }
+                .accessibilityLabel("Previous day")
+            Spacer()
+            Text(Fmt.dayLong(shown)).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer()
+            Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 34) }
+                .accessibilityLabel("Next day")
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+    }
+
+    private var calendar: some View {
+        NavigationStack {
+            DatePicker("Day", selection: Binding(get: { day ?? Date() },
+                                                 set: { day = Calendar.current.startOfDay(for: $0); picking = false }),
+                       displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .environment(\.locale, Locale(identifier: "de_DE"))
+                .padding()
+                .navigationTitle("Choose a day")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { picking = false } } }
+        }
+        .presentationDetents([.medium, .large])
+        .preferredColorScheme(.dark)
     }
 
     private var emptyText: String {

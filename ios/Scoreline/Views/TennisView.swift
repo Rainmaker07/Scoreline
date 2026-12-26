@@ -121,7 +121,7 @@ struct TierBadge: View {
 
     private var textBadge: some View {
         Text(tier.badge)
-            .font(.system(size: 9, weight: .heavy))
+            .font(.scaled(size: 9, weight: .heavy))
             .foregroundStyle(Color(hex: tier.color))
             .padding(.horizontal, 5)
             .frame(height: height)
@@ -214,7 +214,7 @@ private struct RaceList: View {
                         if i == 8 {
                             HStack(spacing: 6) {
                                 Rectangle().fill(Color.white.opacity(0.5)).frame(height: 1.5)
-                                Text("FINALS QUALIFICATION").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.secondary)
+                                Text("FINALS QUALIFICATION").font(.scaled(size: 9, weight: .bold)).foregroundStyle(Theme.secondary)
                                     .fixedSize()
                                 Rectangle().fill(Color.white.opacity(0.5)).frame(height: 1.5)
                             }
@@ -229,7 +229,7 @@ private struct RaceList: View {
                                 TennisPhoto(name: e.name, espn: race.photos[k], size: 30)
                                 Text(e.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                                 if e.qualified {
-                                    Text("Q").font(.system(size: 10, weight: .heavy)).foregroundStyle(.black)
+                                    Text("Q").font(.scaled(size: 10, weight: .heavy)).foregroundStyle(.black)
                                         .frame(width: 16, height: 16).background(Theme.win, in: Circle())
                                 }
                                 Spacer()
@@ -271,7 +271,7 @@ private struct ATPRankingsList: View {
                                     else if r.movement < 0 { Text("▼\(-r.movement)").foregroundStyle(Theme.live) }
                                     else { Text("–").foregroundStyle(Theme.tertiary) }
                                 }
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.scaled(size: 10, weight: .bold))
                                 .frame(width: 26, alignment: .leading)
                                 TennisPhoto(name: r.name, espn: r.headshot, size: 30)
                                 if let f = r.flag {
@@ -285,7 +285,7 @@ private struct ATPRankingsList: View {
                                 }
                                 .font(.subheadline.weight(.semibold))
                                 if starred.contains(r.name.lowercased()) {
-                                    Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow)
+                                    Image(systemName: "star.fill").font(.scaled(size: 10)).foregroundStyle(.yellow)
                                 }
                                 Spacer()
                                 Text(Int(r.points).formatted()).font(.subheadline).monospacedDigit().foregroundStyle(Theme.secondary)
@@ -577,8 +577,8 @@ private struct PlayerLine: View {
                         .frame(width: 20, height: 14)
                         .clipShape(RoundedRectangle(cornerRadius: 2))
                 }
-                if starred { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }
-                Text(p.name).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                if starred { Image(systemName: "star.fill").font(.scaled(size: 10)).foregroundStyle(.yellow) }
+                Text(p.name).font(.scaled(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
                 if let s = p.seed { Text("(\(s))").font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary) }
                 if done && p.winner == true { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.win) }
             }
@@ -592,12 +592,12 @@ private struct PlayerLine: View {
                         .frame(width: 16)
                         .overlay(alignment: .topTrailing) {
                             if let tb = s.tiebreak {
-                                Text("\(tb)").font(.system(size: 9)).foregroundStyle(Theme.secondary).offset(x: 8, y: -3)
+                                Text("\(tb)").font(.scaled(size: 9)).foregroundStyle(Theme.secondary).offset(x: 8, y: -3)
                             }
                         }
                 }
             }
-            .font(.system(size: 17, weight: .bold))
+            .font(.scaled(size: 17, weight: .bold))
             .monospacedDigit()
             .padding(.trailing, 8) // room for tie-break superscripts
         }
@@ -614,7 +614,7 @@ struct SlamLogo: View {
             LogoView(url: url, fallback: slam.short, size: size)
         } else {
             Text(slam.short)
-                .font(.system(size: size * 0.28, weight: .heavy))
+                .font(.scaled(size: size * 0.28, weight: .heavy))
                 .frame(width: size, height: size)
                 .background(Color(hex: slam.color), in: Circle())
         }

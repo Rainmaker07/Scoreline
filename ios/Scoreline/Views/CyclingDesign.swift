@@ -104,7 +104,7 @@ struct RaceTag: View {
     let text: String
     var color = Color(hex: "ffd34d")
     var body: some View {
-        Text(text).font(.system(size: 10, weight: .heavy)).foregroundStyle(color)
+        Text(text).font(.scaled(size: 10, weight: .heavy)).foregroundStyle(color)
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 7).padding(.vertical, 4)
             .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -116,7 +116,7 @@ struct RacingTag: View {
     var body: some View {
         HStack(spacing: 5) {
             LivePulse()
-            Text(text).font(.system(size: 10, weight: .heavy))
+            Text(text).font(.scaled(size: 10, weight: .heavy))
         }
         .foregroundStyle(.white)
         .fixedSize()
@@ -146,7 +146,7 @@ struct RiderAvatar: View {
         return CachedImage(url: url) {
             $0.resizable().scaledToFill().frame(width: size, height: size, alignment: .top).clipped()
         } placeholder: {
-            Text(Self.initials(name)).font(.system(size: size * 0.34, weight: .heavy)).foregroundStyle(.white)
+            Text(Self.initials(name)).font(.scaled(size: size * 0.34, weight: .heavy)).foregroundStyle(.white)
         }
         .frame(width: size, height: size)
         .background(LinearGradient(colors: [Color(hex: hex), Color.deep(hex, 0.6)], startPoint: .top, endPoint: .bottom))
@@ -219,7 +219,7 @@ struct PodiumView: View {
                         .lineLimit(3).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     Text(p.value).font(.caption).foregroundStyle(Theme.secondary).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text("\(place)").font(.system(size: 26, weight: .black)).foregroundStyle(color)
+                    Text("\(place)").font(.scaled(size: 26, weight: .black)).foregroundStyle(color)
                         .padding(.top, 8)
                         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
                         .background(LinearGradient(colors: [color.opacity(0.4), color.opacity(0.06)], startPoint: .top, endPoint: .bottom),
@@ -259,7 +259,7 @@ struct JerseyBadge: View {
             .shadow(color: .black.opacity(0.4), radius: 1)
     }
 
-    private var shirt: some View { Image(systemName: "tshirt.fill").font(.system(size: size)) }
+    private var shirt: some View { Image(systemName: "tshirt.fill").font(.scaled(size: size)) }
 }
 
 private struct JerseyDots: Shape {
@@ -289,7 +289,7 @@ struct RainbowJersey: View {
             }
     }
 
-    private var shirt: some View { Image(systemName: "tshirt.fill").font(.system(size: size)) }
+    private var shirt: some View { Image(systemName: "tshirt.fill").font(.scaled(size: size)) }
 }
 
 // MARK: - Terrain
@@ -554,7 +554,7 @@ struct TrophyCabinet: View {
         switch i {
         case .jersey(let hex): JerseyBadge(color: hex, size: 30)
         case .rainbow: RainbowJersey(size: 30)
-        case .symbol(let name, let hex): Image(systemName: name).font(.system(size: 26)).foregroundStyle(Color(hex: hex))
+        case .symbol(let name, let hex): Image(systemName: name).font(.scaled(size: 26)).foregroundStyle(Color(hex: hex))
         }
     }
 }

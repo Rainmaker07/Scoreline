@@ -51,7 +51,7 @@ struct LaverCupView: View {
     private func side(_ flag: String, _ names: String, won: Bool, lost: Bool) -> some View {
         HStack(spacing: 8) {
             Text(flag)
-            Text(names).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(names).font(.scaled(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(lost ? Theme.secondary : .white)
             if won { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.win) }
         }
@@ -217,7 +217,7 @@ struct DavisTieView: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     side(tie.teamA)
-                    Text(tie.hasScore ? "\(s.a)–\(s.b)" : "vs").font(.system(size: 40, weight: .heavy)).monospacedDigit()
+                    Text(tie.hasScore ? "\(s.a)–\(s.b)" : "vs").font(.scaled(size: 40, weight: .heavy)).monospacedDigit()
                     side(tie.teamB)
                 }
                 .padding(.top, 12)
@@ -278,7 +278,7 @@ struct DavisTieView: View {
                 HStack(alignment: .top, spacing: 0) {
                     Text("\(g.0)").font(.headline.weight(g.0 > g.1 ? .heavy : .regular)).monospacedDigit()
                         .foregroundStyle(g.0 > g.1 ? .white : Theme.secondary)
-                    if let tb = g.2, g.0 < g.1 { Text("\(tb)").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.secondary) }
+                    if let tb = g.2, g.0 < g.1 { Text("\(tb)").font(.scaled(size: 9, weight: .semibold)).foregroundStyle(Theme.secondary) }
                 }
                 .frame(minWidth: 22)
             }

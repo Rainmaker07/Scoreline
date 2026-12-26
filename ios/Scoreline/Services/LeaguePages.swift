@@ -19,6 +19,21 @@ extension League {
         }
     }
 
+    /// The next day after today with a match, for "Next match: …".
+    func nextMatchDay() async -> Date? {
+        let cal = Calendar.current
+        guard let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) else { return nil }
+        if source.wholeSchedule {
+            let all = (try? await source.schedule(self)) ?? []
+            return all.filter { $0.date >= tomorrow && !$0.isCalledOff }.map(\.date).min()
+        }
+        if provider == .openliga {
+            let all = (try? await OpenLiga.games(self)) ?? []
+            return all.filter { $0.date >= tomorrow }.map(\.date).min()
+        }
+        return await ESPN.nextDay(self, from: tomorrow)
+    }
+
     func teamPage(_ id: String) async throws -> TeamPage {
         switch provider {
         case .bbl: return try await BBL.team(id)

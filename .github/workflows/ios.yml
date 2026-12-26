@@ -200,6 +200,8 @@ jobs:
           shot 28c-euroleague-box   16 -selectedLeague euroleague -shotRoute game:euroleague -shotGameTab "Box Score"
           shot 28d-euroleague-team  14 -selectedLeague euroleague -shotRoute team:euroleague:BAR
           shot 29-africa-cup        14 -selectedLeague afcon
+          shot 29b-home-compact     14 -selectedLeague home -compactRows YES
+          shot 29c-onboarding       8  -selectedLeague home -shotOnboarding YES
 
       - name: Watch screenshots
         timeout-minutes: 15

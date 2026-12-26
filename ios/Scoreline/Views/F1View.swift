@@ -41,13 +41,13 @@ struct F1Avatar: View {
                     CachedImage(url: photo) {
                         $0.resizable().scaledToFill().frame(width: size, height: size, alignment: .top).clipped()
                     } placeholder: {
-                        Image(systemName: "person.fill").font(.system(size: size * 0.42)).foregroundStyle(.white.opacity(0.6))
+                        Image(systemName: "person.fill").font(.scaled(size: size * 0.42)).foregroundStyle(.white.opacity(0.6))
                     }
                 }
                 .clipShape(Circle())
                 .frame(width: size, height: size)
             if !flag.isEmpty {
-                Text(flag).font(.system(size: size * 0.3))
+                Text(flag).font(.scaled(size: size * 0.3))
                     .frame(width: size * 0.4, height: size * 0.4)
                     .background(Circle().fill(Color.black.opacity(0.55)))
                     .clipShape(Circle())
@@ -75,7 +75,7 @@ struct F1TeamLogo: View {
                     .padding(size * 0.1)
                     .background(Circle().fill(Color.white.opacity(0.92)).frame(width: size * 0.9, height: size * 0.9))
             } else {
-                Text(String(name.prefix(3)).uppercased()).font(.system(size: size * 0.28, weight: .heavy)).foregroundStyle(.white)
+                Text(String(name.prefix(3)).uppercased()).font(.scaled(size: size * 0.28, weight: .heavy)).foregroundStyle(.white)
             }
         }
         .frame(width: size, height: size)
@@ -489,7 +489,7 @@ struct F1TeamPage: View {
                         ForEach(l.entries) { e in
                             VStack(spacing: 1) {
                                 Text(Int(e.position) != nil ? "P\(e.position)" : e.position).font(.subheadline.weight(.bold)).monospacedDigit()
-                                Text(e.driver.short.components(separatedBy: " ").last ?? "").font(.system(size: 9)).foregroundStyle(Theme.secondary).lineLimit(1)
+                                Text(e.driver.short.components(separatedBy: " ").last ?? "").font(.scaled(size: 9)).foregroundStyle(Theme.secondary).lineLimit(1)
                             }
                             .frame(width: 52)
                         }

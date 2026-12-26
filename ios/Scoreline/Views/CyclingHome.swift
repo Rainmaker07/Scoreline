@@ -195,7 +195,7 @@ private struct TourPoster: View {
                         Text("Stage \(next.n) of \(edition.stages.count)").font(.footnote.weight(.bold)).foregroundStyle(skin.ink.opacity(0.75))
                     }
                 }
-                Text(edition.def.name).font(.system(size: 30, weight: .black)).foregroundStyle(skin.ink)
+                Text(edition.def.name).font(.scaled(size: 30, weight: .black)).foregroundStyle(skin.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let next { stage(next, isToday: today != nil) }
                 StageBars(stages: edition.stages, selected: next?.n, height: 44, raced: edition.lastRaced?.n ?? 0, onSelect: nil)
