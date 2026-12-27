@@ -300,7 +300,7 @@ struct StandingsSection: View {
                 if data.groups.isEmpty {
                     MessageCard(text: "No standings available.")
                 } else {
-                    if league.family == .soccer && !league.isCup {
+                    if league.family == .soccer && !league.isCup && !league.isNationalTeams {
                         Button { whatIf = WhatIfTable(groups: data.groups) } label: {
                             Label("What if …?", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold))
                         }

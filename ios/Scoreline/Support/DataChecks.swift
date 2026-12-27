@@ -865,7 +865,7 @@ enum DataChecks {
 
         // MARK: Photos and logos
         add("Images", "Competition logos") {
-            let urls: [URL?] = [LogoAssets.nbaCup, LogoAssets.atp, LogoAssets.uciWorldTour,
+            let urls: [URL?] = [League.byId("euroleague")?.logo, League.byId("eurocup")?.logo, LogoAssets.nbaCup, LogoAssets.atp, LogoAssets.uciWorldTour,
                                 LogoAssets.australianOpen, LogoAssets.rolandGarros, LogoAssets.wimbledon, LogoAssets.usOpen,
                                 LogoAssets.giro, LogoAssets.tour, LogoAssets.vuelta]
             var broken: [String] = []

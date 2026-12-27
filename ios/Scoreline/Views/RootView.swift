@@ -105,6 +105,8 @@ struct RootView: View {
         .environmentObject(store)
         .preferredColorScheme(.dark)
         .tint(.white)
+        // Switches that are on would be white on white with the tint above.
+        .toggleStyle(SwitchToggleStyle(tint: .green))
     }
 
     @ViewBuilder private var scoresTab: some View {

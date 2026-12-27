@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.4 (build 63)**. The installed version is shown under Settings → About.
+**Version 2.4.1 (build 64)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -109,6 +109,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.2 (61) | New: EuroLeague and EuroCup (scores, tables, team and player pages, statistics, box scores, play-by-play, alerts), Africa Cup of Nations and its qualifying, Copa América, FIBA World Cup (men’s). One shared interface for the team-sport data sources. |
 | 2.3 (62) | Easier to use: jump to any day, “Next match” on empty days, a row of league icons, long-press a match (follow, Live Activity, share, calendar), a first-start setup, running matches first on Home with leagues that fold away, a compact list, tournaments hidden between editions, an offline note and “Updated” time, larger text and VoiceOver, a tap of vibration for goals and new follows. |
 | 2.4 (63) | Alerts for tennis players, riders, cycling and Formula 1; alerts for a single match; no-spoiler mode (scores hidden until tapped); a “What if …?” table calculator for football leagues; search also finds national teams, 3. Liga, tennis players, riders and F1 drivers. |
+| 2.4.1 (64) | Fixes: switches that are on are green again (they showed as plain white), the EuroLeague logo appears, and “What if …?” is only offered for league tables. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
