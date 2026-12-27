@@ -86,17 +86,17 @@ struct AlertSettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle(competition ? "Follow \(title)" : "Follow \(title)", isOn: following)
+                    Toggle(competition ? "Follow \(title)" : "Follow \(title)", isOn: following).tint(.green)
                 } footer: {
                     Text(event == "f1" ? "Qualifying, sprint and race." : event == "cycling" ? "Race days and winners."
                          : competition ? "Alerts for every game in this competition." : "Also adds \(title) to My Teams.")
                 }
                 if following.wrappedValue, let event {
                     Section {
-                        if event == "f1" || event == "tennis" { Toggle("Starts in 15 minutes", isOn: pref(\.reminder)) }
-                        if event == "cycling" { Toggle("Race day at 10:00", isOn: pref(\.reminder)) }
-                        if event == "tennis" { Toggle("Match start", isOn: pref(\.start)) }
-                        Toggle(event == "rider" ? "Podium finishes" : "Results", isOn: pref(\.final))
+                        if event == "f1" || event == "tennis" { Toggle("Starts in 15 minutes", isOn: pref(\.reminder)).tint(.green) }
+                        if event == "cycling" { Toggle("Race day at 10:00", isOn: pref(\.reminder)).tint(.green) }
+                        if event == "tennis" { Toggle("Match start", isOn: pref(\.start)).tint(.green) }
+                        Toggle(event == "rider" ? "Podium finishes" : "Results", isOn: pref(\.final)).tint(.green)
                     } header: {
                         Text("Notify me about")
                     } footer: {
@@ -104,14 +104,14 @@ struct AlertSettingsSheet: View {
                     }
                 } else if following.wrappedValue {
                     Section("Notify me about") {
-                        Toggle("Starts in 15 minutes", isOn: pref(\.reminder))
-                        Toggle("Kick-off / start", isOn: pref(\.start))
-                        Toggle("Goals, tries and runs", isOn: pref(\.scores))
-                        Toggle("Half-time and period ends", isOn: pref(\.periods))
-                        Toggle("Final result", isOn: pref(\.final))
+                        Toggle("Starts in 15 minutes", isOn: pref(\.reminder)).tint(.green)
+                        Toggle("Kick-off / start", isOn: pref(\.start)).tint(.green)
+                        Toggle("Goals, tries and runs", isOn: pref(\.scores)).tint(.green)
+                        Toggle("Half-time and period ends", isOn: pref(\.periods)).tint(.green)
+                        Toggle("Final result", isOn: pref(\.final)).tint(.green)
                     }
                     Section {
-                        Toggle("Live Activity on the Lock Screen", isOn: pref(\.liveActivity))
+                        Toggle("Live Activity on the Lock Screen", isOn: pref(\.liveActivity)).tint(.green)
                     } footer: {
                         Text("Starts automatically when the game begins.")
                     }
@@ -212,9 +212,9 @@ struct NotificationSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Alert notifications", isOn: $store.alertsEnabled)
+            Toggle("Alert notifications", isOn: $store.alertsEnabled).tint(.green)
                 .onChange(of: store.alertsEnabled) { _, _ in Task { await engine.masterSwitchesChanged() } }
-            Toggle("Live Activities", isOn: $store.liveActivitiesEnabled)
+            Toggle("Live Activities", isOn: $store.liveActivitiesEnabled).tint(.green)
                 .onChange(of: store.liveActivitiesEnabled) { _, _ in Task { await engine.masterSwitchesChanged() } }
             HStack {
                 Text("iOS permission")

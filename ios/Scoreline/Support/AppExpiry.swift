@@ -100,7 +100,7 @@ struct AppExpirySection: View {
                     Text(left(info.date)).foregroundStyle(color(info.date))
                 }
                 if !info.estimated {
-                    Toggle("Remind me 24 and 3 hours before", isOn: $reminders)
+                    Toggle("Remind me 24 and 3 hours before", isOn: $reminders).tint(.green)
                         .onChange(of: reminders) { _, _ in Task { await AppExpiry.reschedule() } }
                     if reminders && !engine.authorized {
                         Button("Allow notifications for reminders") {

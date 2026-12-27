@@ -102,7 +102,7 @@ struct League: Identifiable, Hashable {
                logo: URL(string: "https://upload.wikimedia.org/wikipedia/en/1/17/EasyCredit_BBL_logo.png"),
                glyph: "basketball.fill", color: "e2001a"),
         League(id: "euroleague", name: "EuroLeague", short: "EuroLeague", family: .basketball, provider: .euroleague, espn: nil,
-               logo: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/EuroLeague_logo.svg/330px-EuroLeague_logo.svg.png"),
+               logo: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/EuroLeague_logo.svg/330px-EuroLeague_logo.svg.png#mark"),
                glyph: "basketball.fill", color: "c2410c"),
         League(id: "eurocup", name: "EuroCup", short: "EuroCup", family: .basketball, provider: .euroleague, espn: nil,
                logo: WikiLogo.url(for: "EuroCup Basketball"), glyph: "basketball.fill", color: "1e3a8a"),

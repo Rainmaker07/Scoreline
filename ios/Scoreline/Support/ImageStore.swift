@@ -109,6 +109,11 @@ final class ImageStore: @unchecked Sendable {
         ]
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+            // "#mark": a wordmark that starts with its symbol; keep only that square (readable when small).
+            if url.fragment == "mark", cg.width > cg.height,
+               let square = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.height, height: cg.height)) {
+                return UIImage(cgImage: square)
+            }
             return UIImage(cgImage: cg)
         }
         guard let img = UIImage(data: data) else { return nil }

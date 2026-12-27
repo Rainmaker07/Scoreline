@@ -105,8 +105,6 @@ struct RootView: View {
         .environmentObject(store)
         .preferredColorScheme(.dark)
         .tint(.white)
-        // Switches that are on would be white on white with the tint above.
-        .toggleStyle(SwitchToggleStyle(tint: .green))
     }
 
     @ViewBuilder private var scoresTab: some View {
@@ -586,17 +584,17 @@ struct SettingsView: View {
             List {
                 NotificationSettingsSection()
                 Section {
-                    Toggle("Hide scores until tapped", isOn: $hideScores)
+                    Toggle("Hide scores until tapped", isOn: $hideScores).tint(.green)
                         .onChange(of: hideScores) { _, _ in Task { await AlertEngine.shared.refresh() } }
-                    Toggle("Compact match list", isOn: $compactRows)
-                    Toggle("Hide tournaments between editions", isOn: $hideSeasonal)
+                    Toggle("Compact match list", isOn: $compactRows).tint(.green)
+                    Toggle("Hide tournaments between editions", isOn: $hideSeasonal).tint(.green)
                 } header: {
                     Text("Scores")
                 } footer: {
                     Text("Hiding scores also takes them out of notifications and stops Live Activities; widgets and the watch still show them. Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start.")
                 }
                 Section {
-                    Toggle("Keep Spanish double surnames", isOn: $spanishSurnames)
+                    Toggle("Keep Spanish double surnames", isOn: $spanishSurnames).tint(.green)
                 } header: {
                     Text("Player names")
                 } footer: {

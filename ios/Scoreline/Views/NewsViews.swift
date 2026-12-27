@@ -155,6 +155,7 @@ struct NewsSourcesView: View {
                                 }
                             }
                         }
+                        .tint(.green)
                     }
                 } footer: {
                     Text("Only leagues you follow are listed. Tennis, cycling, 3. Liga and the BBL come from public news feeds; the rest from ESPN.")
