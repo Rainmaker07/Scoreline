@@ -10,6 +10,7 @@ struct WhatIfView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 Loader(id: "\(league.id)-whatif", load: { try await upcoming() }) { games in
                     if games.isEmpty {
@@ -20,10 +21,20 @@ struct WhatIfView: View {
                             ForEach(groups.filter { g in games.contains { involves($0, g) } }) { group in
                                 table(group, games: games)
                             }
+                            .id("tables")
+                        }
+                        .task {
+                            // Screenshot of the build: a few picks, and the table they give.
+                            guard let shot = UserDefaults.standard.string(forKey: "shotWhatIf") else { return }
+                            for (i, g) in games.enumerated() { picks[g.id] = [1, 0, 2][i % 3] }
+                            guard shot == "table" else { return }
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            proxy.scrollTo("tables", anchor: .top)
                         }
                     }
                 }
                 .padding(16)
+            }
             }
             .background(PageBackground(color: league.color))
             .navigationTitle("What if …?")

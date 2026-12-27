@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.4.2 (build 65)**. The installed version is shown under Settings → About.
+**Version 2.4.3 (build 66)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -111,6 +111,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.4 (63) | Alerts for tennis players, riders, cycling and Formula 1; alerts for a single match; no-spoiler mode (scores hidden until tapped); a “What if …?” table calculator for football leagues; search also finds national teams, 3. Liga, tennis players, riders and F1 drivers. |
 | 2.4.1 (64) | Fixes: switches that are on are green again (they showed as plain white), the EuroLeague logo appears, and “What if …?” is only offered for league tables. |
 | 2.4.2 (65) | Fixes: switches are green (2.4.1 did not reach them) and the EuroLeague symbol is readable at small sizes. |
+| 2.4.3 (66) | No changes to how the app looks or works: the build now takes screenshots of the newer screens. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

@@ -306,6 +306,7 @@ struct StandingsSection: View {
                         }
                         .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        .onAppear { if UserDefaults.standard.string(forKey: "shotWhatIf") != nil { whatIf = WhatIfTable(groups: data.groups) } }
                     }
                     VStack(spacing: 14) {
                         if data.includesResults {

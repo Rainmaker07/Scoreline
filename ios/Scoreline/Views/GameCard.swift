@@ -393,6 +393,7 @@ struct ScoresCard: View {
         .padding(.horizontal, 14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .sheet(isPresented: $picking) { calendar }
+        .onAppear { if UserDefaults.standard.bool(forKey: "shotCalendar") { picking = true } }
         .task(id: "\(league.id)-\(refresh)") {
             // Load the other two tabs in the background so switching is instant.
             try? await Task.sleep(nanoseconds: 1_500_000_000)

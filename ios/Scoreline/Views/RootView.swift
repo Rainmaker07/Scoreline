@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var showCrashBanner = false
     @State private var mainTab = 0
     @State private var onboarding = false
+    @State private var shotAlerts: ShotAlerts?
 
     private var league: League? { League.byId(selected) }
 
@@ -76,9 +77,16 @@ struct RootView: View {
             if d.bool(forKey: "runDataChecks") { await DataChecks.runForCI(); return }
             if d.bool(forKey: "shotMenu") { menuOpen = true }
             if d.bool(forKey: "shotSettings") { sheet = .settings }
+            if d.string(forKey: "shotSearch") != nil { sheet = .search }
+            if let what = d.string(forKey: "shotAlerts") { shotAlerts = ShotAlerts.make(what, store: store) }
             if let spec = d.string(forKey: "shotRoute"), let route = await ScreenshotMode.route(spec) { path.append(route) }
         }
         .gameSheet($openGame)
+        .sheet(item: $shotAlerts) { s in
+            AlertSettingsSheet(key: s.id, title: s.title, competition: s.competition, favorite: s.favorite)
+                .environmentObject(store)
+                .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $onboarding) {
             OnboardingView()
                 .environmentObject(store)
@@ -687,7 +695,7 @@ struct APIFootballSettings: View {
 
 struct SearchView: View {
     let open: (Route) -> Void
-    @State private var query = ""
+    @State private var query = UserDefaults.standard.string(forKey: "shotSearch") ?? ""
     @State private var hits: [ESPN.SearchHit] = []
     @State private var local: [SearchIndex.Hit] = []
     @State private var searching = false
