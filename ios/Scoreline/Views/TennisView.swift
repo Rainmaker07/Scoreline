@@ -18,55 +18,156 @@ struct TennisView: View {
     }
 }
 
+/// What the tennis page puts first.
+enum TennisHome {
+    private static func weight(_ t: TennisTier) -> Int {
+        switch t {
+        case .slam: return 0
+        case .finals: return 1
+        case .masters: return 2
+        case .t500: return 3
+        case .team: return 4
+        case .t250: return 5
+        }
+    }
+
+    /// The biggest tournament on now; otherwise a Grand Slam within two months, or whatever is next.
+    static func hero(_ all: [TournamentSummary], now: Date = Date()) -> TournamentSummary? {
+        // Team events from Wikipedia have estimated dates.
+        let dated = all.filter { $0.wikiTitle == nil }
+        let live = dated.filter { now >= $0.start && now <= $0.end }
+        if let biggest = live.min(by: { weight($0.tier) < weight($1.tier) }) { return biggest }
+        let next = dated.filter { $0.start > now }.sorted { $0.start < $1.start }
+        if let slam = next.first(where: { $0.tier == .slam }), slam.start.timeIntervalSince(now) < 60 * 86_400 { return slam }
+        return next.first
+    }
+}
+
 private struct TournamentList: View {
     var refresh = 0
-    @State private var year = Calendar.current.component(.year, from: Date())
+    @State private var year = TournamentList.currentSeason
     @State private var tier: TennisTier?
 
+    private static var calendarYear: Int { Calendar.current.component(.year, from: Date()) }
+    /// In December the tour is between seasons: show the coming one.
+    private static var currentSeason: Int {
+        Calendar.current.component(.month, from: Date()) == 12 ? calendarYear + 1 : calendarYear
+    }
+    private var years: [Int] {
+        let y = Self.calendarYear
+        return (Calendar.current.component(.month, from: Date()) >= 11 ? [y + 1] : []) + [y, y - 1, y - 2]
+    }
+
     var body: some View {
-        let thisYear = Calendar.current.component(.year, from: Date())
-        VStack(alignment: .leading, spacing: 12) {
-            ChipRow(items: [thisYear, thisYear - 1, thisYear - 2], selected: year, title: { String($0) }) { year = $0 }
-            ChipScroll {
-                    Chip(title: "All", selected: tier == nil) { tier = nil }
-                    ForEach(TennisTier.allCases, id: \.self) { t in
-                        Chip(title: t.label, selected: tier == t) { tier = t }
-                    }
+        Loader(id: "season-\(year)", load: { try await Tennis.season(year) }) { all in
+            let list = all.filter { tier == nil || $0.tier == tier }
+            let today = Calendar.current.startOfDay(for: Date())
+            let coming = list.filter { $0.end >= today }.sorted { $0.start < $1.start }
+            let done = list.filter { $0.end < today }.sorted { $0.start > $1.start }
+            VStack(alignment: .leading, spacing: 12) {
+                if year >= Self.currentSeason, let hero = TennisHome.hero(all) {
+                    TournamentHero(t: hero)
                 }
-            Loader(id: "season-\(year)", load: { try await Tennis.season(year) }) { all in
-                let list = all.filter { tier == nil || $0.tier == tier }
-                let live = list.filter(\.isLive)
-                VStack(alignment: .leading, spacing: 14) {
-                    if !live.isEmpty {
-                        SectionHeader(title: "This Week")
-                        VStack(spacing: 0) {
-                            ForEach(Array(live.enumerated()), id: \.element.id) { i, t in
-                                if i > 0 { Divider().overlay(Theme.separator) }
-                                TournamentRow(t: t)
-                            }
-                        }
-                        .card(padding: 14)
-                    }
-                    let months = Dictionary(grouping: list) { t -> Int in
-                        // Year and month: a season can start in the last week of December.
-                        let c = Calendar.current.dateComponents([.year, .month], from: t.start)
-                        return (c.year ?? 0) * 12 + (c.month ?? 1) - 1
-                    }
-                    ForEach(months.keys.sorted(), id: \.self) { m in
-                        let items = months[m] ?? []
-                        VStack(alignment: .leading, spacing: 0) {
-                            CardTitle(Calendar.current.monthSymbols[m % 12])
-                            ForEach(Array(items.enumerated()), id: \.element.id) { i, t in
-                                if i > 0 { Divider().overlay(Theme.separator) }
-                                TournamentRow(t: t)
-                            }
-                        }
-                        .card(padding: 14)
-                    }
-                    if list.isEmpty { MessageCard(text: "No tournaments found.") }
+                HStack {
+                    Text(coming.isEmpty ? "Results" : "Coming up").font(.headline)
+                    Spacer()
+                    filter
+                }
+                .padding(.horizontal, 4)
+                if !coming.isEmpty { timeline(coming) }
+                if !done.isEmpty {
+                    if !coming.isEmpty { Text("Results").font(.headline).padding(.horizontal, 4) }
+                    timeline(done)
+                }
+                if list.isEmpty { MessageCard(text: "No tournaments found.") }
+            }
+        }
+    }
+
+    private var filter: some View {
+        Menu {
+            Picker("Season", selection: $year) {
+                ForEach(years, id: \.self) { Text(String($0)).tag($0) }
+            }
+            Picker("Level", selection: $tier) {
+                Text("All levels").tag(TennisTier?.none)
+                ForEach(TennisTier.allCases, id: \.self) { Text($0.label).tag(TennisTier?.some($0)) }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text("\(String(year)) · \(tier?.label ?? "All")")
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+            }
+            .font(.footnote.weight(.bold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.12), in: Capsule())
+        }
+    }
+
+    private func timeline(_ items: [TournamentSummary]) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, t in
+                if i > 0 { Divider().overlay(Theme.separator) }
+                TournamentRow(t: t)
+            }
+        }
+        .card(padding: 14)
+    }
+}
+
+/// The large card for the tournament on now or coming next.
+private struct TournamentHero: View {
+    let t: TournamentSummary
+
+    var body: some View {
+        NavigationLink(value: Route.tournament(t)) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(kicker).font(.caption.weight(.heavy)).opacity(0.8)
+                Text(t.name).font(.scaled(size: 28, weight: .heavy)).multilineTextAlignment(.leading)
+                Text([t.venue, Fmt.range(t.start, t.end)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote).opacity(0.85)
+                countdown.padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(LinearGradient(colors: [color, color.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var kicker: String {
+        if t.isLive { return "ON NOW" }
+        return t.tier == .slam ? "NEXT GRAND SLAM" : "NEXT"
+    }
+
+    @ViewBuilder private var countdown: some View {
+        if t.isLive {
+            HStack(spacing: 6) { LivePulse(); Text("Until \(Fmt.day(t.end))").font(.headline) }
+        } else {
+            let cal = Calendar.current
+            let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: t.start)).day ?? 0
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if days > 1 {
+                    Text(String(days)).font(.scaled(size: 40, weight: .heavy))
+                    Text("days to go").font(.subheadline.weight(.semibold))
+                } else {
+                    Text(days == 1 ? "Starts tomorrow" : "Starts today").font(.title3.weight(.bold))
                 }
             }
         }
+    }
+
+    private var color: Color {
+        let n = t.name.lowercased()
+        if t.tier == .slam {
+            if n.contains("australian") { return Color(hex: "1e6fd9") }
+            if n.contains("french") || n.contains("roland") { return Color(hex: "c05621") }
+            if n.contains("wimbledon") { return Color(hex: "276749") }
+            return Color(hex: "2b4c9b")
+        }
+        return Color(hex: t.tier.color).opacity(0.75)
     }
 }
 
@@ -134,21 +235,24 @@ private struct TournamentRow: View {
     var body: some View {
         NavigationLink(value: Route.tournament(t)) {
             HStack(spacing: 12) {
-                TournamentLogo(t: t, size: 32)
+                Capsule().fill(Color(hex: t.tier.color)).frame(width: 4, height: 36)
+                VStack(spacing: 0) {
+                    Text(String(Calendar.current.component(.day, from: t.start))).font(.scaled(size: 19, weight: .heavy))
+                    Text(month).font(.caption2.weight(.bold)).foregroundStyle(Theme.secondary)
+                }
+                .frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(t.name).font(.subheadline.weight(.semibold))
-                            .lineLimit(2).minimumScaleFactor(0.9)
-                        TierBadge(tier: t.tier, name: t.name)
-                    }
-                    Text(dates + (t.champion.map { " · 🏆 \($0)" } ?? ""))
-                        .font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(t.name).font(.subheadline.weight(.semibold))
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                    Text(subtitle).font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if t.isLive {
-                    HStack(spacing: 4) { LivePulse(); Text("Live") }.font(.caption.weight(.bold)).foregroundStyle(Theme.live)
-                }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.tertiary)
+                if t.isLive { LivePulse() }
+                Text(t.tier == .slam ? "SLAM" : t.tier.badge)
+                    .font(.scaled(size: 10, weight: .heavy))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color(hex: t.tier.color).opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
             }
             .padding(.vertical, 9)
             .contentShape(Rectangle())
@@ -156,9 +260,15 @@ private struct TournamentRow: View {
         .buttonStyle(.plain)
     }
 
-    private var dates: String {
+    private var month: String {
+        t.start.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE")))
+            .replacingOccurrences(of: ".", with: "").uppercased()
+    }
+
+    private var subtitle: String {
+        if let champion = t.champion { return "🏆 \(champion)" }
         if t.tier == .team && t.wikiTitle != nil { return Fmt.month(t.start) }
-        return Fmt.range(t.start, t.end)
+        return t.venue ?? Fmt.range(t.start, t.end)
     }
 }
 

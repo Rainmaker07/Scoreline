@@ -1,5 +1,26 @@
 import SwiftUI
 
+/// The order of the icon bar: by sport, football by country, each from the top division down.
+enum LeagueBar {
+    private static let order: [[String]] = [
+        ["bl1", "bl2", "bl3", "dfb"], ["epl", "champ", "fac"], ["laliga"], ["seriea"], ["ligue1"],
+        ["ucl", "uel", "uecl"], ["wc", "euro", "unl", "afcon", "afconq", "copa", "friendly"],
+        ["nba", "bbl", "euroleague", "eurocup", "fibawc"], ["mlb"], ["prem"], ["atp"], ["cycling"], ["f1"],
+    ]
+
+    /// `moved`: leagues were dragged in Edit Leagues, so their order within a group counts.
+    static func groups(_ visible: [League], moved: Bool) -> [[League]] {
+        var out = order.compactMap { group -> [League]? in
+            let mine = visible.filter { group.contains($0.id) }
+            if mine.isEmpty { return nil }
+            return moved ? mine : group.compactMap { id in mine.first { $0.id == id } }
+        }
+        let rest = visible.filter { l in !order.contains { $0.contains(l.id) } }
+        if !rest.isEmpty { out.append(rest) }
+        return out
+    }
+}
+
 /// A row of league icons under the title: one tap to switch.
 struct LeagueStrip: View {
     @Binding var selected: String
@@ -10,8 +31,12 @@ struct LeagueStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     chip(id: "home", name: "Home") { Image(systemName: "house.fill").font(.body) }
-                    ForEach(store.visibleLeagues) { l in
-                        chip(id: l.id, name: l.name) { LeagueIcon(league: l, size: 24) }
+                    let groups = LeagueBar.groups(store.visibleLeagues, moved: UserDefaults.standard.bool(forKey: "leagueOrderMoved"))
+                    ForEach(groups, id: \.first?.id) { group in
+                        Capsule().fill(.white.opacity(0.3)).frame(width: 1.5, height: 26)
+                        ForEach(group) { l in
+                            chip(id: l.id, name: l.name) { LeagueIcon(league: l, size: 24) }
+                        }
                     }
                 }
                 .padding(.horizontal, 2)

@@ -209,6 +209,9 @@ jobs:
           shot 38-search            22 -selectedLeague home -shotSearch German
           shot 39-no-spoiler        14 -selectedLeague home -hideScores YES
           shot 39b-no-spoiler-game  16 -selectedLeague epl -shotRoute game:epl -hideScores YES
+          shot 36c-what-if-wand     14 -selectedLeague bl1 -whatIfEnabled YES
+          shot 41-icon-bar          12 -selectedLeague epl -leagueSwitcher bar
+          shot 41b-icon-bar-home    14 -selectedLeague home -leagueSwitcher bar
           # These follow something, so they come last.
           shot 40-alerts-f1         8  -selectedLeague home -shotAlerts f1
           shot 40b-alerts-tennis    8  -selectedLeague home -shotAlerts tennis

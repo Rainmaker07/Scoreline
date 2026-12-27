@@ -28,13 +28,14 @@ final class WatchLink: NSObject, WCSessionDelegate {
             let session = WCSession.default
             guard session.activationState == .activated, session.isWatchAppInstalled else { return }
             let store = AppStore.shared
-            let teams = store.favorites.filter { $0.kind == .team }
+            let teams = store.favorites.filter { $0.kind == .team && !store.hiddenLeagues.contains($0.leagueId) }
             guard let data = try? JSONEncoder().encode(teams) else { return }
             // The time makes every context a new one, so a freshly installed watch app gets it too.
             try? session.updateApplicationContext([
                 "favorites": data,
                 "leagues": store.visibleLeagues.filter(\.isTeamSport).map(\.id),
-                "competitions": Array(store.followedCompetitions),
+                "competitions": Array(store.followedCompetitions.subtracting(store.hiddenLeagues)),
+                "removed": Array(store.hiddenLeagues),
                 "sent": Date(),
             ])
         }

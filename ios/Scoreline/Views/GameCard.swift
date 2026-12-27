@@ -370,6 +370,7 @@ struct ScoresCard: View {
                 Loader(id: "\(league.id)-day-\(Int(day.timeIntervalSince1970))",
                        poll: { (games: [Game]) in scorePoll(games) },
                        savedFirst: true,
+                       showsAge: true,
                        load: { try await GameFeed.on(league, day: day) }) { games in
                     if games.isEmpty {
                         empty("No games on \(Fmt.dayLong(day)).")
@@ -381,6 +382,7 @@ struct ScoresCard: View {
                 Loader(id: "\(league.id)-\(tab.rawValue)",
                        poll: { (games: [Game]) in scorePoll(games) },
                        savedFirst: true,
+                       showsAge: true,
                        load: { try await GameFeed.load(league, tab: tab) }) { games in
                     if games.isEmpty {
                         empty(emptyText)

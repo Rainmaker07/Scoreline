@@ -131,7 +131,8 @@ final class AppStore: ObservableObject {
         if let data = try? encoder.encode(value), data != UserDefaults.standard.data(forKey: key) {
             UserDefaults.standard.set(data, forKey: key)
             CloudSync.push(key, data)
-            if key == "favorites" { Task { @MainActor in await WidgetSync.refresh() } }
+            if key == "hiddenLeagues" { TeamCompetitions.forget() }
+            if key == "favorites" || key == "hiddenLeagues" { Task { @MainActor in await WidgetSync.refresh() } }
         }
     }
 

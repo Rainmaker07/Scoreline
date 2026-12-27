@@ -262,6 +262,7 @@ struct StandingsSection: View {
 
     /// The table shown in the "What if" calculator.
     @State private var whatIf: WhatIfTable?
+    @AppStorage("whatIfEnabled") private var whatIfEnabled = false
 
     private struct WhatIfTable: Identifiable {
         let id = UUID()
@@ -278,6 +279,7 @@ struct StandingsSection: View {
             Loader(id: "\(league.id)-standings-\(divisions)",
                    poll: { (d: StandingsData) in d.liveGames.isEmpty ? 180 : 30 },
                    savedFirst: true,
+                   showsAge: true,
                    load: { () async throws -> StandingsData in
                        if league.source.wholeSchedule { return StandingsData(groups: try await league.source.standings(league, divisions: false), liveGames: []) }
                        async let running = liveForTable()
@@ -300,23 +302,19 @@ struct StandingsSection: View {
                 if data.groups.isEmpty {
                     MessageCard(text: "No standings available.")
                 } else {
-                    if league.family == .soccer && !league.isCup && !league.isNationalTeams {
-                        Button { whatIf = WhatIfTable(groups: data.groups) } label: {
-                            Label("What if …?", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .onAppear { if UserDefaults.standard.string(forKey: "shotWhatIf") != nil { whatIf = WhatIfTable(groups: data.groups) } }
-                    }
+                    let calculator = league.family == .soccer && !league.isCup && !league.isNationalTeams
                     VStack(spacing: 14) {
                         if data.includesResults {
                             Text("Includes results ESPN hasn't counted yet")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(data.groups) { g in
-                            StandingsTable(league: league, group: g, divisions: divisions, liveGames: data.liveGames)
+                            StandingsTable(league: league, group: g, divisions: divisions, liveGames: data.liveGames,
+                                           onWhatIf: calculator && whatIfEnabled && g.id == data.groups.first?.id
+                                               ? { whatIf = WhatIfTable(groups: data.groups) } : nil)
                         }
                     }
+                    .onAppear { if calculator && UserDefaults.standard.string(forKey: "shotWhatIf") != nil { whatIf = WhatIfTable(groups: data.groups) } }
                 }
             }
         }
@@ -339,6 +337,8 @@ struct StandingsTable: View {
     var divisions = false
     var liveGames: [Game] = []
     var compact = false
+    /// Shows the "What if" wand beside the title.
+    var onWhatIf: (() -> Void)? = nil
     @State private var expanded: String?
     @EnvironmentObject private var store: AppStore
 
@@ -363,6 +363,16 @@ struct StandingsTable: View {
                     HStack(spacing: 5) { LivePulse(); Text("LIVE") }
                         .font(.caption.weight(.heavy))
                         .foregroundStyle(Theme.live)
+                }
+                if let onWhatIf {
+                    Button(action: onWhatIf) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.footnote.weight(.semibold))
+                            .frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.12), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("What if")
                 }
             }
             .padding(.bottom, 10)

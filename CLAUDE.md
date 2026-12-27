@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.4.3, build 66)
+## Where things stand (version 2.5, build 67)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -134,6 +134,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.4.2 verified in CI (124/124, screenshots show green switches and the EuroLeague symbol) and uploaded to TestFlight.
 
 2.4.3: screenshot launch options for the newer screens (`ScreenshotMode`; CI shots `35`-`40c`). The long-press menu can't be captured with `simctl`.
+
+2.5: `HTTP` allows 6 downloads per server at once (ESPN answered 503/403 to the phone; cause not proven) and reports saved copies used after a failure (`HTTP.StaleNote`, `Loader(showsAge:)`). Don't load anything for removed leagues (`League.removed`). "What if" is off by default (`whatIfEnabled`). `leagueSwitcher` = "menu" (default) or "bar" (`LeagueBar` order; dragging in Edit Leagues counts within a group). Tennis page: hero card, timeline, one filter (`TennisHome.hero`).
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

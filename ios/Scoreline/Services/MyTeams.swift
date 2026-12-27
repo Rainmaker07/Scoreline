@@ -3,6 +3,8 @@ import Foundation
 /// Today's game for each followed team, or its last result and next game (iPhone and watch).
 enum MyTeams {
     static func load(_ favorites: [Favorite]) async -> [Game] {
+        let removed = League.removed
+        let favorites = favorites.filter { !removed.contains($0.leagueId) }
         // All teams in parallel, then merged in the order they were followed.
         let picks = await withTaskGroup(of: (Int, [Game]).self) { group in
             for (i, f) in favorites.enumerated() {

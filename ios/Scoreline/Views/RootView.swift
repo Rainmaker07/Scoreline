@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @ObservedObject private var store = AppStore.shared
     @AppStorage("selectedLeague") private var selected = "home"
+    @AppStorage("leagueSwitcher") private var switcher = "menu"
     @State private var openGame: Game?
     @State private var refresh = 0
     @State private var menuOpen = false
@@ -82,6 +83,8 @@ struct RootView: View {
             if let spec = d.string(forKey: "shotRoute"), let route = await ScreenshotMode.route(spec) { path.append(route) }
         }
         .gameSheet($openGame)
+        // The page of a league just removed isn't loaded any more.
+        .onChange(of: store.hiddenLeagues) { _, removed in if removed.contains(selected) { selected = "home" } }
         .sheet(item: $shotAlerts) { s in
             AlertSettingsSheet(key: s.id, title: s.title, competition: s.competition, favorite: s.favorite)
                 .environmentObject(store)
@@ -122,7 +125,7 @@ struct RootView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         topBar
-                        LeagueStrip(selected: $selected)
+                        if switcher == "bar" { LeagueStrip(selected: $selected) }
                         OfflineBanner()
                         content
                         UpdatedLine()
@@ -185,29 +188,50 @@ struct RootView: View {
             if let league, league.isTeamSport || league.id == "f1" || league.id == "cycling" {
                 AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
             }
-            Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    if let league {
-                        LeagueIcon(league: league, size: 22)
-                    } else {
-                        Image(systemName: "house.fill")
-                    }
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .rotationEffect(.degrees(menuOpen ? 180 : 0))
-                }
-                .font(.headline)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(league.map { "Switch league, current: \($0.name)" } ?? "Switch league")
+            if switcher == "bar" { moreButton } else { switchButton }
         }
         .padding(.top, 8)
+    }
+
+    private var switchButton: some View {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { menuOpen.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                if let league {
+                    LeagueIcon(league: league, size: 22)
+                } else {
+                    Image(systemName: "house.fill")
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .rotationEffect(.degrees(menuOpen ? 180 : 0))
+            }
+            .font(.headline)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(league.map { "Switch league, current: \($0.name)" } ?? "Switch league")
+    }
+
+    /// With the icon bar: what else the menu holds.
+    private var moreButton: some View {
+        Menu {
+            Button { sheet = .search } label: { Label("Search", systemImage: "magnifyingglass") }
+            Button { path.append(Route.favorites) } label: { Label("My Teams", systemImage: "star") }
+            Button { sheet = .edit } label: { Label("Edit Leagues", systemImage: "slider.horizontal.3") }
+            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape") }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.headline)
+                .frame(width: 40, height: 40)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
+        }
+        .accessibilityLabel("Search, leagues and settings")
     }
 
     @ViewBuilder private var content: some View {
@@ -485,11 +509,12 @@ struct EditLeaguesView: View {
                         var ids = following.map(\.id)
                         ids.move(fromOffsets: from, toOffset: to)
                         store.leagueOrder = ids + more.map(\.id)
+                        UserDefaults.standard.set(true, forKey: "leagueOrderMoved")
                     }
                 } header: {
                     Text("Following")
                 } footer: {
-                    Text("Drag to reorder. These leagues are in the menu and on Home.")
+                    Text("Drag to reorder. These leagues are in the switcher and on Home. The icon bar keeps sports together.")
                 }
                 if !more.isEmpty {
                     Section {
@@ -585,6 +610,8 @@ struct SettingsView: View {
     @AppStorage("spanishSurnames") private var spanishSurnames = true
     @AppStorage("compactRows") private var compactRows = false
     @AppStorage("hideSeasonal") private var hideSeasonal = true
+    @AppStorage("whatIfEnabled") private var whatIfEnabled = false
+    @AppStorage("leagueSwitcher") private var switcher = "menu"
     @AppStorage(Spoilers.key) private var hideScores = false
 
     var body: some View {
@@ -592,14 +619,26 @@ struct SettingsView: View {
             List {
                 NotificationSettingsSection()
                 Section {
+                    Picker("League switcher", selection: $switcher) {
+                        Text("Menu").tag("menu")
+                        Text("Icon bar").tag("bar")
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("League switcher")
+                } footer: {
+                    Text("Menu: the button at the top right. Icon bar: every league in a row, grouped by sport and country.")
+                }
+                Section {
                     Toggle("Hide scores until tapped", isOn: $hideScores).tint(.green)
                         .onChange(of: hideScores) { _, _ in Task { await AlertEngine.shared.refresh() } }
                     Toggle("Compact match list", isOn: $compactRows).tint(.green)
                     Toggle("Hide tournaments between editions", isOn: $hideSeasonal).tint(.green)
+                    Toggle("“What if” calculator", isOn: $whatIfEnabled).tint(.green)
                 } header: {
                     Text("Scores")
                 } footer: {
-                    Text("Hiding scores also takes them out of notifications and stops Live Activities; widgets and the watch still show them. Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start.")
+                    Text("Hiding scores also takes them out of notifications and stops Live Activities; widgets and the watch still show them. Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start. “What if” adds a wand to football league tables: pick results and see the table they would give.")
                 }
                 Section {
                     Toggle("Keep Spanish double surnames", isOn: $spanishSurnames).tint(.green)

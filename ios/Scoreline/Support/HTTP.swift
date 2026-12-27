@@ -31,10 +31,35 @@ actor HTTP {
     @TaskLocal static var savedOnly = false
 
     private let session: URLSession
-    /// One response and when it was downloaded.
+    /// One response and when it was downloaded (`stale`: the download failed, this is the saved one).
     private struct Copy {
         let date: Date
         let data: Data
+        var stale = false
+    }
+
+    /// Collects the age of saved copies used because a download failed, for "Couldn't update".
+    final class StaleNote: @unchecked Sendable {
+        private let lock = NSLock()
+        private var oldest: Date?
+        var date: Date? { lock.lock(); defer { lock.unlock() }; return oldest }
+        func add(_ d: Date) { lock.lock(); oldest = min(oldest ?? d, d); lock.unlock() }
+    }
+    @TaskLocal static var staleNote: StaleNote?
+
+    /// At most this many downloads at once from one server: a burst gets the phone turned away.
+    private let perHost = 6
+    private var active: [String: Int] = [:]
+    private var queued: [String: [CheckedContinuation<Void, Never>]] = [:]
+
+    private func enter(_ host: String) async {
+        if active[host, default: 0] < perHost { active[host, default: 0] += 1; return }
+        // The one that finishes hands its place over.
+        await withCheckedContinuation { queued[host, default: []].append($0) }
+    }
+
+    private func leave(_ host: String) {
+        if queued[host]?.isEmpty == false { queued[host]?.removeFirst().resume() } else { active[host, default: 1] -= 1 }
     }
 
     private var memory: [String: Copy] = [:]
@@ -161,15 +186,23 @@ actor HTTP {
             return Copy(date: disk.date, data: d)
         }
         // The same URL asked for by several views at once is downloaded once.
-        if let running = inflight[k] { return try await running.value }
+        if let running = inflight[k] { return noted(try await running.value) }
         let fallback = disk
         let task = Task { try await self.download(url, key: k, permanent: permanent, headers: headers, fallback: fallback) }
         inflight[k] = task
         defer { inflight[k] = nil }
-        return try await task.value
+        return noted(try await task.value)
+    }
+
+    private func noted(_ c: Copy) -> Copy {
+        if c.stale { HTTP.staleNote?.add(c.date) }
+        return c
     }
 
     private func download(_ url: URL, key k: String, permanent: Bool, headers: [String: String], fallback: (date: Date, file: URL)?) async throws -> Copy {
+        let host = url.host ?? ""
+        await enter(host)
+        defer { leave(host) }
         do {
             var request = URLRequest(url: url)
             for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -199,7 +232,7 @@ actor HTTP {
             #if os(iOS)
             if (error as? URLError) != nil, (error as? URLError)?.code != .cancelled { await NetStatus.shared.lost() }
             #endif
-            if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old) } // offline fallback
+            if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old, stale: true) } // offline fallback
             throw error
         }
     }

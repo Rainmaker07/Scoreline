@@ -222,6 +222,20 @@ enum DataChecks {
             try dcExpect(sortRows(dcLeague("epl"), table.reversed(), divisions: false).map(\.id) == ["A", "B", "C"], "rank order")
             return "finished, head-to-head and live"
         }
+        add("Logic", "League bar and tennis") {
+            let leagues = ["nba", "dfb", "epl", "bl3", "bl1"].map { dcLeague($0) }
+            let bar = LeagueBar.groups(leagues, moved: false).map { $0.map(\.id) }
+            try dcExpect(bar == [["bl1", "bl3", "dfb"], ["epl"], ["nba"]], "bar order \(bar)")
+            let now = Date()
+            func event(_ id: String, _ tier: TennisTier, _ from: Int, _ to: Int) -> TournamentSummary {
+                TournamentSummary(id: id, name: id, start: now.addingTimeInterval(Double(from) * 86_400),
+                                  end: now.addingTimeInterval(Double(to) * 86_400), tier: tier, venue: nil, champion: nil)
+            }
+            let small = event("250", .t250, -1, 3), slam = event("slam", .slam, 20, 34)
+            try dcExpect(TennisHome.hero([slam, small], now: now)?.id == "250", "a running event comes first")
+            try dcExpect(TennisHome.hero([event("next", .t250, 5, 9), slam], now: now)?.id == "slam", "then the next Slam")
+            return "bar and tennis hero"
+        }
         add("Logic", "Names") {
             let koeln = ClubNames.fix(name: "FC Cologne", short: "Cologne", abbr: "COL")
             try dcExpect(koeln.name == "1. FC Köln" && koeln.abbr == "KÖL", "\(koeln)")

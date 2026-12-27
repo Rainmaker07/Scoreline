@@ -1,5 +1,14 @@
 import Foundation
 
+extension League {
+    /// Leagues taken off the list in Edit Leagues: nothing is loaded for them.
+    static var removed: Set<String> {
+        guard let data = UserDefaults.standard.data(forKey: "hiddenLeagues"),
+              let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }
+        return Set(ids)
+    }
+}
+
 /// A club's games from its schedules (shared with the watch app).
 extension ESPN {
     /// Every game of a season, from the league's match-day calendar (rugby has no team schedules on ESPN).
@@ -29,8 +38,9 @@ extension ESPN {
         if league.family == .soccer {
             // A club's other competitions are the domestic cup and Europe; a national team's are the other tournaments.
             let country = league.espn?.contains("ger.") == true ? "ger" : league.espn?.contains("eng.") == true ? "eng" : ""
+            let removed = League.removed
             let candidates = League.all.filter { other in
-                guard other.id != league.id, other.teamGroup == league.teamGroup, let p = other.espn else { return false }
+                guard other.id != league.id, !removed.contains(other.id), other.teamGroup == league.teamGroup, let p = other.espn else { return false }
                 if league.isNationalTeams { return true }
                 // Cups only (not the other leagues of the same country).
                 return p.contains("uefa") || (!country.isEmpty && p.contains("\(country)."))

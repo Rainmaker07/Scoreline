@@ -58,6 +58,8 @@ struct Loader<T, Content: View>: View {
     /// Show what is saved on the phone at once, then load. Only for loads that go through `HTTP`
     /// and keep no cache of their own.
     var savedFirst = false
+    /// Say so when the server couldn't be reached and this is the saved copy.
+    var showsAge = false
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
 
@@ -73,15 +75,23 @@ struct Loader<T, Content: View>: View {
     @Environment(\.refreshTick) private var tick
     @State private var seenTick: Int?
     @State private var retries = 0
+    @State private var staleSince: Date?
 
     var body: some View {
         Group {
             if let value {
-                content(value)
+                if showsAge {
+                    VStack(spacing: 0) {
+                        if let staleSince { StaleLine(since: staleSince) }
+                        content(value)
+                    }
+                } else {
+                    content(value)
+                }
             } else if let failure {
                 VStack(spacing: 8) {
-                    MessageCard(text: "Couldn’t load: \(failure)", isError: true)
-                    Button("Try again") {
+                    MessageCard(text: failure, isError: true)
+                    Button("Try now") {
                         self.failure = nil
                         retries += 1
                     }
@@ -109,6 +119,7 @@ struct Loader<T, Content: View>: View {
                 // Show the last result for this page at once, then refresh it.
                 value = LoaderMemory.get(id) as? T
                 failure = nil
+                staleSince = nil
                 if value == nil && savedFirst,
                    let saved = try? await HTTP.$savedOnly.withValue(true, operation: { try await load() }) {
                     if Task.isCancelled { return }
@@ -117,25 +128,48 @@ struct Loader<T, Content: View>: View {
             }
             while !Task.isCancelled {
                 do {
-                    let v = try await load()
+                    let note = HTTP.StaleNote()
+                    let v = try await HTTP.$staleNote.withValue(note, operation: { try await load() })
                     if Task.isCancelled { return }
+                    staleSince = note.date
                     value = v
                     LoaderMemory.set(id, v)
                     failure = nil
                     loadedID = id
                     if pulled { pulled = false; Refreshing.end() }
-                    guard !paused, let next = poll(v) else { return }
+                    // The saved copy: look again soon.
+                    let again = showsAge && note.date != nil ? min(poll(v) ?? 30, 30) : poll(v)
+                    guard !paused, let next = again else { return }
                     try await Task.sleep(nanoseconds: UInt64(next * 1_000_000_000))
                 } catch {
                     if Task.isCancelled { return }
-                    if value == nil { failure = error.localizedDescription }
+                    if value == nil {
+                        if let e = error as? FetchError, case .status = e {
+                            failure = "Not available right now. Trying again shortly."
+                        } else {
+                            failure = error.localizedDescription
+                        }
+                    }
                     if pulled { pulled = false; Refreshing.end() }
                     // Out of sight: tried again when the page comes back.
                     if paused { return }
-                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
                 }
             }
         }
+    }
+}
+
+/// "Couldn’t update · from 09:06" above saved scores.
+private struct StaleLine: View {
+    let since: Date
+    var body: some View {
+        let when = Calendar.current.isDateInToday(since) ? Fmt.time(since) : "\(Fmt.day(since)) \(Fmt.time(since))"
+        Label("Couldn’t update · from \(when)", systemImage: "exclamationmark.triangle.fill")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.orange)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
     }
 }
 

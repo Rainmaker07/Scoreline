@@ -187,6 +187,10 @@ final class WatchDelegate: NSObject, WKApplicationDelegate, WCSessionDelegate, U
         guard !context.isEmpty else { return }
         let favorites = context["favorites"] as? Data
         let leagues = context["leagues"] as? [String], competitions = context["competitions"] as? [String]
+        // Kept in the iPhone's format, for `League.removed`.
+        if let removed = context["removed"] as? [String], let data = try? JSONEncoder().encode(removed) {
+            UserDefaults.standard.set(data, forKey: "hiddenLeagues")
+        }
         Task { @MainActor in WatchStore.shared.apply(favorites: favorites, leagues: leagues, competitions: competitions) }
     }
 

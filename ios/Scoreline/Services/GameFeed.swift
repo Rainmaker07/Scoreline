@@ -68,7 +68,12 @@ enum GameFeed {
             var seen = Set<String>()
             var next = 0
             let fetch: @Sendable (Date) async -> [Game]? = { d in
-                if let g = try? await source.scoreboard(league, date: d) { return g }
+                do {
+                    return try await source.scoreboard(league, date: d)
+                } catch is FetchError {
+                    // The server's answer (HTTP already waited and retried where that helps).
+                    return nil
+                } catch {}
                 if HTTP.savedOnly { return nil }
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 return try? await source.scoreboard(league, date: d)

@@ -11,6 +11,9 @@ enum TeamCompetitions {
         return (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
     }
 
+    /// Looks everything up again (after leagues were removed or added back).
+    static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+
     /// The league ids to watch for this favourite: what was found last, at least its own league.
     static func leagues(of f: Favorite) -> [String] {
         var out = saved[f.id]?.leagues ?? []
@@ -23,7 +26,8 @@ enum TeamCompetitions {
     static func update(_ favorites: [Favorite]) async -> Bool {
         var all = saved
         var changed = false
-        for f in favorites where f.kind == .team {
+        let removed = League.removed
+        for f in favorites where f.kind == .team && !removed.contains(f.leagueId) {
             guard let league = f.league, league.provider == .espn, league.family == .soccer else { continue }
             if let old = all[f.id], Date().timeIntervalSince(old.at) < 12 * 3600 { continue }
             let found = await league.source.teamGames(league, id: f.entityId)
