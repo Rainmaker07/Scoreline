@@ -19,7 +19,11 @@ struct PlayItem: Identifiable, Hashable {
     let groupKey: String
 }
 
-/// A point on the win probability line (for the away team, which is on the left).
+/// A point on the win probability line. `away` is the chance of the team on the left
+/// (the away team in the NBA and MLB, otherwise the home team).
+/// A play's score in the order the teams are shown.
+private func playScore(_ p: PlayItem, _ left: Side) -> String { left.isHome ? "\(p.home)-\(p.away)" : "\(p.away)-\(p.home)" }
+
 struct WinPoint: Identifiable {
     let id: Int
     let away: Double
@@ -159,7 +163,7 @@ struct PlaysSection: View {
         self.plays = plays
         self.points = points
         self.estimated = estimated
-        self.moments = KeyMoments.find(points, awayId: left.isHome ? right.id : left.id, homeId: left.isHome ? left.id : right.id)
+        self.moments = KeyMoments.find(points, awayId: left.id, homeId: right.id)
     }
 
     init(league: League, summary: J, left: Side, right: Side) {
@@ -181,11 +185,12 @@ struct PlaysSection: View {
         plays = list
         let raw = summary["winprobability"].array.compactMap { w -> (Double, PlayItem?)? in
             guard let h = w["homeWinPercentage"].double else { return nil }
-            return (100 - h * 100, byId[w["playId"].str])
+            // The chance of the team on the left.
+            return (left.isHome ? h * 100 : 100 - h * 100, byId[w["playId"].str])
         }
         let pts = raw.enumerated().map { WinPoint(id: $0.offset, away: $0.element.0, play: $0.element.1) }
         points = pts
-        moments = KeyMoments.find(pts, awayId: left.isHome ? right.id : left.id, homeId: left.isHome ? left.id : right.id)
+        moments = KeyMoments.find(pts, awayId: left.id, homeId: right.id)
     }
 
     private var periods: [Int] { Array(Set(plays.map(\.period))).sorted() }
@@ -292,7 +297,7 @@ struct PlaysSection: View {
             Text(p.text).font(.footnote.weight(p.scoring ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if p.scoring {
-                Text("\(p.away)-\(p.home)").font(.footnote.weight(.bold)).monospacedDigit()
+                Text(playScore(p, left)).font(.footnote.weight(.bold)).monospacedDigit()
             }
         }
         .padding(.vertical, 7)
@@ -328,7 +333,7 @@ private struct WinProbabilityReadout: View {
             .monospacedDigit()
             if let play = current.play {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(baseball ? play.periodName : play.periodShort) \(play.clock) · \(play.away)-\(play.home)")
+                    Text("\(baseball ? play.periodName : play.periodShort) \(play.clock) · \(playScore(play, left))")
                         .font(.caption.weight(.bold)).foregroundStyle(Theme.secondary).monospacedDigit()
                     Text(play.text).font(.footnote).lineLimit(2, reservesSpace: true)
                 }
@@ -356,13 +361,13 @@ private struct ChartScrubMark: View {
     }
 }
 
-/// Win chance of the left (away) team over the game. Drag along the chart to see
+/// Win chance of the team on the left over the game. Drag along the chart to see
 /// the score, chances and play at any moment; key moments are marked with dots.
 private struct WinProbabilityCard: View {
     let points: [WinPoint]
     let moments: [KeyMoment]
-    let left: Side      // away
-    let right: Side     // home
+    let left: Side
+    let right: Side
     let baseball: Bool
     var estimated = false
     @State private var scrub = ChartScrub()
@@ -465,7 +470,7 @@ private struct KeyMomentsCard: View {
     }
 
     private func row(_ m: KeyMoment) -> some View {
-        // Positive change favours the left (away) team.
+        // Positive change favours the left team.
         let gainer = m.change >= 0 ? left : right
         let side = m.play.teamId == left.id ? left : m.play.teamId == right.id ? right : gainer
         let label: String = {
@@ -473,7 +478,7 @@ private struct KeyMomentsCard: View {
             case .turnaround: return "Lead change"
             case .run:
                 if let e = m.endPlay {
-                    return "Run to \(e.periodShort) \(e.clock) · \(e.away)-\(e.home)"
+                    return "Run to \(e.periodShort) \(e.clock) · \(playScore(e, left))"
                 }
                 return "Run"
             case .play: return "Big play"
@@ -482,7 +487,7 @@ private struct KeyMomentsCard: View {
         return HStack(alignment: .top, spacing: 10) {
             LogoView(url: side.logo, fallback: side.abbr, size: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(m.play.periodShort) \(m.play.clock) · \(m.play.away)-\(m.play.home)")
+                Text("\(m.play.periodShort) \(m.play.clock) · \(playScore(m.play, left))")
                     .font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary).monospacedDigit()
                 Text(m.play.text).font(.footnote.weight(.semibold))
                 Text(label).font(.caption).foregroundStyle(m.kind == .turnaround ? Color.yellow : Theme.secondary)

@@ -162,7 +162,8 @@ function soccerLike(path) { return path.startsWith("soccer/") || path.startsWith
 export function alertsFor(path, g, old, subs) {
   const out = [];
   const [oldState, oldHome, oldAway, oldStatus] = old;
-  const left = soccerLike(path) || path.startsWith("rugby") ? g.home : g.away;
+  // The NBA and MLB list the away side first, everyone else the home side.
+  const left = path === "basketball/nba" || path === "baseball/mlb" ? g.away : g.home;
   const right = left === g.home ? g.away : g.home;
   const line = `${left.name} ${left.score}–${right.score} ${right.name}`;
   const perToken = new Map();

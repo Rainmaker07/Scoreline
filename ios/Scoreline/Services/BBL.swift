@@ -368,7 +368,7 @@ enum BBL {
             plays.append(item)
             if scoring || type == "END" || points.isEmpty {
                 let pHome = winChance(margin: home - away, secondsLeft: secondsLeft(period, a["gameTime"].str))
-                points.append(WinPoint(id: points.count, away: (1 - pHome) * 100, play: item))
+                points.append(WinPoint(id: points.count, away: pHome * 100, play: item))
             }
         }
         return (plays, points)

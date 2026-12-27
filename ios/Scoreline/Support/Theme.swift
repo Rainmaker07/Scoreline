@@ -307,7 +307,7 @@ struct MessageCard: View {
     }
 }
 
-/// Metric units and German dates for ESPN's US-style bio fields.
+/// Metric units and the app's dates for ESPN's US-style bio fields.
 enum Units {
     /// 6' 8" -> 203 cm (already-metric values are kept).
     static func height(_ s: String?) -> String? {
@@ -331,7 +331,7 @@ enum Units {
         return s
     }
 
-    /// ESPN "2/11/2001" (US month/day) or "20/4/1997" (day first) -> "11. Feb. 2001".
+    /// ESPN "2/11/2001" (US month/day) or "20/4/1997" (day first) -> "11 Feb 2001".
     static func birthDate(_ s: String?, dayFirst: Bool = false) -> String? {
         guard let s, !s.isEmpty else { return nil }
         let parts = s.split(separator: "/").compactMap { Int($0) }

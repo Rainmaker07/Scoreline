@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.5, build 67)
+## Where things stand (version 2.5.1, build 68)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -138,6 +138,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.5: `HTTP` allows 6 downloads per server at once (ESPN answered 503/403 to the phone; cause not proven) and reports saved copies used after a failure (`HTTP.StaleNote`, `Loader(showsAge:)`). Don't load anything for removed leagues (`League.removed`). "What if" is off by default (`whatIfEnabled`). `leagueSwitcher` = "menu" (default) or "bar" (`LeagueBar` order; dragging in Edit Leagues counts within a group). Tennis page: hero card, timeline, one filter (`TennisHome.hero`).
 
 2.5 verified in CI (build OK, 125/125, screenshots look right) and uploaded to TestFlight. Open: the 2027 Laver Cup and Davis Cup rows show a guessed day number.
+
+2.5.1: the user chose English dates (`Fmt` is en_GB, 24-hour; pass `Fmt.locale` to any `.formatted` date). Home team left except NBA and MLB (`League.awayFirst`; also in the widget and Worker).
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

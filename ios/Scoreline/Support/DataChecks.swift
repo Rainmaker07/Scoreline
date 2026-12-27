@@ -194,7 +194,10 @@ enum DataChecks {
             var utc = Calendar(identifier: .gregorian)
             utc.timeZone = TimeZone(secondsFromGMT: 0)!
             try dcExpect(ESPNDate.ymd(d, in: utc) == "20261226", ESPNDate.ymd(d, in: utc))
-            try dcExpect(Fmt.month(d).hasPrefix("Dez"), "month not German: \(Fmt.month(d))")
+            try dcExpect(Fmt.month(d) == "Dec", "month not English: \(Fmt.month(d))")
+            try dcExpect(Fmt.text("20–25 January") == "20–25 Jan", Fmt.text("20–25 January"))
+            try dcExpect(dcLeague("nba").awayFirst && dcLeague("mlb").awayFirst && !dcLeague("euroleague").awayFirst
+                         && !dcLeague("bbl").awayFirst && !dcLeague("prem").awayFirst, "which side is listed first")
             return Fmt.dayLong(d)
         }
         add("Logic", "Table order") {

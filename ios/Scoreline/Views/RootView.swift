@@ -114,6 +114,8 @@ struct RootView: View {
             .preferredColorScheme(.dark)
         }
         .environmentObject(store)
+        // Dates SwiftUI writes itself ("3 min ago") in the app's language too.
+        .environment(\.locale, Fmt.locale)
         .preferredColorScheme(.dark)
         .tint(.white)
     }

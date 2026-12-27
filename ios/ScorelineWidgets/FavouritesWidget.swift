@@ -50,14 +50,14 @@ struct FavouritesProvider: TimelineProvider {
         return f
     }()
 
-    private static func german(_ format: String) -> DateFormatter {
+    private static func english(_ format: String) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
+        f.locale = Locale(identifier: "en_GB")
         f.dateFormat = format
         return f
     }
-    private static let timeFormatter = german("HH:mm")
-    private static let dayTimeFormatter = german("E, d. MMM HH:mm")
+    private static let timeFormatter = english("HH:mm")
+    private static let dayTimeFormatter = english("E d MMM HH:mm")
 
     private func load() async -> FavouritesEntry {
         let favs = Array(WidgetShare.load().prefix(12))
@@ -176,10 +176,10 @@ struct FavouritesProvider: TimelineProvider {
         } else {
             status = ev.status?.type?.shortDetail ?? (shown == 1 ? "Live" : "Final")
         }
-        // Football lists the home side first, US sports the away side.
-        let soccer = path.hasPrefix("soccer")
+        // The NBA and MLB list the away side first, everyone else the home side.
+        let awayFirst = path.hasSuffix("/nba") || path.hasSuffix("/mlb")
         let myHome = me.homeAway == "home"
-        let myLeft = soccer ? myHome : !myHome
+        let myLeft = awayFirst ? !myHome : myHome
         let myScore = shown == 0 ? "" : (me.score ?? "0")
         let otherScore = shown == 0 ? "" : (other.score ?? "0")
         let myName = ClubNames.fix(name: fav.name, short: fav.name, abbr: fav.abbr).short

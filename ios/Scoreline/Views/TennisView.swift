@@ -261,8 +261,7 @@ private struct TournamentRow: View {
     }
 
     private var month: String {
-        t.start.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE")))
-            .replacingOccurrences(of: ".", with: "").uppercased()
+        Fmt.month(t.start).uppercased()
     }
 
     private var subtitle: String {

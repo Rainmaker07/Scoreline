@@ -50,6 +50,8 @@ struct League: Identifiable, Hashable {
     var isTeamSport: Bool { ![.tennis, .cycling, .motorsport].contains(family) }
     /// Knockout cups have rounds instead of a table.
     var isCup: Bool { id == "dfb" || id == "fac" }
+    /// The American order, away team first. Everyone else lists the home team first.
+    var awayFirst: Bool { id == "nba" || id == "mlb" }
     /// UEFA league-phase competitions.
     var isUEFA: Bool { espn?.hasPrefix("soccer/uefa") == true }
     var hasStatLeaders: Bool { [.espn, .bbl, .openliga, .euroleague].contains(provider) && id != "fibawc" && !isQualifying }

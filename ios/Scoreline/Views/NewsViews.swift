@@ -36,7 +36,7 @@ struct NewsCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(a.headline).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
                 if let p = a.published {
-                    Text((a.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named)))
+                    Text((a.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named).locale(Fmt.locale)))
                         .font(.caption).foregroundStyle(Theme.secondary)
                 }
             }
@@ -180,7 +180,7 @@ struct NewsRow: View {
                     if let l = League.byId(article.leagueId) { Text(l.name).fontWeight(.semibold) }
                     if !article.source.isEmpty { Text("· \(article.source) ·") }
                     if let p = article.published {
-                        Text((article.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named)))
+                        Text((article.isVideo ? "Video · " : "") + p.formatted(.relative(presentation: .named).locale(Fmt.locale)))
                     }
                 }
                 .font(.caption).foregroundStyle(Theme.secondary)

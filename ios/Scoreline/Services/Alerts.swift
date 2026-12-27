@@ -376,7 +376,7 @@ final class AlertEngine: ObservableObject {
         var a = ScoreActivityAttributes(gameId: g.id, leagueId: g.leagueId, leagueName: g.league.name,
                                         homeName: g.home.short, homeAbbr: g.home.abbr, homeColor: g.home.tintHex ?? "444444",
                                         awayName: g.away.short, awayAbbr: g.away.abbr, awayColor: g.away.tintHex ?? "444444",
-                                        start: g.date, homeFirst: g.league.family == .soccer || g.league.family == .rugby)
+                                        start: g.date, homeFirst: !g.league.awayFirst)
         // The Live Activity can't download images: small PNGs travel with it.
         a.homeLogo = await logoData(g.home.logo)
         a.awayLogo = await logoData(g.away.logo)

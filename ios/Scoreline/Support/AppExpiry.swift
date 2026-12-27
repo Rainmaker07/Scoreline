@@ -75,7 +75,7 @@ enum AppExpiry {
             guard fire > Date().addingTimeInterval(5) else { continue }
             let c = UNMutableNotificationContent()
             c.title = "Scoreline stops opening soon"
-            c.body = "Reinstall it from Xcode before \(info.date.formatted(date: .abbreviated, time: .shortened)) (\(h == 24 ? "in 24 hours" : "in \(h) hours"))."
+            c.body = "Reinstall it from Xcode before \(info.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Fmt.locale))) (\(h == 24 ? "in 24 hours" : "in \(h) hours"))."
             c.sound = .default
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
@@ -94,7 +94,7 @@ struct AppExpirySection: View {
         Section {
             if let info {
                 LabeledContent(info.estimated ? "Expires (estimated)" : "Expires") {
-                    Text(info.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(color(info.date))
+                    Text(info.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Fmt.locale))).foregroundStyle(color(info.date))
                 }
                 LabeledContent("Time left") {
                     Text(left(info.date)).foregroundStyle(color(info.date))

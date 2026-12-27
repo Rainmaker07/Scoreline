@@ -273,7 +273,7 @@ extension EuroLeague {
                     let parts = clock.split(separator: ":").compactMap { Double($0) }
                     let inPeriod = parts.count == 2 ? parts[0] * 60 + parts[1] : 0
                     let chance = BBL.winChance(margin: home - away, secondsLeft: inPeriod + Double(max(0, 4 - period)) * 600)
-                    points.append(WinPoint(id: points.count, away: (1 - chance) * 100, play: item))
+                    points.append(WinPoint(id: points.count, away: chance * 100, play: item))
                 }
             }
         }

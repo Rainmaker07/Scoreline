@@ -163,7 +163,7 @@ enum CrashLog {
     /// Plain-text report for Copy / Share.
     static func report(_ e: Entry) -> String {
         var s = "Scoreline crash report\n"
-        s += "Date: \(e.date.formatted(date: .abbreviated, time: .standard))\n"
+        s += "Date: \(e.date.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: Fmt.locale)))\n"
         s += "Version: \(e.version)\n"
         s += "Device: \(UIDevice.current.model), iOS \(UIDevice.current.systemVersion)\n"
         s += "Type: \(e.kind)\n"
@@ -213,7 +213,7 @@ struct CrashLogView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(e.kind).font(.subheadline.weight(.semibold))
-                        Text("\(e.date.formatted(date: .abbreviated, time: .shortened)) · \(e.version)")
+                        Text("\(e.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Fmt.locale))) · \(e.version)")
                             .font(.caption).foregroundStyle(Theme.secondary)
                         if let last = e.lastScreens.last {
                             Text("Last screen: \(last)").font(.caption).foregroundStyle(Theme.secondary).lineLimit(1)

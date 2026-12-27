@@ -448,7 +448,7 @@ struct ScoresCard: View {
                                                  set: { day = Calendar.current.startOfDay(for: $0); picking = false }),
                        displayedComponents: .date)
                 .datePickerStyle(.graphical)
-                .environment(\.locale, Locale(identifier: "de_DE"))
+                .environment(\.locale, Fmt.locale)
                 .padding()
                 .navigationTitle("Choose a day")
                 .navigationBarTitleDisplayMode(.inline)

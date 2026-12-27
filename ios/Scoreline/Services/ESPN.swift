@@ -59,7 +59,7 @@ struct Game: Identifiable, Hashable {
 
     /// European football lists the home side first, US sports the away side.
     var ordered: (left: Side, right: Side) {
-        league.family == .soccer ? (home, away) : (away, home)
+        league.awayFirst ? (away, home) : (home, away)
     }
 }
 
