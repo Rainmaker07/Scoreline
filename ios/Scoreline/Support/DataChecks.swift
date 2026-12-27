@@ -237,7 +237,15 @@ enum DataChecks {
             let small = event("250", .t250, -1, 3), slam = event("slam", .slam, 20, 34)
             try dcExpect(TennisHome.hero([slam, small], now: now)?.id == "250", "a running event comes first")
             try dcExpect(TennisHome.hero([event("next", .t250, 5, 9), slam], now: now)?.id == "slam", "then the next Slam")
-            return "bar and tennis hero"
+            let swiped = LeagueSwipe.siblings(of: dcLeague("epl"), visible: leagues, moved: false).map(\.id)
+            try dcExpect(swiped == ["bl1", "bl3", "dfb", "epl"], "swipe order \(swiped)")
+            return "bar, swipe and tennis hero"
+        }
+        add("Football", "Cup between rounds") {
+            let month = Calendar.current.component(.month, from: Date())
+            let status = await ESPN.status(dcLeague("dfb"))
+            try dcExpect(month == 6 || month == 7 || status != "Off Season", "DFB-Pokal shown as \(status ?? "nothing")")
+            return status ?? "no status"
         }
         add("Logic", "Names") {
             let koeln = ClubNames.fix(name: "FC Cologne", short: "Cologne", abbr: "COL")

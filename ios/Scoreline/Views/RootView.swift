@@ -13,6 +13,9 @@ struct RootView: View {
     @State private var mainTab = 0
     @State private var onboarding = false
     @State private var shotAlerts: ShotAlerts?
+    /// How far a league page is being swiped, and where a new one slides in from.
+    @State private var swipe: CGFloat = 0
+    @State private var slideIn: CGFloat = 0
 
     private var league: League? { League.byId(selected) }
 
@@ -48,6 +51,9 @@ struct RootView: View {
             NewsTab()
                 .tabItem { Label("News", systemImage: "newspaper.fill") }
                 .tag(1)
+            SettingsTab()
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                .tag(2)
         }
         .environment(\.pageColor, league?.color ?? "1c2a4a")
         // Live Activity tap: scoreline://game/<league>/<game id>
@@ -62,10 +68,10 @@ struct RootView: View {
         .onChange(of: openGame?.id) { _, id in if let id, let g = openGame { CrashLog.crumb("Game sheet \(g.leagueId)/\(id)") } }
         .onChange(of: menuOpen) { _, open in CrashLog.crumb(open ? "League menu opened" : "League menu closed") }
         .alert("Scoreline crashed last time", isPresented: $showCrashBanner) {
-            Button("View report") { sheet = .settings; CrashLog.markSeen() }
+            Button("View report") { mainTab = 2; CrashLog.markSeen() }
             Button("Later", role: .cancel) { CrashLog.markSeen() }
         } message: {
-            Text("A crash report was saved. You can copy or share it from Settings → Crash Log.")
+            Text("A crash report was saved. You can copy or share it from Settings → About → Crash Log.")
         }
         .task {
             if CrashLog.hasUnseen { showCrashBanner = true }
@@ -77,7 +83,7 @@ struct RootView: View {
             let d = UserDefaults.standard
             if d.bool(forKey: "runDataChecks") { await DataChecks.runForCI(); return }
             if d.bool(forKey: "shotMenu") { menuOpen = true }
-            if d.bool(forKey: "shotSettings") { sheet = .settings }
+            if d.string(forKey: "shotSettings") != nil { mainTab = 2 }
             if d.string(forKey: "shotSearch") != nil { sheet = .search }
             if let what = d.string(forKey: "shotAlerts") { shotAlerts = ShotAlerts.make(what, store: store) }
             if let spec = d.string(forKey: "shotRoute"), let route = await ScreenshotMode.route(spec) { path.append(route) }
@@ -106,8 +112,6 @@ struct RootView: View {
                     }
                 case .edit:
                     EditLeaguesView()
-                case .settings:
-                    SettingsView()
                 }
             }
             .environmentObject(store)
@@ -129,7 +133,7 @@ struct RootView: View {
                         topBar
                         if switcher == "bar" { LeagueStrip(selected: $selected) }
                         OfflineBanner()
-                        content
+                        swipeableContent
                         UpdatedLine()
                     }
                     .padding(.horizontal, 16)
@@ -169,6 +173,55 @@ struct RootView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
+    }
+
+    /// The leagues of the selected league's sport (empty on Home and where there is only one).
+    private var siblings: [League] {
+        guard let league else { return [] }
+        let all = LeagueSwipe.siblings(of: league, visible: store.visibleLeagues,
+                                       moved: UserDefaults.standard.bool(forKey: "leagueOrderMoved"))
+        return all.count > 1 && all.contains(league) ? all : []
+    }
+
+    /// The league a swipe in this direction leads to.
+    private func neighbour(_ distance: CGFloat) -> League? {
+        let list = siblings
+        guard distance != 0, let league, let i = list.firstIndex(of: league) else { return nil }
+        let next = distance < 0 ? i + 1 : i - 1
+        return list.indices.contains(next) ? list[next] : nil
+    }
+
+    private var swipeableContent: some View {
+        let list = siblings
+        return VStack(alignment: .leading, spacing: 10) {
+            if let league, let i = list.firstIndex(of: league) { LeagueDots(count: list.count, index: i) }
+            VStack(alignment: .leading, spacing: 16) { content }
+                // At the first and last league the page only gives a little.
+                .offset(x: (neighbour(swipe) == nil ? swipe * 0.2 : swipe) + slideIn)
+                .overlay(alignment: swipe < 0 ? .topTrailing : .topLeading) {
+                    if let next = neighbour(swipe) {
+                        SwipeHint(league: next)
+                            .offset(x: (swipe < 0 ? 1 : -1) * max(0, 150 - abs(swipe)), y: 60)
+                            .opacity(min(1, abs(swipe) / 90))
+                    }
+                }
+        }
+        .background(HorizontalPan(enabled: !list.isEmpty && !menuOpen,
+                                  changed: { swipe = $0 },
+                                  ended: { distance, speed in finishSwipe(distance, speed: speed) }))
+    }
+
+    private func finishSwipe(_ distance: CGFloat, speed: CGFloat) {
+        let far = abs(distance) > 90 || (abs(distance) > 30 && abs(speed) > 500 && speed * distance > 0)
+        guard far, let next = neighbour(distance) else {
+            withAnimation(.snappy) { swipe = 0 }
+            return
+        }
+        swipe = 0
+        slideIn = distance < 0 ? 140 : -140
+        selected = next.id
+        UISelectionFeedbackGenerator().selectionChanged()
+        withAnimation(.snappy) { slideIn = 0 }
     }
 
     private var topBar: some View {
@@ -225,7 +278,6 @@ struct RootView: View {
             Button { sheet = .search } label: { Label("Search", systemImage: "magnifyingglass") }
             Button { path.append(Route.favorites) } label: { Label("My Teams", systemImage: "star") }
             Button { sheet = .edit } label: { Label("Edit Leagues", systemImage: "slider.horizontal.3") }
-            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape") }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
@@ -233,7 +285,7 @@ struct RootView: View {
                 .background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
         }
-        .accessibilityLabel("Search, leagues and settings")
+        .accessibilityLabel("Search and leagues")
     }
 
     @ViewBuilder private var content: some View {
@@ -310,7 +362,7 @@ struct LeagueIcon: View {
 }
 
 enum MenuSheet: String, Identifiable {
-    case search, edit, settings
+    case search, edit
     var id: String { rawValue }
 }
 
@@ -326,9 +378,6 @@ struct LeagueMenu: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Spacer()
-                Button { onSheet(.settings) } label: { Image(systemName: "gearshape").font(.body) }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 14)
                 Button("Edit") { onSheet(.edit) }
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.plain)
@@ -574,7 +623,7 @@ struct EditLeaguesView: View {
     }
 }
 
-/// Alternate app icons (Settings → App Icon).
+/// Alternate app icons (Settings → Appearance).
 struct AppIconPicker: View {
     @State private var current = UIApplication.shared.alternateIconName
     private let icons: [(name: String?, title: String, preview: String)] = [
@@ -601,106 +650,6 @@ struct AppIconPicker: View {
                     }
                 }
             }
-        }
-    }
-}
-
-struct SettingsView: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var customPhotos = CustomPhotos.shared
-    @State private var cleared = false
-    @AppStorage("spanishSurnames") private var spanishSurnames = true
-    @AppStorage("compactRows") private var compactRows = false
-    @AppStorage("hideSeasonal") private var hideSeasonal = true
-    @AppStorage("whatIfEnabled") private var whatIfEnabled = false
-    @AppStorage("leagueSwitcher") private var switcher = "menu"
-    @AppStorage(Spoilers.key) private var hideScores = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                NotificationSettingsSection()
-                Section {
-                    Picker("League switcher", selection: $switcher) {
-                        Text("Menu").tag("menu")
-                        Text("Icon bar").tag("bar")
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("League switcher")
-                } footer: {
-                    Text("Menu: the button at the top right. Icon bar: every league in a row, grouped by sport and country.")
-                }
-                Section {
-                    Toggle("Hide scores until tapped", isOn: $hideScores).tint(.green)
-                        .onChange(of: hideScores) { _, _ in Task { await AlertEngine.shared.refresh() } }
-                    Toggle("Compact match list", isOn: $compactRows).tint(.green)
-                    Toggle("Hide tournaments between editions", isOn: $hideSeasonal).tint(.green)
-                    Toggle("“What if” calculator", isOn: $whatIfEnabled).tint(.green)
-                } header: {
-                    Text("Scores")
-                } footer: {
-                    Text("Hiding scores also takes them out of notifications and stops Live Activities; widgets and the watch still show them. Compact shows about twice as many matches. World Cup, EURO and the other tournaments come back 45 days before they start. “What if” adds a wand to football league tables: pick results and see the table they would give.")
-                }
-                Section {
-                    Toggle("Keep Spanish double surnames", isOn: $spanishSurnames).tint(.green)
-                } header: {
-                    Text("Player names")
-                } footer: {
-                    Text("Match events show an initial and the surname. With this on, names with two common Spanish surnames keep both (\"P. González López\"). Off: surname only (\"P. López\").")
-                }
-                AppIconPicker()
-                APIFootballSettings()
-                AppExpirySection()
-                Section {
-                    NavigationLink {
-                        CustomPhotosList()
-                    } label: {
-                        LabeledContent("Custom photos", value: customPhotos.entries.isEmpty ? "None" : "\(customPhotos.entries.count)")
-                    }
-                } footer: {
-                    Text("Your own photos for tennis players, riders and cycling teams, stored on this iPhone.")
-                }
-                Section("Diagnostics") {
-                    NavigationLink {
-                        CrashLogView()
-                    } label: {
-                        let crashes = CrashLog.entries().count
-                        LabeledContent("Crash Log", value: crashes == 0 ? "No crashes" : String(crashes))
-                    }
-                }
-                Section("Data") {
-                    Button(cleared ? "Cache cleared" : "Clear cached data") {
-                        Task {
-                            await HTTP.shared.clearAll()
-                            ImageStore.shared.clear()
-                            LoaderMemory.clear()
-                            WikiLogo.forgetSaved()
-                            URLCache.shared.removeAllCachedResponses()
-                            cleared = true
-                        }
-                    }
-                    .disabled(cleared)
-                    NavigationLink("Check data sources") { DataChecksView() }
-                }
-                Section("Sources") {
-                    Text("Scores, standings and stats: ESPN")
-                    Text("Advanced football stats: API-Football (your key)")
-                    Text("3. Liga: OpenLigaDB · Formula 1: Jolpica")
-                    Text("easyCredit BBL: easycredit-bbl.de")
-                    Text("Grand Tours and logos: Wikipedia (CC BY-SA)")
-                }
-                .font(.footnote)
-                .foregroundStyle(Theme.secondary)
-                Section("About") {
-                    LabeledContent("Version", value: AppVersion.display)
-                }
-            }
-            // The league menu and Home follow the switch at once.
-            .onChange(of: hideSeasonal) { _, _ in AppStore.shared.objectWillChange.send() }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

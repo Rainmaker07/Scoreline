@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.5.1, build 68)
+## Where things stand (version 2.6, build 69)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -140,6 +140,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.5 verified in CI (build OK, 125/125, screenshots look right) and uploaded to TestFlight. Open: the 2027 Laver Cup and Davis Cup rows show a guessed day number.
 
 2.5.1: the user chose English dates (`Fmt` is en_GB, 24-hour; pass `Fmt.locale` to any `.formatted` date). Home team left except NBA and MLB (`League.awayFirst`; also in the widget and Worker).
+
+2.6: Settings is the third tab (`Views/SettingsViews.swift`, six topics; screenshots `-shotSettings <topic>`). Swipe between leagues of a sport (`Views/LeagueSwipe.swift`, a UIKit pan that skips sideways scrollers). ESPN cups and Europe send a "list" calendar (rounds, no days): `ESPN.nextListed` asks month by month (`?dates=yyyyMM` works; day ranges do not). Swipe feel and tap cancelling need a device.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

@@ -11,7 +11,7 @@ import Foundation
 ///   `next:<league>` (next match that hasn't started)
 /// - `-shotCalendar YES`, `-shotWhatIf YES|table`, `-shotSearch <text>`, `-shotAlerts f1|cycling|tennis`,
 ///   `-hideScores YES`
-/// - `-shotGameTab Lineups`, `-shotTennisTab 1`, `-shotMenu YES`, `-shotSettings YES`
+/// - `-shotGameTab Lineups`, `-shotTennisTab 1`, `-shotMenu YES`, `-shotSettings YES|<topic>`
 /// - `-runDataChecks YES`: run DataChecks, write Documents/data-checks.json, quit.
 enum ScreenshotMode {
     static func route(_ spec: String) async -> Route? {

@@ -99,11 +99,25 @@ extension ESPN {
               let d = try? await HTTP.shared.json(url, maxAge: 3600) else { return nil }
         let listed = events(d, league).compactMap { ESPNDate.parse($0["date"].string) }.filter { $0 >= from }
         if let next = listed.min() { return next }
+        if d["leagues"][0]["calendarType"].str == "list" { return await nextListed(league, from: from) }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         let days = d["leagues"][0]["calendar"].array.compactMap { $0.string.flatMap { f.date(from: String($0.prefix(10))) } }
         return days.filter { $0 >= from }.min()
+    }
+
+    /// Cups and Europe list their rounds instead of match days: look month by month (ESPN takes a month).
+    private static func nextListed(_ league: League, from: Date) async -> Date? {
+        guard let path = league.espn else { return nil }
+        for ahead in 0...4 {
+            guard let month = Calendar.current.date(byAdding: .month, value: ahead, to: from),
+                  let url = URL(string: "\(site)/\(path)/scoreboard?dates=\(ESPNDate.ymd(month).prefix(6))"),
+                  let d = try? await HTTP.shared.json(url, maxAge: 3600) else { continue }
+            let dates = events(d, league).compactMap { ESPNDate.parse($0["date"].string) }.filter { $0 >= from }
+            if let next = dates.min() { return next }
+        }
+        return nil
     }
 
     /// "Off Season", "Live", "Regular Season" … for the league menu.
@@ -119,6 +133,16 @@ extension ESPN {
             return "Next: \(Fmt.day(next))"
         }
         if !events.isEmpty, dates.contains(where: { Calendar.current.isDateInToday($0) }) { return "Today · Final" }
+        if d["leagues"][0]["calendarType"].str == "list" {
+            // The season runs on between rounds, however long the last match is ago.
+            if let end = ESPNDate.parse(d["leagues"][0]["season"]["endDate"].string), end < Date() { return "Off Season" }
+            if let next = await nextListed(league, from: Date()) { return "Next: \(Fmt.day(next))" }
+            switch Calendar.current.component(.month, from: Date()) {
+            case 12, 1, 2: return "Winter break"
+            case 6, 7: return "Off Season"
+            default: return nil
+            }
+        }
         // ESPN's calendar lists every match day ("2026-11-28T07:00Z" = that US day).
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

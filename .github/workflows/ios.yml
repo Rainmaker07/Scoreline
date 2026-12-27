@@ -212,6 +212,11 @@ jobs:
           shot 36c-what-if-wand     14 -selectedLeague bl1 -whatIfEnabled YES
           shot 41-icon-bar          12 -selectedLeague epl -leagueSwitcher bar
           shot 41b-icon-bar-home    14 -selectedLeague home -leagueSwitcher bar
+          shot 27b-appearance       8  -selectedLeague home -shotSettings appearance
+          shot 27c-alert-settings   8  -selectedLeague home -shotSettings alerts
+          shot 27d-about            8  -selectedLeague home -shotSettings about
+          shot 42-cup-between       20 -selectedLeague dfb
+          shot 42b-cup-menu         20 -selectedLeague dfb -shotMenu YES
           # These follow something, so they come last.
           shot 40-alerts-f1         8  -selectedLeague home -shotAlerts f1
           shot 40b-alerts-tennis    8  -selectedLeague home -shotAlerts tennis
