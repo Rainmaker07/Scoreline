@@ -137,6 +137,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 
 2.5: `HTTP` allows 6 downloads per server at once (ESPN answered 503/403 to the phone; cause not proven) and reports saved copies used after a failure (`HTTP.StaleNote`, `Loader(showsAge:)`). Don't load anything for removed leagues (`League.removed`). "What if" is off by default (`whatIfEnabled`). `leagueSwitcher` = "menu" (default) or "bar" (`LeagueBar` order; dragging in Edit Leagues counts within a group). Tennis page: hero card, timeline, one filter (`TennisHome.hero`).
 
+2.5 verified in CI (build OK, 125/125, screenshots look right) and uploaded to TestFlight. Open: the 2027 Laver Cup and Davis Cup rows show a guessed day number.
+
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).
 - Some CI runs get no macOS runner and are cancelled after 15 min: re-run failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`).
