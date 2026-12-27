@@ -131,6 +131,8 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 
 2.4 CI: compiled first try, 124/124, uploaded to TestFlight. 2.4.1/2.4.2: green switches (the root `.tint(.white)` made "on" switches white on white; a root `toggleStyle` does not reach the sheets, so each `Toggle` needs `.tint(.green)`), `#mark` on an image URL keeps the leftmost square, EuroLeague logo from Commons, no "What if" for cups or national-team tournaments.
 
+2.4.2 verified in CI (124/124, screenshots show green switches and the EuroLeague symbol) and uploaded to TestFlight.
+
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).
 - Some CI runs get no macOS runner and are cancelled after 15 min: re-run failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`).
