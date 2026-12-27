@@ -191,18 +191,34 @@ struct RootView: View {
         return list.indices.contains(next) ? list[next] : nil
     }
 
+    private var pageShift: CGFloat {
+        let drag: CGFloat = neighbour(swipe) == nil ? swipe * 0.2 : swipe
+        return drag + slideIn
+    }
+
+    /// The hint comes in from the edge the next league is on.
+    private var hintShift: CGFloat {
+        let hidden: CGFloat = max(0, 150 - abs(swipe))
+        return swipe < 0 ? hidden : -hidden
+    }
+
+    private var hintOpacity: Double {
+        let part: CGFloat = abs(swipe) / 90
+        return Double(min(part, 1))
+    }
+
     private var swipeableContent: some View {
         let list = siblings
         return VStack(alignment: .leading, spacing: 10) {
             if let league, let i = list.firstIndex(of: league) { LeagueDots(count: list.count, index: i) }
             VStack(alignment: .leading, spacing: 16) { content }
                 // At the first and last league the page only gives a little.
-                .offset(x: (neighbour(swipe) == nil ? swipe * 0.2 : swipe) + slideIn)
+                .offset(x: pageShift)
                 .overlay(alignment: swipe < 0 ? .topTrailing : .topLeading) {
                     if let next = neighbour(swipe) {
                         SwipeHint(league: next)
-                            .offset(x: (swipe < 0 ? 1 : -1) * max(0, 150 - abs(swipe)), y: 60)
-                            .opacity(min(1, abs(swipe) / 90))
+                            .offset(x: hintShift, y: 60)
+                            .opacity(hintOpacity)
                     }
                 }
         }
