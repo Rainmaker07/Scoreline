@@ -100,7 +100,7 @@ No nested `func` capturing a TaskGroup; no tuples in `Hashable` structs; no `fun
 ViewBuilder; no duplicate dictionary-literal keys; explicit closure params when nesting `$0`;
 `URL` can't be made `Identifiable` (wrap it, see `WebLink`); the Edit tool needs a prior Read.
 
-## Where things stand (version 2.6, build 69)
+## Where things stand (version 2.7, build 70)
 
 Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, bottom `TabView` in
 `RootView`), bracket fixes. 1.9: Formula 1 (`F1.swift`, Jolpica API, `F1View.swift`), darts
@@ -142,6 +142,7 @@ Shipped: 1.0 through 1.9 (see README history). 1.8.1: News tab (`NewsTab`, botto
 2.5.1: the user chose English dates (`Fmt` is en_GB, 24-hour; pass `Fmt.locale` to any `.formatted` date). Home team left except NBA and MLB (`League.awayFirst`; also in the widget and Worker).
 
 2.6: Settings is the third tab (`Views/SettingsViews.swift`, six topics; screenshots `-shotSettings <topic>`). Swipe between leagues of a sport (`Views/LeagueSwipe.swift`, a UIKit pan that skips sideways scrollers). ESPN cups and Europe send a "list" calendar (rounds, no days): `ESPN.nextListed` asks month by month (`?dates=yyyyMM` works; day ranges do not). Swipe feel and tap cancelling need a device.
+2.7: Basketball Champions League (`Services/BCL.swift`, provider `.apisports`, `League.hasTeamPages` false: no team pages, stars, alerts, watch or push). API-Basketball v1 league 202 with the user's API-Sports key; the free plan only serves yesterday to tomorrow (UTC) and no current season by `season=`. Tables are parsed from the Wikipedia season article (`WikiHTML.chunks(deep:)`). Cloud sessions: the "Scoreline" environment holds an API-Basketball network secret for `v1.basketball.api-sports.io` (header added by the proxy); CI has no key. A real BCL game has not been seen yet.
 
 Known issues:
 - Cycling logos: Jayco, Astana and Arkéa have no logo file anywhere on Wikipedia/Commons/Wikidata (Arkéa's is the old Arkéa–Samsic logo); only custom photos can fix those. Picnic's logo is in its men's team article (fixed in 1.9.5, unverified).

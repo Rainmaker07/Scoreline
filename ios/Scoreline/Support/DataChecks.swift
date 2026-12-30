@@ -241,6 +241,27 @@ enum DataChecks {
             try dcExpect(swiped == ["bl1", "bl3", "dfb", "epl"], "swipe order \(swiped)")
             return "bar, swipe and tennis hero"
         }
+        add("Basketball", "Champions League scores") {
+            let sample = #"[{"id":7,"timestamp":1798200000,"stage":null,"week":null,"venue":null,"status":{"short":"Q3","timer":"4"},"league":{"id":202},"teams":{"home":{"id":1,"name":"Unicaja","logo":null},"away":{"id":2,"name":"AEK","logo":null}},"scores":{"home":{"quarter_1":20,"quarter_2":18,"quarter_3":9,"quarter_4":null,"over_time":null,"total":47},"away":{"quarter_1":15,"quarter_2":22,"quarter_3":5,"quarter_4":null,"over_time":null,"total":42}}},{"id":8,"timestamp":1798200000,"league":{"id":12}}]"#
+            let games = BCL.parse(try J(data: Data(sample.utf8)))
+            try dcExpect(games.count == 1, "\(games.count) games from the sample")
+            let g = games[0]
+            try dcExpect(g.state == .live && g.statusText == "Q3 · 4'" && g.home.score == "47" && g.away.linescores.count == 3,
+                         "parsed \(g.statusText) \(g.home.score ?? "?")")
+            guard BCL.key != nil else { return "sample parsed (no API key here)" }
+            let real = try await BCL.games()
+            return "sample parsed · \(real.count) games from yesterday to tomorrow"
+        }
+        add("Basketball", "Champions League tables") {
+            // Last season is finished, so its tables must be there.
+            let html = try await WikiEvents.page("2025–26 Basketball Champions League", finished: true)
+            let last = BCL.groups(in: html)
+            try dcExpect(last.count >= 8, "\(last.count) groups last season")
+            try dcExpect(last.allSatisfy { g in g.rows.count >= 3 }, "a short group")
+            let now = (try? await BCL.standings()) ?? []
+            let first = now.first.map { g in "\(g.name): " + g.rows.map(\.name).joined(separator: ", ") } ?? "none yet"
+            return "last season \(last.count) groups · this season \(now.count) · \(first)"
+        }
         add("Football", "Cup between rounds") {
             let month = Calendar.current.component(.month, from: Date())
             let status = await ESPN.status(dcLeague("dfb"))

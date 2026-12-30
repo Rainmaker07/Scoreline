@@ -256,7 +256,7 @@ struct RootView: View {
                     .minimumScaleFactor(0.6)
             }
             Spacer(minLength: 8)
-            if let league, league.isTeamSport || league.id == "f1" || league.id == "cycling" {
+            if let league, league.hasTeamPages, league.isTeamSport || league.id == "f1" || league.id == "cycling" {
                 AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
             }
             if switcher == "bar" { moreButton } else { switchButton }
@@ -670,7 +670,7 @@ struct AppIconPicker: View {
     }
 }
 
-/// API-Football key and today's remaining requests.
+/// The API-Sports key (API-Football and API-Basketball) and today's remaining football requests.
 struct APIFootballSettings: View {
     @State private var key = UserDefaults.standard.string(forKey: "apiFootballKey") ?? ""
     @State private var quota: String?
@@ -682,12 +682,12 @@ struct APIFootballSettings: View {
                 .autocorrectionDisabled()
                 .onSubmit { save() }
             if APIFootball.hasKey {
-                LabeledContent("Today", value: quota ?? "…")
+                LabeledContent("Football today", value: quota ?? "…")
             }
         } header: {
-            Text("API-Football")
+            Text("API-Sports key")
         } footer: {
-            Text("xG, player ratings, momentum and head-to-head for football. Free key at dashboard.api-football.com (100 requests a day). Without a key these cards are hidden. A key in Local.xcconfig works too.")
+            Text("One key for both: xG, ratings, momentum and head-to-head on football matches, and Basketball Champions League scores. Free at dashboard.api-football.com (100 requests a day for each). A key in Local.xcconfig works too.")
         }
         .task(id: key) {
             try? await Task.sleep(nanoseconds: 600_000_000)

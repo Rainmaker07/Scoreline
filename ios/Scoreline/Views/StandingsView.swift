@@ -138,7 +138,7 @@ private func zones(_ league: League, group: StandingGroup, rows: [StandingRow], 
         }
     default:
         if league.source.wholeSchedule {
-            if league.id == "eurocup" { return Array(repeating: nil, count: n) }
+            if league.id == "eurocup" || league.id == "bcl" { return Array(repeating: nil, count: n) }
             let relegation = league.id == "bbl"
             return byIndex { i in
                 i < 6 ? playoffs : i < 10 ? playIn : relegation && i >= n - 2 ? Zone(label: "Relegation", color: Color(hex: "ff453a")) : nil
@@ -506,7 +506,7 @@ struct StandingsTable: View {
                         }
                         .font(.footnote)
                     }
-                    NavigationLink(value: Route.team(leagueId: league.id, teamId: r.id)) {
+                    if league.hasTeamPages { NavigationLink(value: Route.team(leagueId: league.id, teamId: r.id)) {
                         HStack {
                             Text("Team page").font(.footnote.weight(.semibold))
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
@@ -515,6 +515,7 @@ struct StandingsTable: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 2)
+                    }
                 }
                 .padding(.leading, 28)
                 .padding(.bottom, 10)
@@ -524,11 +525,11 @@ struct StandingsTable: View {
         .background(favorite ? Color.yellow.opacity(0.10) : .clear)
         .contextMenu {
             let fav = Favorite(leagueId: league.id, entityId: r.id, name: r.name, abbr: r.abbr, logo: r.logo)
-            Button {
+            if league.hasTeamPages { Button {
                 store.toggle(fav)
             } label: {
                 Label(favorite ? "Remove from My Teams" : "Add to My Teams", systemImage: favorite ? "star.slash" : "star")
-            }
+            } }
         }
     }
 }

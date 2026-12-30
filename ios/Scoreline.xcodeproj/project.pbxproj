@@ -98,6 +98,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Services/BBL.swift,
+				Services/BCL.swift,
 				Services/ESPN.swift,
 				Services/EuroLeague.swift,
 				Services/Favorite.swift,
@@ -123,6 +124,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Services/BBL.swift,
+				Services/BCL.swift,
 				Services/ESPN.swift,
 				Services/EuroLeague.swift,
 				Services/Favorite.swift,

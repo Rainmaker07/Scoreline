@@ -312,7 +312,7 @@ private struct BBLGameDetailContent: View {
         VStack(spacing: 14) {
             GameHero(game: g, left: left, right: right, note: g.note, embedded: embedded, dismiss: dismiss)
             Group {
-                if g.state != .pre {
+                if g.state != .pre && !detail.box.isEmpty {
                     DetailTabs(tabs: detail.plays.isEmpty ? [.summary, .box, .stats] : [.summary, .plays, .box, .stats], selection: $tab)
                 }
                 if tab == .plays {
@@ -325,7 +325,7 @@ private struct BBLGameDetailContent: View {
                 if tab == .stats, let lm = detail.teamStats[left.id], let rm = detail.teamStats[right.id] {
                     TeamStatsBars(league: league, left: left, right: right, lm: lm, rm: rm)
                 }
-                if tab == .summary {
+                if tab == .summary && !detail.box.isEmpty {
                     BBLLeadersCard(detail: detail, left: left, right: right)
                 }
                 if tab == .box { ForEach([left, right], id: \.id) { side in

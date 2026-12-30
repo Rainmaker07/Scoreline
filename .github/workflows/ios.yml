@@ -216,6 +216,7 @@ jobs:
           shot 27c-alert-settings   8  -selectedLeague home -shotSettings alerts
           shot 27d-about            8  -selectedLeague home -shotSettings about
           shot 42-cup-between       20 -selectedLeague dfb
+          shot 43-bcl               25 -selectedLeague bcl
           shot 42b-cup-menu         20 -selectedLeague dfb -shotMenu YES
           # These follow something, so they come last.
           shot 40-alerts-f1         8  -selectedLeague home -shotAlerts f1

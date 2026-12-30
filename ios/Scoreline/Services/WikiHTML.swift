@@ -48,6 +48,7 @@ enum WikiHTML {
     private static let reColspan = regex(#"colspan="?(\d+)"#)
     private static let reRowspan = regex(#"rowspan="?(\d+)"#)
     private static let reHeading = regex(#"<h([23])\b(?:[^>"']|"[^"]*"|'[^']*')*>(.*?)</h[23]>"#)
+    private static let reDeepHeading = regex(#"<h([234])\b(?:[^>"']|"[^"]*"|'[^']*')*>(.*?)</h[234]>"#)
     private static let reParagraph = regex(#"<p\b(?:[^>"']|"[^"]*"|'[^']*')*>(.*?)</p>"#)
 
     private static func replace(_ re: NSRegularExpression, in s: String, with t: String) -> String {
@@ -189,8 +190,9 @@ enum WikiHTML {
     }
 
     /// Splits a page at h2/h3 headings: (title, html of that section).
-    static func chunks(in html: String) -> [(title: String, html: String)] {
-        let heads = matches(reHeading, in: html)
+    /// `deep` also splits at the fourth heading level.
+    static func chunks(in html: String, deep: Bool = false) -> [(title: String, html: String)] {
+        let heads = matches(deep ? reDeepHeading : reHeading, in: html)
         var out: [(String, String)] = []
         for (i, h) in heads.enumerated() {
             guard let hr = Range(h.range, in: html) else { continue }

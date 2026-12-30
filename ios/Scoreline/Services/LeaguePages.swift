@@ -7,7 +7,7 @@ extension League {
         switch provider {
         case .espn: return await ESPN.status(self)
         case .openliga: return await OpenLiga.status(self)
-        case .bbl, .euroleague:
+        case .bbl, .euroleague, .apisports:
             guard let games = try? await source.schedule(self) else { return nil }
             let live = games.filter { $0.state == .live }.count
             if live > 0 { return "\(live) live" }
@@ -64,6 +64,11 @@ extension League {
     /// Match page of the sources with box scores of this shape.
     func boxDetail(_ id: String) async throws -> BBL.GameDetail {
         if provider == .euroleague { return try await EuroLeague.gameDetail(self, id: id) }
+        if provider == .apisports {
+            // No box scores on this source: the header and the quarters are the match page.
+            guard let game = try await BCL.games().first(where: { $0.id == id }) else { throw FetchError.parse("Match not available") }
+            return BBL.GameDetail(game: game, teamStats: [:], box: [:], coaches: [:], info: [])
+        }
         return try await BBL.gameDetail(id)
     }
 }

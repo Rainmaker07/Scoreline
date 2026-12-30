@@ -33,7 +33,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
             // The time makes every context a new one, so a freshly installed watch app gets it too.
             try? session.updateApplicationContext([
                 "favorites": data,
-                "leagues": store.visibleLeagues.filter(\.isTeamSport).map(\.id),
+                "leagues": store.visibleLeagues.filter { $0.isTeamSport && $0.hasTeamPages }.map(\.id),
                 "competitions": Array(store.followedCompetitions.subtracting(store.hiddenLeagues)),
                 "removed": Array(store.hiddenLeagues),
                 "sent": Date(),

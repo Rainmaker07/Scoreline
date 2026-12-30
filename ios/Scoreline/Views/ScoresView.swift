@@ -15,7 +15,7 @@ struct LeagueScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
-            if league.isTeamSport {
+            if league.isTeamSport && league.hasTeamPages {
                 ToolbarItem(placement: .topBarTrailing) {
                     AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
                 }
@@ -49,6 +49,7 @@ struct LeaguePage: View {
     var body: some View {
         let firstTitle = league.isCup ? "Rounds" : league.isUEFA && league.id != "euro" ? "League Phase" : "Standings"
         VStack(alignment: .leading, spacing: 18) {
+            if league.id == "bcl" { BCLNote() }
             ScoresCard(league: league, refresh: refresh, openGame: $openGame)
             if !league.hasStandings {
                 // Friendlies: scores only.
@@ -84,6 +85,22 @@ struct LeaguePage: View {
             bracketOn = on
             if !on && tab == 2 { tab = 0 }
         }
+    }
+}
+
+/// What the Champions League page can show, and the key it needs.
+private struct BCLNote: View {
+    @AppStorage("apiFootballKey") private var typed = ""
+
+    var body: some View {
+        // `typed` redraws the card when a key is entered in Settings.
+        Text(typed.isEmpty && BCL.key == nil
+             ? "Add your free API-Sports key under Settings → Data to see scores."
+             : "Scores from yesterday to tomorrow. Tables from Wikipedia.")
+            .font(.footnote)
+            .foregroundStyle(Theme.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
     }
 }
 
