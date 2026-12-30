@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.7 (build 70)**. The installed version is shown under Settings → About.
+**Version 2.7.1 (build 71)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -116,6 +116,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.5.1 (68) | Dates in English (still day first, 24-hour). The home team is on the left everywhere except the NBA and MLB. |
 | 2.6 (69) | Settings is a tab with six topics. Swipe sideways to move between leagues of the same sport. Cups no longer show “Off Season” between rounds. |
 | 2.7 (70) | Basketball Champions League: scores from yesterday to tomorrow with your free API-Sports key (the same as API-Football), group tables from Wikipedia. |
+| 2.7.1 (71) | Long league titles and Champions League club names are shown in full; the empty streak column is gone there. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |

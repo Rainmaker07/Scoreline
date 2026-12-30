@@ -26,6 +26,11 @@ private func columns(_ league: League) -> [Col] {
                 Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "gamesBehind", label: "GB", width: 32),
                 Col(key: "Last Ten Games", label: "L10", width: 34), Col(key: "streak", label: "STRK", width: 36)]
     default:
+        if league.id == "bcl" {
+            // Wikipedia's tables have no streak, and the club names are long.
+            return [Col(key: "wins", label: "W", width: 24), Col(key: "losses", label: "L", width: 24),
+                    Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "differential", label: "+/-", width: 40)]
+        }
         if league.source.wholeSchedule {
             // Five columns so names like "Braunschweig" fit; L10 is in the expanded row.
             return [Col(key: "wins", label: "W", width: 24), Col(key: "losses", label: "L", width: 24),
@@ -454,7 +459,13 @@ struct StandingsTable: View {
                                 ViewThatFits(in: .horizontal) {
                                     Text(name).lineLimit(1)
                                     Text(name).lineLimit(1).font(.scaled(size: 12.5, weight: .semibold))
-                                    Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
+                                    if league.id == "bcl" {
+                                        // In full, on two lines.
+                                        Text(name).lineLimit(2).font(.scaled(size: 12.5, weight: .semibold))
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    } else {
+                                        Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
+                                    }
                                 }
                                 .font(.scaled(size: 14, weight: .semibold))
                                 if !hasLine { movement(live?.movement) }

@@ -245,10 +245,13 @@ struct RootView: View {
             if let league {
                 // League pages: the league is the title; the switcher shows just its icon.
                 LeagueIcon(league: league, size: 32)
-                Text(league.name)
-                    .font(.scaled(size: 28, weight: .heavy))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
+                // Never cut off: smaller first, then two lines ("Basketball Champions League").
+                ViewThatFits(in: .horizontal) {
+                    Text(league.name).font(.scaled(size: 28, weight: .heavy)).lineLimit(1)
+                    Text(league.name).font(.scaled(size: 22, weight: .heavy)).lineLimit(1)
+                    Text(league.name).font(.scaled(size: 21, weight: .heavy)).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 Text("Scoreline")
                     .font(.scaled(size: 34, weight: .heavy))
