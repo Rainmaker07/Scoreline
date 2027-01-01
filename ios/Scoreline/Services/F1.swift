@@ -360,25 +360,27 @@ enum F1 {
     }
 
     static func driverProfile(_ ref: DriverRef) async throws -> DriverProfile {
-        async let history = recentSeasons(driver: ref.id)
-        async let about = Wiki.summary(ref.wiki)
         let table = (try? await driverStandings()) ?? []
         let standing = table.first { $0.id == ref.id }
         // The results of the same season as the standings.
         let season = table.first?.season ?? "current"
-        async let results = get("\(season)/drivers/\(ref.id)/results.json?limit=100", maxAge: 1800)
+        async let results = getRetrying("\(season)/drivers/\(ref.id)/results.json?limit=100", maxAge: 1800)
+        // Started after the results: Jolpica limits the request rate.
+        async let history = recentSeasons(driver: ref.id)
+        async let about = Wiki.summary(ref.wiki)
         let lines = ((try? await results).map(raceLines)) ?? []
         let seasons = await history
         return DriverProfile(standing: standing, results: lines, seasons: seasons, about: (await about)?.extract)
     }
 
     static func teamProfile(_ ref: TeamRef) async throws -> TeamProfile {
-        async let history = recentSeasons(team: ref.id)
-        async let about = Wiki.summary(ref.wiki)
         let table = (try? await constructorStandings()) ?? []
         let standing = table.first { $0.id == ref.id }
         let season = table.first?.season ?? "current"
-        async let results = get("\(season)/constructors/\(ref.id)/results.json?limit=100", maxAge: 1800)
+        async let results = getRetrying("\(season)/constructors/\(ref.id)/results.json?limit=100", maxAge: 1800)
+        // Started after the results: Jolpica limits the request rate.
+        async let history = recentSeasons(team: ref.id)
+        async let about = Wiki.summary(ref.wiki)
         let drivers = ((try? await driverStandings()) ?? []).filter { $0.driver?.teamId == ref.id }
         let races = ((try? await results)?["MRData"]["RaceTable"]["Races"].array ?? []).compactMap { r -> TeamRaceLine? in
             guard let race = parseRace(r) else { return nil }
