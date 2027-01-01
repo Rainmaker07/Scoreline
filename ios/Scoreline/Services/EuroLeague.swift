@@ -34,14 +34,14 @@ enum EuroLeague {
     /// The organiser writes sponsor, English or shortened names ("B. Munich", "C. Zvezda"): the
     /// clubs' own names instead, by club code.
     static let clubNames: [String: (full: String, short: String)] = [
-        "IST": ("Anadolu Efes", "Anadolu Efes"), "MIL": ("Olimpia Milano", "Olimpia Milano"),
-        "BES": ("Beşiktaş", "Beşiktaş"), "RED": ("Crvena zvezda", "Crvena zvezda"), "DUB": ("Dubai Basketball", "Dubai"),
+        "IST": ("Anadolu Efes", "Anadolu Efes"), "MIL": ("Olimpia Milano", "Milano"),
+        "BES": ("Beşiktaş", "Beşiktaş"), "RED": ("Crvena zvezda", "Zvezda"), "DUB": ("Dubai Basketball", "Dubai"),
         "BAR": ("FC Barcelona", "FC Barcelona"), "MUN": ("FC Bayern München", "Bayern München"),
-        "ULK": ("Fenerbahçe", "Fenerbahçe"), "HTA": ("Hapoel Tel Aviv", "Hapoel Tel Aviv"), "BAS": ("Baskonia", "Baskonia"),
-        "ASV": ("ASVEL Lyon-Villeurbanne", "ASVEL"), "TEL": ("Maccabi Tel Aviv", "Maccabi Tel Aviv"),
-        "OLY": ("Olympiakos", "Olympiakos"), "PAN": ("Panathinaikos", "Panathinaikos"), "PRS": ("Paris Basketball", "Paris Basketball"),
-        "PAR": ("Partizan", "Partizan"), "MAD": ("Real Madrid", "Real Madrid"), "PAM": ("Valencia Basket", "Valencia Basket"),
-        "VIR": ("Virtus Bologna", "Virtus Bologna"), "ZAL": ("Žalgiris Kaunas", "Žalgiris"), "MCO": ("AS Monaco", "AS Monaco"),
+        "ULK": ("Fenerbahçe", "Fenerbahçe"), "HTA": ("Hapoel Tel Aviv", "Hapoel"), "BAS": ("Baskonia", "Baskonia"),
+        "ASV": ("ASVEL Lyon-Villeurbanne", "ASVEL"), "TEL": ("Maccabi Tel Aviv", "Maccabi"),
+        "OLY": ("Olympiakos", "Olympiakos"), "PAN": ("Panathinaikos", "Panathinaikos"), "PRS": ("Paris Basketball", "Paris"),
+        "PAR": ("Partizan", "Partizan"), "MAD": ("Real Madrid", "Real Madrid"), "PAM": ("Valencia Basket", "Valencia"),
+        "VIR": ("Virtus Bologna", "Virtus"), "ZAL": ("Žalgiris Kaunas", "Žalgiris"), "MCO": ("AS Monaco", "AS Monaco"),
     ]
 
     static func clubName(_ code: String, _ name: String, _ short: String?) -> (full: String, short: String) {

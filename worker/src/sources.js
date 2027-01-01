@@ -173,10 +173,10 @@ async function bbl(budget) {
 
 // The clubs' own names (the same list as the app's).
 const EURO_CLUBS = {
-  IST: "Anadolu Efes", MIL: "Olimpia Milano", BES: "Beşiktaş", RED: "Crvena zvezda", DUB: "Dubai", BAR: "FC Barcelona",
-  MUN: "Bayern München", ULK: "Fenerbahçe", HTA: "Hapoel Tel Aviv", BAS: "Baskonia", ASV: "ASVEL", TEL: "Maccabi Tel Aviv",
-  OLY: "Olympiakos", PAN: "Panathinaikos", PRS: "Paris Basketball", PAR: "Partizan", MAD: "Real Madrid", PAM: "Valencia Basket",
-  VIR: "Virtus Bologna", ZAL: "Žalgiris", MCO: "AS Monaco",
+  IST: "Anadolu Efes", MIL: "Milano", BES: "Beşiktaş", RED: "Zvezda", DUB: "Dubai", BAR: "FC Barcelona",
+  MUN: "Bayern München", ULK: "Fenerbahçe", HTA: "Hapoel", BAS: "Baskonia", ASV: "ASVEL", TEL: "Maccabi",
+  OLY: "Olympiakos", PAN: "Panathinaikos", PRS: "Paris", PAR: "Partizan", MAD: "Real Madrid", PAM: "Valencia",
+  VIR: "Virtus", ZAL: "Žalgiris", MCO: "AS Monaco",
 };
 
 async function euroleague(code, budget) {
