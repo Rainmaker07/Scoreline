@@ -231,7 +231,7 @@ enum Tennis {
                 return TournamentSummary(
                     id: e["id"].str, name: Tennis.cleanName(name), start: start, end: end,
                     tier: TennisTier.of(name: name, major: e["major"].bool == true),
-                    venue: e["venue"]["fullName"].string ?? e["venue"]["displayName"].string,
+                    venue: (e["venue"]["fullName"].string ?? e["venue"]["displayName"].string).map(Tennis.cleanPlace),
                     champion: champ
                 )
             }
@@ -416,6 +416,14 @@ enum Tennis {
             if let v = first(key) { majors.append(InfoRow(label: key == "Tour Finals" ? "ATP Finals" : key, value: v)) }
         }
         return (career, majors)
+    }
+
+    /// ESPN's places: "Brisbane, New Zealand" (it is in Australia), "Hong Kong, Hong Kong, China".
+    static func cleanPlace(_ place: String) -> String {
+        var parts: [String] = []
+        for p in place.components(separatedBy: ", ") where p != parts.last { parts.append(p) }
+        if parts.first == "Brisbane", parts.last == "New Zealand" { parts[parts.count - 1] = "Australia" }
+        return parts.joined(separator: ", ")
     }
 
     /// "Brisbane International presented by ANZ" -> "Brisbane International"

@@ -26,11 +26,6 @@ private func columns(_ league: League) -> [Col] {
                 Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "gamesBehind", label: "GB", width: 32),
                 Col(key: "Last Ten Games", label: "L10", width: 34), Col(key: "streak", label: "STRK", width: 36)]
     default:
-        if league.id == "bcl" {
-            // Wikipedia's tables have no streak, and the club names are long.
-            return [Col(key: "wins", label: "W", width: 24), Col(key: "losses", label: "L", width: 24),
-                    Col(key: "winPercent", label: "PCT", strong: true, width: 40), Col(key: "differential", label: "+/-", width: 40)]
-        }
         if league.source.wholeSchedule {
             // Five columns so names like "Braunschweig" fit; L10 is in the expanded row.
             return [Col(key: "wins", label: "W", width: 24), Col(key: "losses", label: "L", width: 24),
@@ -143,7 +138,6 @@ private func zones(_ league: League, group: StandingGroup, rows: [StandingRow], 
         }
     default:
         if league.source.wholeSchedule {
-            if league.id == "eurocup" || league.id == "bcl" { return Array(repeating: nil, count: n) }
             let relegation = league.id == "bbl"
             return byIndex { i in
                 i < 6 ? playoffs : i < 10 ? playIn : relegation && i >= n - 2 ? Zone(label: "Relegation", color: Color(hex: "ff453a")) : nil
@@ -176,34 +170,40 @@ private func tableOrder(_ x: StandingRow, _ y: StandingRow, before: [String: Int
     return (n(x, "points"), n(x, "pointDifferential"), n(x, "pointsFor")) > (n(y, "points"), n(y, "pointDifferential"), n(y, "pointsFor"))
 }
 
-func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead: Bool = false) -> [StandingRow] {
-    guard !pending.isEmpty else { return rows }
-    var updated = rows.map { row -> StandingRow in
-        guard let games = pending[row.id] else { return row }
-        var s = row.stats
-        func bump(_ k: String, _ by: Int) { s[k] = String((Int(s[k] ?? "") ?? 0) + by) }
-        for g in games {
-            let me = g.home.id == row.id ? g.home : g.away
-            let other = g.home.id == row.id ? g.away : g.home
-            let gf = Int(me.score ?? "") ?? 0, ga = Int(other.score ?? "") ?? 0
-            bump("gamesPlayed", 1); bump("pointsFor", gf); bump("pointsAgainst", ga)
-            if gf > ga { bump("wins", 1); bump("points", 3) } else if gf == ga { bump("ties", 1); bump("points", 1) } else { bump("losses", 1) }
-        }
-        let gd = (Int(s["pointsFor"] ?? "") ?? 0) - (Int(s["pointsAgainst"] ?? "") ?? 0)
-        s["pointDifferential"] = gd > 0 ? "+\(gd)" : "\(gd)"
-        return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
-                           stats: s, noteColor: row.noteColor, noteText: row.noteText)
+/// The row with these matches added at their current score (points 3/1/0, goals).
+private func adding(_ games: [Game], to row: StandingRow) -> StandingRow {
+    var s = row.stats
+    func bump(_ k: String, _ by: Int) { s[k] = String((Int(s[k] ?? "") ?? 0) + by) }
+    for g in games {
+        let me = g.home.id == row.id ? g.home : g.away
+        let other = g.home.id == row.id ? g.away : g.home
+        let gf = Int(me.score ?? "") ?? 0, ga = Int(other.score ?? "") ?? 0
+        bump("gamesPlayed", 1); bump("pointsFor", gf); bump("pointsAgainst", ga)
+        if gf > ga { bump("wins", 1); bump("points", 3) } else if gf == ga { bump("ties", 1); bump("points", 1) } else { bump("losses", 1) }
     }
-    let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-    updated.sort { tableOrder($0, $1, before: before, headToHead: headToHead) }
-    let zones = rows.map { ($0.noteText, $0.noteColor) }
-    return updated.enumerated().map { i, r in
+    let gd = (Int(s["pointsFor"] ?? "") ?? 0) - (Int(s["pointsAgainst"] ?? "") ?? 0)
+    s["pointDifferential"] = gd > 0 ? "+\(gd)" : "\(gd)"
+    return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
+                       stats: s, noteColor: row.noteColor, noteText: row.noteText)
+}
+
+/// Numbers the sorted rows again. Zones belong to positions, not teams: each position keeps its own.
+private func renumbered(_ sorted: [StandingRow], zonesFrom original: [StandingRow]) -> [StandingRow] {
+    sorted.enumerated().map { i, r in
         var s = r.stats
         s["rank"] = String(i + 1)
-        let z = i < zones.count ? zones[i] : (nil, nil)
+        let zone = i < original.count ? (original[i].noteText, original[i].noteColor) : (nil, nil)
         return StandingRow(id: r.id, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo,
-                           stats: s, noteColor: z.1, noteText: z.0)
+                           stats: s, noteColor: zone.1, noteText: zone.0)
     }
+}
+
+func applyFinished(_ rows: [StandingRow], pending: [String: [Game]], headToHead: Bool = false) -> [StandingRow] {
+    guard !pending.isEmpty else { return rows }
+    var updated = rows.map { row in pending[row.id].map { adding($0, to: row) } ?? row }
+    let before = Dictionary(rows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    updated.sort { tableOrder($0, $1, before: before, headToHead: headToHead) }
+    return renumbered(updated, zonesFrom: rows)
 }
 
 /// Adds in-progress matches to the standings as if they ended at the current score.
@@ -218,33 +218,17 @@ func applyLive(_ rows: [StandingRow], games: [Game], headToHead: Bool = false) -
         let me = g.home.id == row.id ? g.home : g.away
         let other = g.home.id == row.id ? g.away : g.home
         let gf = Int(me.score ?? "") ?? 0, ga = Int(other.score ?? "") ?? 0
-        var s = row.stats
-        func bump(_ k: String, _ by: Int) { s[k] = String((Int(s[k] ?? "") ?? 0) + by) }
-        bump("gamesPlayed", 1)
-        bump("pointsFor", gf)
-        bump("pointsAgainst", ga)
-        if gf > ga { bump("wins", 1); bump("points", 3) } else if gf == ga { bump("ties", 1); bump("points", 1) } else { bump("losses", 1) }
-        let gd = (Int(s["pointsFor"] ?? "") ?? 0) - (Int(s["pointsAgainst"] ?? "") ?? 0)
-        s["pointDifferential"] = gd > 0 ? "+\(gd)" : "\(gd)"
         // "0–0 @ GAL · 34'": opponent as a 3-letter code so the team's own name fits.
         let code = other.abbr.isEmpty ? other.short : other.abbr
         // Short status: "HT", "67'", "90'+3'" (no long words).
         let status = g.statusText.lowercased().contains("half") ? "HT" : g.statusText.replacingOccurrences(of: " ", with: "")
         info[row.id] = ("\(gf)–\(ga) \(g.home.id == row.id ? "vs" : "@") \(String(code.prefix(3))) · \(status)", gf - ga)
-        return StandingRow(id: row.id, name: row.name, short: row.short, abbr: row.abbr, logo: row.logo,
-                           stats: s, noteColor: row.noteColor, noteText: row.noteText)
+        return adding([g], to: row)
     }
     updated.sort { tableOrder($0, $1, before: before, headToHead: headToHead) }
-    // Zones belong to positions, not teams: keep each position's original zone.
-    let zonesByPosition = rows.map { ($0.noteText, $0.noteColor) }
-    var result: [StandingRow] = []
+    let result = renumbered(updated, zonesFrom: rows)
     var liveInfo: [String: LiveInfo] = [:]
-    for (i, r) in updated.enumerated() {
-        var s = r.stats
-        s["rank"] = String(i + 1)
-        let z = i < zonesByPosition.count ? zonesByPosition[i] : (nil, nil)
-        result.append(StandingRow(id: r.id, name: r.name, short: r.short, abbr: r.abbr, logo: r.logo,
-                                  stats: s, noteColor: z.1, noteText: z.0))
+    for (i, r) in result.enumerated() {
         let move = (before[r.id] ?? i) - i
         if let t = info[r.id] { liveInfo[r.id] = LiveInfo(text: t.0, movement: move, margin: t.1) }
         else if move != 0 { liveInfo[r.id] = LiveInfo(text: "", movement: move) }
@@ -459,13 +443,7 @@ struct StandingsTable: View {
                                 ViewThatFits(in: .horizontal) {
                                     Text(name).lineLimit(1)
                                     Text(name).lineLimit(1).font(.scaled(size: 12.5, weight: .semibold))
-                                    if league.id == "bcl" {
-                                        // In full, on two lines.
-                                        Text(name).lineLimit(2).font(.scaled(size: 12.5, weight: .semibold))
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    } else {
-                                        Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
-                                    }
+                                    Text(shortForm(name)).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .font(.scaled(size: 14, weight: .semibold))
                                 if !hasLine { movement(live?.movement) }
@@ -517,7 +495,7 @@ struct StandingsTable: View {
                         }
                         .font(.footnote)
                     }
-                    if league.hasTeamPages { NavigationLink(value: Route.team(leagueId: league.id, teamId: r.id)) {
+                    NavigationLink(value: Route.team(leagueId: league.id, teamId: r.id)) {
                         HStack {
                             Text("Team page").font(.footnote.weight(.semibold))
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
@@ -526,7 +504,6 @@ struct StandingsTable: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 2)
-                    }
                 }
                 .padding(.leading, 28)
                 .padding(.bottom, 10)
@@ -536,11 +513,11 @@ struct StandingsTable: View {
         .background(favorite ? Color.yellow.opacity(0.10) : .clear)
         .contextMenu {
             let fav = Favorite(leagueId: league.id, entityId: r.id, name: r.name, abbr: r.abbr, logo: r.logo)
-            if league.hasTeamPages { Button {
+            Button {
                 store.toggle(fav)
             } label: {
                 Label(favorite ? "Remove from My Teams" : "Add to My Teams", systemImage: favorite ? "star.slash" : "star")
-            } }
+            }
         }
     }
 }

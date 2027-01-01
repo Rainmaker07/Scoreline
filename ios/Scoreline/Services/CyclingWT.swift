@@ -300,6 +300,17 @@ enum CyclingPeople {
         s.replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression)
     }
 
+    /// Infobox text as written on Wikipedia, made readable: "1999 (1999)" is "1999", and of
+    /// "Italy (1999–2016) UAE (2017–present)" only the current one counts.
+    static func tidy(_ value: String) -> String {
+        var v = value.replacingOccurrences(of: #"\b(\d{4}) \(\1\)"#, with: "$1", options: .regularExpression)
+        if let current = v.range(of: #"[^()]+\([^()]*present[^()]*\)"#, options: .regularExpression), v.contains(") ") {
+            let part = v[current]
+            v = String(part[..<(part.firstIndex(of: "(") ?? part.endIndex)]).trimmingCharacters(in: .whitespaces)
+        }
+        return v
+    }
+
     static func team(_ name: String) async throws -> CyclingTeamProfile {
         let year = Calendar.current.component(.year, from: Date())
         let (title, summary) = await teamArticle(name)
@@ -321,7 +332,7 @@ enum CyclingPeople {
             let box = tables.first { $0.rows.contains { ["UCI code", "Registered", "Founded"].contains($0.first ?? "") } }
             for r in box?.rows ?? [] where r.count >= 2 && r[0] != r[1] && !r[0].isEmpty {
                 if ["UCI code", "Registered", "Founded", "Discipline", "Status", "Bicycles", "General manager", "Team manager(s)", "Team manager", "Based"].contains(r[0]) {
-                    info.append(InfoRow(label: r[0], value: r[1]))
+                    info.append(InfoRow(label: r[0], value: Self.tidy(r[1])))
                 }
             }
         } else {
@@ -333,10 +344,21 @@ enum CyclingPeople {
         var names: [String] = []
         for n in [plain(title), title, plain(name), name] + (teamAlternatives[name] ?? []).flatMap({ [plain($0), $0] })
         where !names.contains(n) { names.append(n) }
+        // Only a missing article (404) means "look at the season before": a refused or failed request
+        // must not put last year's wins on the page.
+        var unreachable = false
         search: for y in [year, year - 1] {
+            if y < year && unreachable { break }
             for n in names {
                 guard let url = CyclingService.wikiURL("\(y) \(n) season") else { continue }
-                guard let html = try? await HTTP.shared.text(url, maxAge: 86_400) else { trace.append("'\(y) \(n) season': no article"); continue }
+                let html: String
+                do {
+                    html = try await HTTP.shared.text(url, maxAge: 86_400)
+                } catch {
+                    if case FetchError.status(404) = error {} else if y == year { unreachable = true }
+                    trace.append("'\(y) \(n) season': no article")
+                    continue
+                }
                 let tables = WikiHTML.tables(in: html)
                 let r = Self.roster(in: tables)
                     ?? tables.first { $0.column("rider") != nil && ($0.column("age") != nil || $0.column("nationality") != nil) }
@@ -355,7 +377,7 @@ enum CyclingPeople {
         }
         // Season article found by Wikipedia's search when none of the guessed names exists.
         if wins == nil {
-            for y in [year, year - 1] {
+            for y in unreachable ? [year] : [year, year - 1] {
                 guard let q = "\(y) \(plain(name)) season".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                       let surl = URL(string: "https://en.wikipedia.org/w/rest.php/v1/search/page?q=\(q)&limit=6"),
                       let j = try? await HTTP.shared.json(surl, maxAge: 86_400 * 3) else { continue }

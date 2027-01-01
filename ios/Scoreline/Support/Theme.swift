@@ -183,11 +183,7 @@ struct TeamLink<Content: View>: View {
     var body: some View {
         let fav = Favorite(leagueId: leagueId, entityId: teamId, name: name, abbr: abbr, logo: logo)
         let isFav = store.isFavorite(league: leagueId, id: teamId)
-        if League.byId(leagueId)?.hasTeamPages == false {
-            content()
-        } else {
-            link(fav, isFav: isFav)
-        }
+        link(fav, isFav: isFav)
     }
 
     private func link(_ fav: Favorite, isFav: Bool) -> some View {

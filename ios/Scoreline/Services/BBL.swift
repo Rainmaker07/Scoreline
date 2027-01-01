@@ -201,7 +201,7 @@ enum BBL {
         (p["games"]["items"].array + p["scheduledGames"]["items"].array).map { game($0) }
     }
 
-    #if !os(watchOS)
+    #if !os(watchOS) && !WIDGET
     // MARK: Game detail
 
     struct BoxPlayer: Hashable {

@@ -6,8 +6,8 @@ final class AppStore: ObservableObject {
     static let shared = AppStore()
 
     @Published var favorites: [Favorite] { didSet { save(favorites, "favorites") } }
-    @Published var leagueOrder: [String] { didSet { save(leagueOrder, "leagueOrder") } }
-    @Published var hiddenLeagues: Set<String> { didSet { save(hiddenLeagues.sorted(), "hiddenLeagues") } }
+    @Published var leagueOrder: [String] { didSet { visibleCache = nil; save(leagueOrder, "leagueOrder") } }
+    @Published var hiddenLeagues: Set<String> { didSet { visibleCache = nil; save(hiddenLeagues.sorted(), "hiddenLeagues") } }
     /// Leagues left out of the News tab (league ids).
     @Published var newsHidden: Set<String> { didSet { save(newsHidden.sorted(), "newsHidden") } }
     /// Notification / Live Activity preferences, keyed by Favorite.id or "league:<id>".
@@ -25,17 +25,19 @@ final class AppStore: ObservableObject {
     private init() {
         alertsEnabled = UserDefaults.standard.object(forKey: "alertsEnabled") as? Bool ?? true
         liveActivitiesEnabled = UserDefaults.standard.object(forKey: "liveActivitiesEnabled") as? Bool ?? true
-        favorites = Self.load("favorites") ?? []
+        // Follows of leagues that were taken out of the app go with them.
+        let stored: [Favorite] = Self.load("favorites") ?? []
+        favorites = stored.filter { $0.league != nil }
         let order: [String] = Self.load("leagueOrder") ?? League.all.map(\.id)
         // Add leagues introduced after the user saved an order.
         leagueOrder = order.filter { League.byId($0) != nil } + League.all.map(\.id).filter { !order.contains($0) }
         hiddenLeagues = Set(Self.load("hiddenLeagues") ?? [String]())
         newsHidden = Set(Self.load("newsHidden") ?? [String]())
         alertPrefs = Self.load("alertPrefs") ?? [:]
-        followedCompetitions = Set(Self.load("followedCompetitions") ?? [String]())
+        followedCompetitions = Set(Self.load("followedCompetitions") ?? [String]()).filter { League.byId($0) != nil }
         // Old matches drop off the list.
         let kept: [FollowedMatch] = Self.load("followedMatches") ?? []
-        followedMatches = kept.filter { $0.date > Date().addingTimeInterval(-2 * 86_400) }
+        followedMatches = kept.filter { League.byId($0.leagueId) != nil && $0.date > Date().addingTimeInterval(-2 * 86_400) }
     }
 
     /// Takes a value that arrived from iCloud (already stored in UserDefaults).
@@ -65,9 +67,16 @@ final class AppStore: ObservableObject {
         return list.map(Set.init)
     }
 
+    /// Read many times per redraw: kept until the order, the hidden list, the seasonal switch or the day changes.
+    private var visibleCache: (seasonal: Bool, day: Date, list: [League])?
+
     var visibleLeagues: [League] {
         let seasonal = UserDefaults.standard.object(forKey: "hideSeasonal") as? Bool ?? true
-        return leagueOrder.compactMap(League.byId).filter { !hiddenLeagues.contains($0.id) && !(seasonal && $0.nextEdition() != nil) }
+        let day = Calendar.current.startOfDay(for: Date())
+        if let c = visibleCache, c.seasonal == seasonal, c.day == day { return c.list }
+        let list = leagueOrder.compactMap(League.byId).filter { !hiddenLeagues.contains($0.id) && !(seasonal && $0.nextEdition() != nil) }
+        visibleCache = (seasonal, day, list)
+        return list
     }
 
     var orderedLeagues: [League] { leagueOrder.compactMap(League.byId) }

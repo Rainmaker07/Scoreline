@@ -3,7 +3,7 @@ import Foundation
 /// A followed team, written by the app into the App Group so the widgets know what to show.
 struct WidgetFavorite: Codable, Hashable {
     let leagueId: String
-    /// ESPN path ("soccer/ger.1"); nil for leagues the app has to load itself (3. Liga, BBL).
+    /// ESPN path ("soccer/ger.1"); nil for the other sources.
     let espn: String?
     let teamId: String
     let name: String
@@ -57,7 +57,7 @@ enum WidgetShare {
         return (try? JSONDecoder().decode([WidgetGameData].self, from: data)) ?? []
     }
 
-    /// Games the app loaded for favourites the widget can't fetch itself.
+    /// Games the watch app saved for its complications.
     static func saveGames(_ list: [WidgetGameData]) {
         guard let u = url("widget-games.json"), let data = try? JSONEncoder().encode(list) else { return }
         try? data.write(to: u, options: .atomic)

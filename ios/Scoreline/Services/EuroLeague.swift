@@ -1,12 +1,12 @@
 import Foundation
 
-/// EuroLeague and EuroCup from the organiser's public API (api-live.euroleague.net); live scores,
+/// EuroLeague from the organiser's public API (api-live.euroleague.net); live scores,
 /// box scores and play-by-play from live.euroleague.net.
 enum EuroLeague {
     static let base = "https://api-live.euroleague.net"
     static let feed = "https://live.euroleague.net/api"
 
-    static func code(_ league: League) -> String { league.id == "eurocup" ? "U" : "E" }
+    static func code(_ league: League) -> String { "E" }
 
     /// "E2026" for the season that starts in the autumn of 2026.
     static func season(_ league: League, now: Date = Date()) -> String {
@@ -29,6 +29,25 @@ enum EuroLeague {
         return ordered.capitalized
     }
 
+    // MARK: Club names
+
+    /// The organiser writes sponsor, English or shortened names ("B. Munich", "C. Zvezda"): the
+    /// clubs' own names instead, by club code.
+    static let clubNames: [String: (full: String, short: String)] = [
+        "IST": ("Anadolu Efes", "Anadolu Efes"), "MIL": ("Olimpia Milano", "Olimpia Milano"),
+        "BES": ("Beşiktaş", "Beşiktaş"), "RED": ("Crvena zvezda", "Crvena zvezda"), "DUB": ("Dubai Basketball", "Dubai"),
+        "BAR": ("FC Barcelona", "FC Barcelona"), "MUN": ("FC Bayern München", "Bayern München"),
+        "ULK": ("Fenerbahçe", "Fenerbahçe"), "HTA": ("Hapoel Tel Aviv", "Hapoel Tel Aviv"), "BAS": ("Baskonia", "Baskonia"),
+        "ASV": ("ASVEL Lyon-Villeurbanne", "ASVEL"), "TEL": ("Maccabi Tel Aviv", "Maccabi Tel Aviv"),
+        "OLY": ("Olympiakos", "Olympiakos"), "PAN": ("Panathinaikos", "Panathinaikos"), "PRS": ("Paris Basketball", "Paris Basketball"),
+        "PAR": ("Partizan", "Partizan"), "MAD": ("Real Madrid", "Real Madrid"), "PAM": ("Valencia Basket", "Valencia Basket"),
+        "VIR": ("Virtus Bologna", "Virtus Bologna"), "ZAL": ("Žalgiris Kaunas", "Žalgiris"), "MCO": ("AS Monaco", "AS Monaco"),
+    ]
+
+    static func clubName(_ code: String, _ name: String, _ short: String?) -> (full: String, short: String) {
+        clubNames[code] ?? (name, short ?? name)
+    }
+
     // MARK: Games
 
     private static func side(_ t: J, home: Bool, played: Bool) -> Side {
@@ -40,9 +59,10 @@ enum EuroLeague {
             let extra = p["extraPeriods"].dict
             for key in extra.keys.sorted() { periods.append(extra[key]?.int.map(String.init) ?? "") }
         }
+        let names = clubName(club["code"].str, club["name"].str, club["abbreviatedName"].string)
         return Side(id: club["code"].str,
-                    name: club["name"].str,
-                    short: club["abbreviatedName"].string ?? club["name"].str,
+                    name: names.full,
+                    short: names.short,
                     abbr: club["tvCode"].string ?? club["code"].str,
                     logo: club["images"]["crest"].url,
                     color: nil, altColor: nil,
@@ -179,8 +199,8 @@ enum EuroLeague {
                 "Last Ten Games": t["lastTenRecord"].str,
                 "streak": streak(club["code"].str, games),
             ]
-            let row = StandingRow(id: club["code"].str, name: club["name"].str,
-                                  short: club["abbreviatedName"].string ?? club["name"].str,
+            let names = clubName(club["code"].str, club["name"].str, club["abbreviatedName"].string)
+            let row = StandingRow(id: club["code"].str, name: names.full, short: names.short,
                                   abbr: club["tvCode"].string ?? club["code"].str,
                                   logo: club["images"]["crest"].url, stats: stats, noteColor: nil, noteText: nil)
             let name = t["groupName"].str

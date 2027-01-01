@@ -27,7 +27,7 @@ enum SearchIndex {
     }
 
     /// National competitions first, so a country is listed once, under its biggest one.
-    private static let teamLeagues = ["wc", "unl", "euro", "afcon", "copa", "fibawc", "bl3", "bbl", "euroleague", "eurocup"]
+    private static let teamLeagues = ["wc", "unl", "euro", "afcon", "copa", "fibawc", "bl3", "bbl", "euroleague"]
 
     private static func teams(_ q: String) async -> [Hit] {
         let found = await withTaskGroup(of: (Int, [StandingRow]).self) { group -> [Int: [StandingRow]] in

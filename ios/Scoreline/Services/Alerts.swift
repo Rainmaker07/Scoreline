@@ -158,7 +158,7 @@ final class AlertEngine: ObservableObject {
                                          prefs: effective(store.alertPrefs["match:\(m.id)"] ?? AlertPrefs())))
         }
         // Tennis players and riders belong to the "atp" / "cycling" leagues.
-        return out.filter { !hidden.contains($0.leagueId) }
+        return out.filter { !hidden.contains($0.leagueId) && League.byId($0.leagueId) != nil }
     }
 
     // MARK: Refresh (foreground timer and background task)
@@ -191,7 +191,6 @@ final class AlertEngine: ObservableObject {
         await checkEvents(subs)
         guard !subs.isEmpty else {
             await endFinishedActivities()
-            await WidgetSync.refreshGames()
             return
         }
         let (games, complete) = await watchedGames(subs)
@@ -214,7 +213,6 @@ final class AlertEngine: ObservableObject {
         UserDefaults.standard.set(snapshot, forKey: snapshotKey)
         await scheduleReminders(games)
         await endFinishedActivities()
-        await WidgetSync.refreshGames()
     }
 
     /// Today's (and soon-starting) games for followed teams and competitions, with the prefs that apply.

@@ -30,7 +30,7 @@ enum Family: String, CaseIterable {
 
 /// Where a league's data comes from.
 enum Provider: String {
-    case espn, bbl, tennis, cycling, openliga, euroleague, apisports, f1
+    case espn, bbl, tennis, cycling, openliga, euroleague, f1
 }
 
 struct League: Identifiable, Hashable {
@@ -47,8 +47,6 @@ struct League: Identifiable, Hashable {
     /// Page background tint (hex)
     let color: String
 
-    /// Team pages, follow stars and alerts: not for API-Basketball, which only knows three days.
-    var hasTeamPages: Bool { provider != .apisports }
     var isTeamSport: Bool { ![.tennis, .cycling, .motorsport].contains(family) }
     /// Knockout cups have rounds instead of a table.
     var isCup: Bool { id == "dfb" || id == "fac" }
@@ -88,8 +86,6 @@ struct League: Identifiable, Hashable {
         case "wc": return "WC"
         case "champ": return "CHAMP"
         case "euroleague": return "EL"
-        case "eurocup": return "EC"
-        case "bcl": return "BCL"
         case "afcon": return "AFCON"
         case "afconq": return "AFCON Q"
         case "copa": return "COPA"
@@ -109,10 +105,6 @@ struct League: Identifiable, Hashable {
         League(id: "euroleague", name: "EuroLeague", short: "EuroLeague", family: .basketball, provider: .euroleague, espn: nil,
                logo: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/EuroLeague_logo.svg/330px-EuroLeague_logo.svg.png#mark"),
                glyph: "basketball.fill", color: "c2410c"),
-        League(id: "eurocup", name: "EuroCup", short: "EuroCup", family: .basketball, provider: .euroleague, espn: nil,
-               logo: WikiLogo.url(for: "EuroCup Basketball"), glyph: "basketball.fill", color: "1e3a8a"),
-        League(id: "bcl", name: "Basketball Champions League", short: "BCL", family: .basketball, provider: .apisports, espn: nil,
-               logo: WikiLogo.url(for: "Basketball Champions League"), glyph: "basketball.fill", color: "14532d"),
         League(id: "epl", name: "Premier League", short: "Premier League", family: .soccer, provider: .espn, espn: "soccer/eng.1",
                logo: URL(string: "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png"), glyph: nil, color: "3d195b"),
         League(id: "bl1", name: "Bundesliga", short: "Bundesliga", family: .soccer, provider: .espn, espn: "soccer/ger.1",

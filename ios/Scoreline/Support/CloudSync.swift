@@ -6,12 +6,40 @@ import UIKit
 enum CloudSync {
     static let keys = ["favorites", "leagueOrder", "hiddenLeagues", "newsHidden", "alertPrefs", "followedCompetitions", "followedMatches"]
     private static var applying = false
+    /// Plain settings (switches and choices), synced as they are.
+    static let settingKeys = ["compactRows", "leagueSwitcher", "hideScores", "whatIfEnabled"]
+    /// The settings as last seen, so only a real change here is uploaded.
+    private static var seen: [String: NSObject] = [:]
+
+    private static func setting(_ key: String) -> NSObject? { UserDefaults.standard.object(forKey: key) as? NSObject }
+
+    /// Uploads the settings changed on this iPhone.
+    private static func pushSettings() {
+        for k in settingKeys {
+            guard let v = setting(k), v != seen[k] else { continue }
+            seen[k] = v
+            NSUbiquitousKeyValueStore.default.set(v, forKey: k)
+        }
+    }
+
+    private static func pullSettings(_ changed: [String]) {
+        for k in changed where settingKeys.contains(k) {
+            guard let v = NSUbiquitousKeyValueStore.default.object(forKey: k) as? NSObject else { continue }
+            seen[k] = v
+            if v != setting(k) {
+                UserDefaults.standard.set(v, forKey: k)
+                // Alerts follow no-spoiler mode.
+                if k == Spoilers.key { Task { @MainActor in await AlertEngine.shared.refresh() } }
+            }
+        }
+    }
 
     static func start() {
         let kv = NSUbiquitousKeyValueStore.default
         NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: nil, queue: .main) { note in
             let changed = (note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String]) ?? keys
             pull(changed)
+            pullSettings(changed)
         }
         kv.synchronize()
         // First run on this iPhone: take what iCloud already has; otherwise upload what we have.
@@ -19,6 +47,12 @@ enum CloudSync {
             if kv.data(forKey: k) == nil, let d = UserDefaults.standard.data(forKey: k) { kv.set(d, forKey: k) }
         }
         pull(keys)
+        // Settings: iCloud's value where it has one, otherwise this iPhone's goes up.
+        pullSettings(settingKeys)
+        pushSettings()
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+            pushSettings()
+        }
         Task { @MainActor in CloudPhotos.changed() }
     }
 

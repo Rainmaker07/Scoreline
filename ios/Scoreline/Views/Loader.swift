@@ -60,6 +60,8 @@ struct Loader<T, Content: View>: View {
     var savedFirst = false
     /// Say so when the server couldn't be reached and this is the saved copy.
     var showsAge = false
+    /// On Home: no spinner or error card of its own, it only reports where it is (`HomeProgressKey`).
+    var quiet = false
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
 
@@ -88,6 +90,10 @@ struct Loader<T, Content: View>: View {
                 } else {
                     content(value)
                 }
+            } else if quiet {
+                Color.clear.frame(height: 0)
+                    .preference(key: HomeProgressKey.self,
+                                value: failure == nil ? HomeProgress(loading: 1) : HomeProgress(failed: 1))
             } else if let failure {
                 VStack(spacing: 8) {
                     MessageCard(text: failure, isError: true)

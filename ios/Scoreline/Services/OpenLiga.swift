@@ -166,7 +166,7 @@ enum OpenLiga {
         return nil
     }
 
-    #if !os(watchOS)
+    #if !os(watchOS) && !WIDGET
     /// Team page: the club's matches and its table row.
     static func team(_ league: League, id: String) async throws -> TeamPage {
         let all = try await games(league).filter { $0.home.id == id || $0.away.id == id }

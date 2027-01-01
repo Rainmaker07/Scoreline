@@ -98,7 +98,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Services/BBL.swift,
-				Services/BCL.swift,
 				Services/ESPN.swift,
 				Services/EuroLeague.swift,
 				Services/Favorite.swift,
@@ -124,7 +123,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Services/BBL.swift,
-				Services/BCL.swift,
 				Services/ESPN.swift,
 				Services/EuroLeague.swift,
 				Services/Favorite.swift,
@@ -146,6 +144,31 @@
 			);
 			target = 5C0000000000000000000060 /* ScorelineWatchWidgets */;
 		};
+		5C0000000000000000000063 /* Exceptions for "Scoreline" folder in "ScorelineWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/BBL.swift,
+				Services/ESPN.swift,
+				Services/EuroLeague.swift,
+				Services/Favorite.swift,
+				Services/GameFeed.swift,
+				Services/Leagues.swift,
+				Services/LeagueSource.swift,
+				Services/LogoAssets.swift,
+				Services/MyTeams.swift,
+				Services/OpenLiga.swift,
+				Services/StandingsOrder.swift,
+				Services/TeamGames.swift,
+				Support/Fmt.swift,
+				Support/HTTP.swift,
+				Support/ImageStore.swift,
+				Support/JSON.swift,
+				Support/LockedCache.swift,
+				Support/LogoURL.swift,
+				Support/WikiLogo.swift,
+			);
+			target = 5C0000000000000000000021 /* ScorelineWidgets */;
+		};
 		5C000000000000000000006C /* Exceptions for "ScorelineWatch" folder in "ScorelineWatchWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -156,7 +179,7 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		5C0000000000000000000002 /* Scoreline */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (5C0000000000000000000055, 5C0000000000000000000062, ); path = Scoreline; sourceTree = "<group>"; };
+		5C0000000000000000000002 /* Scoreline */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (5C0000000000000000000055, 5C0000000000000000000062, 5C0000000000000000000063, ); path = Scoreline; sourceTree = "<group>"; };
 		5C0000000000000000000023 /* ScorelineWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScorelineWidgets; sourceTree = "<group>"; };
 		5C0000000000000000000024 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 		5C0000000000000000000043 /* ScorelineNotifications */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScorelineNotifications; sourceTree = "<group>"; };
@@ -617,6 +640,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5C0000000000000000000022 /* Widgets.xcconfig */;
 			buildSettings = {
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG WIDGET $(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				CODE_SIGN_ENTITLEMENTS = "Config/Widgets.entitlements";
@@ -640,6 +664,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5C0000000000000000000022 /* Widgets.xcconfig */;
 			buildSettings = {
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET $(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				CODE_SIGN_ENTITLEMENTS = "Config/Widgets.entitlements";

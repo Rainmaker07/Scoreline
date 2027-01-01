@@ -152,7 +152,7 @@ const LEAGUES = {
   bl3: "3. Liga", ucl: "Champions League", uel: "Europa League", uecl: "Conference League", seriea: "Serie A",
   laliga: "LALIGA", ligue1: "Ligue 1", champ: "Championship", dfb: "DFB-Pokal", fac: "FA Cup", wc: "World Cup",
   euro: "EURO", unl: "Nations League", friendly: "Friendlies", prem: "Premiership Rugby",
-  euroleague: "EuroLeague", eurocup: "EuroCup", afcon: "Africa Cup", afconq: "AFCON Qualifying", copa: "Copa América", fibawc: "FIBA World Cup",
+  euroleague: "EuroLeague", afcon: "Africa Cup", afconq: "AFCON Qualifying", copa: "Copa América", fibawc: "FIBA World Cup",
 };
 
 const logos = (...teams) => teams.map((t) => t.logo).filter(Boolean);

@@ -15,7 +15,7 @@ struct LeagueScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
-            if league.isTeamSport && league.hasTeamPages {
+            if league.isTeamSport {
                 ToolbarItem(placement: .topBarTrailing) {
                     AlertBell(key: "league:\(league.id)", title: league.name, competition: true)
                 }
@@ -49,7 +49,6 @@ struct LeaguePage: View {
     var body: some View {
         let firstTitle = league.isCup ? "Rounds" : league.isUEFA && league.id != "euro" ? "League Phase" : "Standings"
         VStack(alignment: .leading, spacing: 18) {
-            if league.id == "bcl" { BCLNote() }
             ScoresCard(league: league, refresh: refresh, openGame: $openGame)
             if !league.hasStandings {
                 // Friendlies: scores only.
@@ -85,22 +84,6 @@ struct LeaguePage: View {
             bracketOn = on
             if !on && tab == 2 { tab = 0 }
         }
-    }
-}
-
-/// What the Champions League page can show, and the key it needs.
-private struct BCLNote: View {
-    @AppStorage("apiFootballKey") private var typed = ""
-
-    var body: some View {
-        // `typed` redraws the card when a key is entered in Settings.
-        Text(typed.isEmpty && BCL.key == nil
-             ? "Add your free API-Sports key under Settings → Data to see scores."
-             : "Scores from yesterday to tomorrow. Tables from Wikipedia.")
-            .font(.footnote)
-            .foregroundStyle(Theme.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
     }
 }
 
@@ -157,6 +140,8 @@ struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     /// Matches on right now, from every league section below.
     @State private var live: [Game] = []
+    /// Where the league sections are with loading: one spinner or message for all of them.
+    @State private var progress = HomeProgress()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -192,6 +177,15 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if progress.shown == 0 && live.isEmpty {
+                if progress.loading > 0 {
+                    ProgressView().tint(.white).frame(maxWidth: .infinity).padding(30)
+                } else if progress.failed > 0 {
+                    MessageCard(text: "Couldn’t load today’s games. Trying again shortly.", isError: true)
+                } else if progress.empty > 0 {
+                    MessageCard(text: "No games today in your leagues.")
+                }
+            }
             // Each section brings its own gap, so leagues without games leave none.
             VStack(spacing: 0) {
                 ForEach(store.visibleLeagues.filter(\.isTeamSport)) { l in
@@ -200,6 +194,7 @@ struct HomeView: View {
             }
             .padding(.top, -18)
             .onPreferenceChange(LiveGamesKey.self) { live = $0 }
+            .onPreferenceChange(HomeProgressKey.self) { progress = $0 }
             let others = store.visibleLeagues.filter { !$0.isTeamSport }
             if !others.isEmpty {
                 SectionHeader(title: "More Sports")
@@ -212,7 +207,7 @@ struct HomeView: View {
 
     private static func about(_ l: League) -> String {
         switch l.family {
-        case .tennis: return "Grand Slam draws & results"
+        case .tennis: return "Tournaments & rankings"
         case .cycling: return "Stages & classifications"
         default: return "Races & standings"
         }
@@ -237,6 +232,22 @@ private struct LiveGamesKey: PreferenceKey {
     static func reduce(value: inout [Game], nextValue: () -> [Game]) { value += nextValue() }
 }
 
+/// How many league sections on Home are loading, have failed, show games or have none.
+struct HomeProgress: Equatable {
+    var loading = 0, failed = 0, shown = 0, empty = 0
+}
+
+struct HomeProgressKey: PreferenceKey {
+    static let defaultValue = HomeProgress()
+    static func reduce(value: inout HomeProgress, nextValue: () -> HomeProgress) {
+        let n = nextValue()
+        value.loading += n.loading
+        value.failed += n.failed
+        value.shown += n.shown
+        value.empty += n.empty
+    }
+}
+
 /// A league's games today on the home screen (hidden when there are none). Running matches
 /// move up to "Live now"; a tap on the arrow folds the league away.
 struct TodaySection: View {
@@ -258,6 +269,7 @@ struct TodaySection: View {
         Loader(id: "home-\(league.id)",
                poll: { (games: [Game]) in scorePoll(games) },
                savedFirst: true,
+               quiet: true,
                load: { try await GameFeed.load(league, tab: .today) }) { games in
             let running = games.filter { $0.state == .live }
             let rest = games.filter { $0.state != .live }
@@ -265,6 +277,7 @@ struct TodaySection: View {
                 // Still a view: without one the section would stop looking for new games.
                 Color.clear.frame(height: 0)
                     .preference(key: LiveGamesKey.self, value: running)
+                    .preference(key: HomeProgressKey.self, value: HomeProgress(empty: 1))
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -297,6 +310,7 @@ struct TodaySection: View {
                 }
                 .padding(.top, 18)
                 .preference(key: LiveGamesKey.self, value: running)
+                .preference(key: HomeProgressKey.self, value: HomeProgress(shown: 1))
             }
         }
     }

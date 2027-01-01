@@ -8,16 +8,6 @@ struct FavouritesEntry: TimelineEntry {
     let hasFavorites: Bool
 }
 
-private struct ScoreboardResponse: Decodable {
-    struct Team: Decodable { let id: String?; let abbreviation: String?; let logo: String?; let displayName: String?; let shortDisplayName: String?; let name: String? }
-    struct Competitor: Decodable { let homeAway: String?; let score: String?; let team: Team? }
-    struct Competition: Decodable { let competitors: [Competitor]? }
-    struct StatusType: Decodable { let state: String?; let shortDetail: String?; let name: String? }
-    struct Status: Decodable { let type: StatusType? }
-    struct Event: Decodable { let id: String; let date: String?; let status: Status?; let competitions: [Competition]? }
-    let events: [Event]?
-}
-
 struct FavouritesProvider: TimelineProvider {
     func placeholder(in context: Context) -> FavouritesEntry { FavouritesEntry(date: Date(), games: [], hasFavorites: true) }
 
@@ -35,185 +25,119 @@ struct FavouritesProvider: TimelineProvider {
         }
     }
 
-    private static let isoParser: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "yyyy-MM-dd'T'HH:mm'Z'"
-        return f
-    }()
-
-    private static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyyMMdd"
-        return f
-    }()
-
-    private static func english(_ format: String) -> DateFormatter {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_GB")
-        f.dateFormat = format
-        return f
-    }
-    private static let timeFormatter = english("HH:mm")
-    private static let dayTimeFormatter = english("E d MMM HH:mm")
-
+    /// The same loaders as the app (ESPN, 3. Liga, BBL, EuroLeague), so names and states match.
     private func load() async -> FavouritesEntry {
         let favs = Array(WidgetShare.load().prefix(12))
         if favs.isEmpty { return FavouritesEntry(date: Date(), games: [], hasFavorites: false) }
-        // The leagues of your first teams (not a random pick), at most six to keep the widget quick.
+        // The leagues of your first teams, then the cups and European or tournament games of those teams:
+        // at most nine, to keep the widget quick.
         var ordered: [String] = []
-        for p in favs.compactMap(\.espn) where !ordered.contains(p) { ordered.append(p) }
-        // Then the cups and European or tournament games of those teams.
-        for p in favs.flatMap({ ($0.also ?? [:]).values.sorted() }) where !ordered.contains(p) { ordered.append(p) }
-        let paths = ordered.prefix(9)
-        // Yesterday to tomorrow first; the days after only for leagues of teams that still have no next game.
-        let near = await Self.fetch(paths: Array(paths), days: -1...1)
-        var events = near.events
-        let waiting = paths.filter { path in
-            favs.contains { fav in
-                let mine = ([fav.espn].compactMap { $0 }) + Array((fav.also ?? [:]).values)
-                return mine.contains(path) && !mine.contains { p in
-                    (events[p] ?? []).contains { Self.plays(fav.teamId, in: $0) && $0.status?.type?.state != "post" }
+        for id in favs.map(\.leagueId) where !ordered.contains(id) { ordered.append(id) }
+        for id in favs.flatMap({ ($0.also ?? [:]).keys.sorted() }) where !ordered.contains(id) { ordered.append(id) }
+        let leagues = ordered.prefix(9).compactMap(League.byId)
+
+        // Yesterday to tomorrow first; the days after only for teams that still have no next game.
+        let near = await Self.fetch(leagues, days: -1...1)
+        var games = near.games
+        let waiting = leagues.filter { league in
+            // Sources with the whole season have already given everything.
+            guard Self.byDay(league) else { return false }
+            return favs.contains { fav in
+                let mine = Self.leagueIds(of: fav)
+                return mine.contains(league.id) && !mine.contains { id in
+                    (games[id] ?? []).contains { Self.plays(fav.teamId, in: $0) && $0.state != .post }
                 }
             }
         }
-        if !waiting.isEmpty && !events.isEmpty {
-            let later = await Self.fetch(paths: Array(waiting), days: 2...5)
-            for (path, list) in later.events { events[path, default: []] += list }
+        if !waiting.isEmpty && !games.isEmpty {
+            let later = await Self.fetch(waiting, days: 2...5)
+            for (id, list) in later.games { games[id, default: []] += list }
+        }
+
+        var picked: [(Int, Date, Game, WidgetFavorite)] = []
+        var seen = Set<String>()
+        let soon = Date().addingTimeInterval(-3 * 3600)
+        for fav in favs {
+            let mine = Self.leagueIds(of: fav).flatMap { games[$0] ?? [] }.filter { Self.plays(fav.teamId, in: $0) }
+            let live = mine.first { $0.state == .live }
+            let next = mine.filter { $0.state == .pre && ($0.date > soon || $0.isCalledOff) }.min { $0.date < $1.date }
+            let done = mine.filter { $0.state == .post }.max { $0.date < $1.date }
+            guard let g = live ?? next ?? done, seen.insert(g.leagueId + g.id).inserted else { continue }
+            picked.append((g.state == .live ? 0 : g.state == .pre ? 1 : 2, g.date, g, fav))
         }
         // Offline: what was shown last.
-        if near.failed, events.isEmpty {
+        if near.failed && picked.isEmpty {
             let last = WidgetShare.loadLast().filter { g in favs.contains { $0.key == g.favKey } }
             if !last.isEmpty { return FavouritesEntry(date: Date(), games: last, hasFavorites: true) }
         }
-        var picked: [(Int, Date, WidgetGameData)] = []
-        let snapshot = WidgetShare.loadGames()
-        var seen = Set<String>()
-        for fav in favs {
-            if fav.espn == nil {
-                if let g = snapshot.first(where: { $0.favKey == fav.key }), seen.insert(g.leagueId + g.id).inserted {
-                    picked.append((g.state == 1 ? 0 : g.state == 0 ? 1 : 2, g.date, g))
-                }
-                continue
-            }
-            var parsed: [WidgetGameData] = []
-            var sources: [(String, String)] = [(fav.leagueId, fav.espn ?? "")]
-            sources += (fav.also ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
-            for (leagueId, path) in sources {
-                parsed += (events[path] ?? []).filter { Self.plays(fav.teamId, in: $0) }.compactMap { Self.parse($0, fav: fav, leagueId: leagueId, path: path) }
-            }
-            let live = parsed.filter { $0.state == 1 }
-            let upcoming = parsed.filter { $0.state == 0 }.sorted { $0.date < $1.date }
-            let done = parsed.filter { $0.state == 2 }.sorted { $0.date > $1.date }
-            guard let g = live.first ?? upcoming.first ?? done.first else { continue }
-            if seen.insert(g.leagueId + g.id).inserted {
-                picked.append((g.state == 1 ? 0 : g.state == 0 ? 1 : 2, g.date, g))
-            }
-        }
-        picked.sort { (x: (Int, Date, WidgetGameData), y: (Int, Date, WidgetGameData)) -> Bool in
+        picked.sort { x, y in
             if x.0 != y.0 { return x.0 < y.0 }
             return x.0 == 2 ? x.1 > y.1 : x.1 < y.1
         }
-        let games = Array(picked.prefix(4).map(\.2))
-        WidgetShare.saveLast(games)
-        return FavouritesEntry(date: Date(), games: games, hasFavorites: true)
+        var out: [WidgetGameData] = []
+        for p in picked.prefix(4) { out.append(await Self.data(p.2, fav: p.3)) }
+        WidgetShare.saveLast(out)
+        return FavouritesEntry(date: Date(), games: out, hasFavorites: true)
     }
 
-    private static func plays(_ teamId: String, in ev: ScoreboardResponse.Event) -> Bool {
-        (ev.competitions?.first?.competitors ?? []).contains { $0.team?.id == teamId }
+    private static func leagueIds(of fav: WidgetFavorite) -> [String] {
+        [fav.leagueId] + (fav.also ?? [:]).keys.sorted()
     }
 
-    /// Scoreboards of several leagues and days (counted from today), by league. `failed`: at least one didn't load.
-    private static func fetch(paths: [String], days: ClosedRange<Int>) async -> (events: [String: [ScoreboardResponse.Event]], failed: Bool) {
-        let dates = days.compactMap { Calendar.current.date(byAdding: .day, value: $0, to: Date()) }
-        return await withTaskGroup(of: (String, [ScoreboardResponse.Event]?).self) { group -> (events: [String: [ScoreboardResponse.Event]], failed: Bool) in
-            for path in paths {
-                for day in dates {
-                    group.addTask { (path, await fetch(path: path, day: day)) }
+    private static func plays(_ teamId: String, in g: Game) -> Bool { g.home.id == teamId || g.away.id == teamId }
+
+    /// ESPN hands out one day at a time; the others the season (or the current round).
+    private static func byDay(_ league: League) -> Bool { league.provider == .espn }
+
+    /// Games of several leagues, side by side. `failed`: at least one didn't load.
+    private static func fetch(_ leagues: [League], days: ClosedRange<Int>) async -> (games: [String: [Game]], failed: Bool) {
+        let cal = Calendar.current
+        let dates = days.compactMap { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: Date())) }
+        return await withTaskGroup(of: (String, [Game]?).self) { group -> (games: [String: [Game]], failed: Bool) in
+            for league in leagues {
+                group.addTask {
+                    if league.provider == .openliga { return (league.id, try? await OpenLiga.games(league)) }
+                    if league.source.wholeSchedule { return (league.id, try? await league.source.schedule(league)) }
+                    return (league.id, try? await GameFeed.days(league, dates))
                 }
             }
-            var events: [String: [ScoreboardResponse.Event]] = [:]
+            var games: [String: [Game]] = [:]
             var failed = false
-            for await (path, list) in group {
-                if let list { events[path, default: []] += list } else { failed = true }
+            for await (id, list) in group {
+                if let list { games[id] = list } else { failed = true }
             }
-            return (events, failed)
+            return (games, failed)
         }
     }
 
-    /// nil when it couldn't be loaded.
-    private static func fetch(path: String, day: Date) async -> [ScoreboardResponse.Event]? {
-        let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/\(path)/scoreboard?dates=\(dayFormatter.string(from: day))")!
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 12
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let r = try? JSONDecoder().decode(ScoreboardResponse.self, from: data) else { return nil }
-        return r.events ?? []
-    }
-
-    private static func parse(_ ev: ScoreboardResponse.Event, fav: WidgetFavorite, leagueId: String, path: String) -> WidgetGameData? {
-        guard let comps = ev.competitions?.first?.competitors, comps.count == 2,
-              let me = comps.first(where: { $0.team?.id == fav.teamId }),
-              let other = comps.first(where: { $0.team?.id != fav.teamId }) else { return nil }
-        let state: Int
-        let typeName = ev.status?.type?.name ?? ""
-        let off = ["POSTPONED", "SUSPENDED", "CANCEL", "ABANDONED"].contains { typeName.contains($0) }
-        switch ev.status?.type?.state {
-        case "in": state = 1
-        case "post": state = 2
-        default: state = 0
+    private static func data(_ g: Game, fav: WidgetFavorite) async -> WidgetGameData {
+        let l = g.ordered.left, r = g.ordered.right
+        let state = g.state == .live ? 1 : g.state == .pre ? 0 : 2
+        var status = g.statusText
+        if state == 0 && !g.isCalledOff {
+            status = Calendar.current.isDateInToday(g.date) ? Fmt.time(g.date) : "\(Fmt.day(g.date)) \(Fmt.time(g.date))"
         }
-        // ESPN files a postponed game under "post": it hasn't been played.
-        let shown = off ? 0 : state
-        let date = ev.date.flatMap { isoParser.date(from: $0) } ?? Date()
-        let status: String
-        if off {
-            status = typeName.contains("CANCEL") || typeName.contains("ABANDONED") ? "Canceled" : "Postponed"
-        } else if shown == 0 {
-            status = (Calendar.current.isDateInToday(date) ? timeFormatter : dayTimeFormatter).string(from: date)
-        } else {
-            status = ev.status?.type?.shortDetail ?? (shown == 1 ? "Live" : "Final")
+        // The followed team's logo was saved by the app; the opponent's is fetched here.
+        var logos: [String?] = []
+        for side in [l, r] {
+            if side.id == fav.teamId { logos.append(fav.logoFile) } else { logos.append(await logo(side.logo)) }
         }
-        // The NBA and MLB list the away side first, everyone else the home side.
-        let awayFirst = path.hasSuffix("/nba") || path.hasSuffix("/mlb")
-        let myHome = me.homeAway == "home"
-        let myLeft = awayFirst ? !myHome : myHome
-        let myScore = shown == 0 ? "" : (me.score ?? "0")
-        let otherScore = shown == 0 ? "" : (other.score ?? "0")
-        let myName = ClubNames.fix(name: fav.name, short: fav.name, abbr: fav.abbr).short
-        let otherName = clubName(other.team)
-        let myLogo = fav.logoFile
-        let otherLogo = logo(other.team?.logo)
         return WidgetGameData(
-            id: ev.id, leagueId: leagueId, state: shown, date: date, status: status,
-            leftName: myLeft ? myName : otherName, rightName: myLeft ? otherName : myName,
-            leftScore: myLeft ? myScore : otherScore, rightScore: myLeft ? otherScore : myScore,
-            leftLogo: myLeft ? myLogo : otherLogo, rightLogo: myLeft ? otherLogo : myLogo,
+            id: g.id, leagueId: g.leagueId, state: state, date: g.date, status: status,
+            leftName: l.short, rightName: r.short,
+            leftScore: state == 0 ? "" : (l.score ?? "0"), rightScore: state == 0 ? "" : (r.score ?? "0"),
+            leftLogo: logos[0], rightLogo: logos[1],
             favKey: fav.key)
     }
 
-    /// The club's name in its own language (same rules as the app).
-    private static func clubName(_ t: ScoreboardResponse.Team?) -> String {
-        let full = t?.displayName ?? t?.name ?? t?.abbreviation ?? "—"
-        var short = t?.shortDisplayName ?? t?.name ?? full
-        // ESPN shortens some clubs to an initial ("S Bratislava"): use the real name instead.
-        if short.range(of: #"^[A-Z]\.? [A-Z]"#, options: .regularExpression) != nil {
-            var n = full
-            for p in ["1. FC ", "FC ", "AFC ", "SK ", "SC "] where n.hasPrefix(p) { n.removeFirst(p.count) }
-            for x in [" FC", " AFC", " F.C."] where n.hasSuffix(x) { n.removeLast(x.count) }
-            short = n
-        }
-        return ClubNames.fix(name: full, short: short, abbr: t?.abbreviation ?? "").short
-    }
-
     /// Opponent logos are cached in the App Group folder after the first download; returns the file name.
-    private static func logo(_ urlString: String?) -> String? {
-        guard let s = urlString, let url = URL(string: s) else { return nil }
+    private static func logo(_ url: URL?) async -> String? {
+        guard let url else { return nil }
         let name = SharedStore.logoName(for: url)
         if SharedStore.logo(file: name) != nil { return name }
-        guard let data = try? Data(contentsOf: url), let img = UIImage(data: data) else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        guard let (data, _) = try? await URLSession.shared.data(for: request), let img = UIImage(data: data) else { return nil }
         let side: CGFloat = 120
         let scale = min(1, side / max(img.size.width, img.size.height))
         let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)

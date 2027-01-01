@@ -481,7 +481,7 @@ private struct DrawBody: View {
                     }
                     // Main-draw dates from the season index (ESPN's event dates include qualifying).
                     if let s = Optional(summary.start), let e = Optional(summary.end) {
-                        Text("\(Fmt.range(s, e))\(event.venue.map { " · \($0)" } ?? "")")
+                        Text("\(Fmt.range(s, e)) \(String(Calendar.current.component(.year, from: e)))\(event.venue.map { " · \($0)" } ?? "")")
                             .font(.footnote).foregroundStyle(Theme.secondary)
                     }
                     if let c = event.champion {

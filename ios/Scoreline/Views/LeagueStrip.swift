@@ -5,7 +5,7 @@ enum LeagueBar {
     private static let order: [[String]] = [
         ["bl1", "bl2", "bl3", "dfb"], ["epl", "champ", "fac"], ["laliga"], ["seriea"], ["ligue1"],
         ["ucl", "uel", "uecl"], ["wc", "euro", "unl", "afcon", "afconq", "copa", "friendly"],
-        ["nba", "bbl", "euroleague", "eurocup", "bcl", "fibawc"], ["mlb"], ["prem"], ["atp"], ["cycling"], ["f1"],
+        ["nba", "bbl", "euroleague", "fibawc"], ["mlb"], ["prem"], ["atp"], ["cycling"], ["f1"],
     ]
 
     /// `moved`: leagues were dragged in Edit Leagues, so their order within a group counts.

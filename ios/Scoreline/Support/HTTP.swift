@@ -68,7 +68,7 @@ actor HTTP {
     private var staleBefore = Date.distantPast
 
     func requireFresh() { staleBefore = Date() }
-    #if os(watchOS)
+    #if os(watchOS) || WIDGET
     private let memoryLimit = 6 << 20
     private let parsedLimit = 1 << 20
     #else
@@ -224,12 +224,12 @@ actor HTTP {
             remember(k, data, date: now)
             let dir = permanent ? permanentDir : cacheDir
             try? data.write(to: dir.appendingPathComponent(k), options: .atomic)
-            #if os(iOS)
+            #if os(iOS) && !WIDGET
             await NetStatus.shared.received()
             #endif
             return Copy(date: now, data: data)
         } catch {
-            #if os(iOS)
+            #if os(iOS) && !WIDGET
             if (error as? URLError) != nil, (error as? URLError)?.code != .cancelled { await NetStatus.shared.lost() }
             #endif
             if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old, stale: true) } // offline fallback

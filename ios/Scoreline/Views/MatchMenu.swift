@@ -8,7 +8,7 @@ struct MatchMenu: View {
     @ObservedObject private var store = AppStore.shared
 
     var body: some View {
-        if game.league.isTeamSport && game.league.hasTeamPages {
+        if game.league.isTeamSport {
             ForEach([game.ordered.left, game.ordered.right], id: \.id) { side in
                 if !side.id.isEmpty {
                     let fav = Favorite(leagueId: game.leagueId, entityId: side.id, name: side.name, abbr: side.abbr, logo: side.logo)
@@ -19,14 +19,14 @@ struct MatchMenu: View {
                 }
             }
         }
-        if game.state != .post && !game.isCalledOff && game.league.isTeamSport && game.league.hasTeamPages {
+        if game.state != .post && !game.isCalledOff && game.league.isTeamSport {
             let on = store.isFollowing(match: game)
             Button { store.toggle(match: game) } label: {
                 Label(on ? "Stop match alerts" : "Alert me about this match", systemImage: on ? "bell.slash" : "bell")
             }
         }
         let near = game.state == .live || (game.state == .pre && !game.isCalledOff && game.date.timeIntervalSinceNow < 3 * 3600)
-        if near && game.league.hasTeamPages && ActivityAuthorizationInfo().areActivitiesEnabled {
+        if near && ActivityAuthorizationInfo().areActivitiesEnabled {
             Button { Task { _ = await AlertEngine.shared.startActivity(for: game) } } label: {
                 Label("Start Live Activity", systemImage: "bolt.badge.clock")
             }

@@ -1,7 +1,7 @@
 // Game sources. Every source returns the same shape:
 // { id, date, state: "pre"|"in"|"post"|"off", status, home: {id, name, abbr, score}, away: {...} }
 // The "path" says where a league comes from: "soccer/ger.1" (ESPN), "openliga/bl3" (OpenLigaDB), "bbl/bbl" (easycredit-bbl.de),
-// "euroleague/E" and "euroleague/U" (EuroLeague, EuroCup).
+// "euroleague/E" (EuroLeague).
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 const DAY = 86400000;
@@ -169,7 +169,15 @@ async function bbl(budget) {
   return out;
 }
 
-// ---------- EuroLeague and EuroCup (api-live.euroleague.net, live scores from live.euroleague.net) ----------
+// ---------- EuroLeague (api-live.euroleague.net, live scores from live.euroleague.net) ----------
+
+// The clubs' own names (the same list as the app's).
+const EURO_CLUBS = {
+  IST: "Anadolu Efes", MIL: "Olimpia Milano", BES: "Beşiktaş", RED: "Crvena zvezda", DUB: "Dubai", BAR: "FC Barcelona",
+  MUN: "Bayern München", ULK: "Fenerbahçe", HTA: "Hapoel Tel Aviv", BAS: "Baskonia", ASV: "ASVEL", TEL: "Maccabi Tel Aviv",
+  OLY: "Olympiakos", PAN: "Panathinaikos", PRS: "Paris Basketball", PAR: "Partizan", MAD: "Real Madrid", PAM: "Valencia Basket",
+  VIR: "Virtus Bologna", ZAL: "Žalgiris", MCO: "AS Monaco",
+};
 
 async function euroleague(code, budget) {
   const c = new Date();
@@ -184,7 +192,7 @@ async function euroleague(code, budget) {
     const tip = Date.parse(m.utcDate) || 0;
     if (!tip || tip < now - DAY || tip > now + DAY) continue;
     const side = (t, score) => ({
-      id: String(t?.club?.code ?? ""), name: t?.club?.abbreviatedName || t?.club?.name || "", abbr: t?.club?.tvCode || "",
+      id: String(t?.club?.code ?? ""), name: EURO_CLUBS[t?.club?.code] || t?.club?.abbreviatedName || t?.club?.name || "", abbr: t?.club?.tvCode || "",
       score: String(score ?? 0), logo: t?.club?.images?.crest || "",
     });
     let state = m.played ? "post" : "pre";

@@ -1,6 +1,6 @@
 import Foundation
 
-/// EuroLeague / EuroCup team, player, statistics and match pages (iPhone only).
+/// EuroLeague team, player, statistics and match pages (iPhone only).
 extension EuroLeague {
     private static func fetch(_ address: String, maxAge: TimeInterval) async throws -> J {
         guard let url = URL(string: address) else { throw FetchError.parse("Bad address") }
@@ -38,7 +38,7 @@ extension EuroLeague {
             let entries = top.map { r -> LeaderEntry in
                 let p = r["player"]
                 return LeaderEntry(name: personName(p["name"].str), athleteId: p["code"].string, position: nil,
-                                   team: p["team"]["name"].string, teamLogo: p["team"]["imageUrl"].url,
+                                   team: p["team"]["name"].string.map { clubName(p["team"]["code"].str, $0, nil).full }, teamLogo: p["team"]["imageUrl"].url,
                                    headshot: p["imageUrl"].url,
                                    value: String(format: percent ? "%.1f%%" : "%.1f", number(r[key])), detail: nil)
             }
@@ -112,7 +112,7 @@ extension EuroLeague {
             (g.home.id == id ? g.home.winner : g.away.winner) == true ? "W" : "L"
         }
         return TeamPage(league: league, id: id,
-                        name: club["name"].str, abbr: club["tvCode"].string ?? id,
+                        name: clubName(id, club["name"].str, nil).full, abbr: club["tvCode"].string ?? id,
                         logo: club["images"]["crest"].url, color: nil,
                         record: record, standing: standing,
                         games: games, roster: roster, stats: info, injuries: [], form: form)
@@ -160,7 +160,7 @@ extension EuroLeague {
         return PlayerPage(league: league, id: id,
                           name: personName(p["name"].string ?? mine?["player"]["name"].string ?? ""),
                           headshot: entry?["images"]["headshot"].url ?? mine?["player"]["imageUrl"].url,
-                          team: club["name"].string ?? team["name"].string,
+                          team: (club["name"].string ?? team["name"].string).map { clubName(club["code"].string ?? team["code"].str, $0, nil).full },
                           teamId: club["code"].string ?? team["code"].string,
                           teamLogo: club["images"]["crest"].url ?? team["imageUrl"].url,
                           bio: bio, seasonStats: season, tables: tables, gameLogLabels: [], gameLog: [])

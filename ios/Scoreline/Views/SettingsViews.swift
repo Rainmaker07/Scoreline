@@ -271,7 +271,7 @@ private struct AboutSettings: View {
             AppExpirySection()
             Section("Sources") {
                 Text("Scores, standings and stats: ESPN")
-                Text("Advanced football stats and BCL scores: API-Sports (your key)")
+                Text("Advanced football stats: API-Football (your key)")
                 Text("3. Liga: OpenLigaDB · Formula 1: Jolpica")
                 Text("easyCredit BBL: easycredit-bbl.de")
                 Text("Grand Tours and logos: Wikipedia (CC BY-SA)")

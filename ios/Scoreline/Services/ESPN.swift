@@ -323,6 +323,10 @@ enum ESPN {
         if league.id == "fibawc", let year = d["children"][0]["standings"]["season"].int, year % 4 != 3 { return [] }
         var out: [StandingGroup] = []
         collect(d, into: &out)
+        // Tournaments keep showing the last edition for years: say which one.
+        if ["wc", "euro", "afcon", "copa", "fibawc"].contains(league.id), let year = d["children"][0]["standings"]["season"].int {
+            out = out.map { StandingGroup(name: "\($0.name) · \(year)", rows: $0.rows) }
+        }
         return out
     }
 

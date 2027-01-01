@@ -64,19 +64,12 @@ struct EuroLeagueSource: LeagueSource {
     func standings(_ league: League, divisions: Bool) async throws -> [StandingGroup] { try await EuroLeague.standings(league) }
 }
 
-struct BCLSource: LeagueSource {
-    var wholeSchedule: Bool { true }
-    func schedule(_ league: League) async throws -> [Game] { try await BCL.games() }
-    func standings(_ league: League, divisions: Bool) async throws -> [StandingGroup] { try await BCL.standings() }
-}
-
 extension League {
     var source: any LeagueSource {
         switch provider {
         case .bbl: return BBLSource()
         case .openliga: return OpenLigaSource()
         case .euroleague: return EuroLeagueSource()
-        case .apisports: return BCLSource()
         default: return ESPNSource()
         }
     }
