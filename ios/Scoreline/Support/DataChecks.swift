@@ -567,7 +567,8 @@ enum DataChecks {
             return "\(s.count) tournaments"
         }
         add("Tennis", "Tournament draw") {
-            let s = try await Tennis.season(dcYear)
+            var s = try await Tennis.season(dcYear)
+            if !s.contains(where: { $0.end < Date() && $0.wikiTitle == nil }) { s = try await Tennis.season(dcYear - 1) }
             guard let t = s.last(where: { $0.end < Date() && $0.wikiTitle == nil && $0.tier == .slam })
                     ?? s.last(where: { $0.end < Date() && $0.wikiTitle == nil }) else {
                 throw DataCheckFailure(message: "no finished tournament")
@@ -577,7 +578,9 @@ enum DataChecks {
             return "\(t.name): \(ev?.matches.count ?? 0) matches"
         }
         add("Tennis", "Race to the Finals") {
-            let r = try await ATPRace.load(year: dcYear)
+            var r = try await ATPRace.load(year: dcYear)
+            // No race yet in the first weeks of a year: test the reader on last season.
+            if r.entries.isEmpty && Calendar.current.component(.month, from: Date()) == 1 { r = try await ATPRace.load(year: dcYear - 1) }
             if r.entries.isEmpty {
                 // Report the tables near "Race to" so the parser can be fixed.
                 guard let url = CyclingService.wikiURL("\(dcYear) ATP Tour") else { return "bad title" }
@@ -590,10 +593,13 @@ enum DataChecks {
         }
         add("Tennis", "Rankings") {
             let r = try await Tennis.rankings()
-            try dcExpect(r.count >= 50, "only \(r.count) players")
+            let needed = r.first?.season == nil ? 50 : 10
+            try dcExpect(r.count >= needed, "only \(r.count) players")
             try dcExpect(r.prefix(20).filter { $0.flag != nil }.count >= 15, "flags missing")
             try dcExpect(r.prefix(20).filter { $0.headshot != nil }.count >= 10, "photos missing")
-            return "\(r.count) players"
+            let season = r.first?.season.map { " (end of " + String($0) + ", Wikipedia)" } ?? ""
+            let known = r.prefix(20).filter { !$0.playerId.hasPrefix("wiki-") }.count
+            return "\(r.count) players\(season), leader \(r.first?.name ?? "-") \(Int(r.first?.points ?? 0)), \(known) of the top 20 with a player page"
         }
         add("Diagnostics", "Tennis headshots") {
             // Top 100: how many photos each source delivers (ESPN, then ATP Tour, then SofaScore).
@@ -648,8 +654,10 @@ enum DataChecks {
             return "\(races.count) races"
         }
         add("Cycling", "One-day race") {
-            let races = try await WorldTour.calendar(dcYear)
-            guard let r = races.last(where: { $0.start != nil && $0.start == $0.end && ($0.end ?? .distantFuture) < Date() }) else {
+            var races = try await WorldTour.calendar(dcYear)
+            let finished = { (r: WTRace) -> Bool in r.start != nil && r.start == r.end && (r.end ?? .distantFuture) < Date() }
+            if !races.contains(where: finished) { races = try await WorldTour.calendar(dcYear - 1) }
+            guard let r = races.last(where: finished) else {
                 throw DataCheckFailure(message: "no finished one-day race")
             }
             let res = try await WorldTour.oneDay(r)
@@ -890,7 +898,8 @@ enum DataChecks {
             return "\(wt.count) WorldTeams (\(wt.first?.name ?? "?")), \(pro.count) ProTeams"
         }
         add("Cycling", "Win leaders") {
-            let list = try await CyclingRankings.winLeaders(dcYear)
+            var list = try await CyclingRankings.winLeaders(dcYear)
+            if list.isEmpty && Calendar.current.component(.month, from: Date()) == 1 { list = try await CyclingRankings.winLeaders(dcYear - 1) }
             try dcExpect(!list.isEmpty, "no wins counted")
             return "\(list.first?.name ?? "?") \(list.first?.wins ?? 0) wins"
         }

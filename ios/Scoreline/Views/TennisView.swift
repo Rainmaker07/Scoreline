@@ -315,7 +315,9 @@ private struct RaceList: View {
             return (race.title, race.entries, ids, photos)
         }) { race in
             if race.entries.isEmpty {
-                MessageCard(text: "The \(race.title) table isn’t on Wikipedia right now.")
+                MessageCard(text: Calendar.current.component(.month, from: Date()) == 1
+                            ? "The " + String(year) + " race starts with the first tournaments."
+                            : "The \(race.title) table isn’t on Wikipedia right now.")
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle(race.title)
@@ -369,7 +371,7 @@ private struct ATPRankingsList: View {
             let starred = store.favoriteNames(kind: .tennisPlayer)
             VStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("ATP Rankings")
+                    CardTitle(ranks.first?.season.map { "ATP Rankings · end of " + String($0) } ?? "ATP Rankings")
                     ForEach(Array(ranks.prefix(limit).enumerated()), id: \.element.id) { i, r in
                         if i > 0 { Divider().overlay(Theme.separator) }
                         NavigationLink(value: Route.tennisPlayer(id: r.playerId, name: r.name)) {

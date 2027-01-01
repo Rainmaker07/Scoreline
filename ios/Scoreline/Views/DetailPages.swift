@@ -969,7 +969,7 @@ struct TennisPlayerInfo {
 
         var ranking: [InfoRow] = []
         if let r = (await rankings)?.first(where: { $0.playerId == id }) {
-            ranking.append(InfoRow(label: "ATP ranking", value: "#\(r.rank)"))
+            ranking.append(InfoRow(label: r.season.map { "ATP ranking, end of " + String($0) } ?? "ATP ranking", value: "#\(r.rank)"))
             ranking.append(InfoRow(label: "Points", value: Int(r.points).formatted(.number.locale(Fmt.locale))))
             let mv = r.movement
             ranking.append(InfoRow(label: "Movement", value: mv > 0 ? "▲ \(mv)" : mv < 0 ? "▼ \(-mv)" : "–"))

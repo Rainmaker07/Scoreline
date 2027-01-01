@@ -197,6 +197,8 @@ struct RankingEntry: Identifiable, Hashable {
     let flag: URL?
     let country: String?
     let headshot: URL?
+    /// Set when this is a past season's final table (ESPN has none in the first days of a year).
+    var season: Int? = nil
 
     var movement: Int { (previous ?? rank) - rank }
 }
@@ -227,7 +229,9 @@ enum Tennis {
                 let end = matchDays.max() ?? ESPNDate.parse(e["endDate"].string) ?? eventStart
                 let final = singles?["competitions"].array.first { $0["round"]["displayName"].str == "Final" && $0["status"]["type"]["state"].str == "post" }
                 let champ = final?["competitors"].array.first { $0["winner"].bool == true }?["athlete"]["displayName"].string
-                if singles == nil && !name.lowercased().contains("next gen") && e["groupings"].array.isEmpty { return nil }
+                // Upcoming tournaments have no draw yet: keep them for the calendar.
+                if singles == nil && !name.lowercased().contains("next gen") && e["groupings"].array.isEmpty
+                    && end < Date().addingTimeInterval(-86_400 * 7) { return nil }
                 return TournamentSummary(
                     id: e["id"].str, name: Tennis.cleanName(name), start: start, end: end,
                     tier: TennisTier.of(name: name, major: e["major"].bool == true),
@@ -451,7 +455,7 @@ enum Tennis {
         guard let url = URL(string: "\(ESPN.site)/tennis/atp/rankings") else { return [] }
         let d = try await HTTP.shared.json(url, maxAge: 3600 * 6)
         let ranks = d["rankings"].array.first { $0["type"].str == "atp" || $0["name"].str == "ATP" } ?? d["rankings"][0]
-        return ranks["ranks"].array.map { r in
+        let list = ranks["ranks"].array.map { r in
             let a = r["athlete"]
             // In the rankings feed, flag and headshot are plain URLs (in draws they're objects).
             let id = a["id"].str
@@ -466,6 +470,28 @@ enum Tennis {
                 headshot: a["headshot"].url ?? a["headshot"]["href"].url
                     ?? URL(string: "https://a.espncdn.com/i/headshots/tennis/players/full/\(id).png")
             )
+        }
+        if !list.isEmpty { return list }
+        return try await finalRankings(Calendar.current.component(.year, from: Date()) - 1)
+    }
+
+    /// Last season's final table from Wikipedia, with ESPN's player ids and flags from that season's matches.
+    private static func finalRankings(_ year: Int) async throws -> [RankingEntry] {
+        let entries = try await ATPRace.yearEnd(year)
+        guard !entries.isEmpty else { return [] }
+        func key(_ n: String) -> String { n.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .init(identifier: "en")) }
+        var known: [String: (id: String, flag: URL?)] = [:]
+        for event in (try? await singlesEvents(year)) ?? [] {
+            for match in event.matches {
+                for p in match.players { known[key(p.name)] = (p.id, p.flag) }
+            }
+        }
+        return entries.map { e in
+            let found = known[key(e.name)]
+            let headshot = found.flatMap { URL(string: "https://a.espncdn.com/i/headshots/tennis/players/full/\($0.id).png") }
+            return RankingEntry(rank: e.rank, previous: nil, points: Double(e.points.filter(\.isNumber)) ?? 0,
+                                playerId: found?.id ?? "wiki-\(e.name)", name: e.name, flag: found?.flag,
+                                country: e.country, headshot: headshot, season: year)
         }
     }
 
@@ -556,6 +582,18 @@ enum ATPRace {
         let qualified: Bool
     }
 
+    /// The final ranking table of a finished season: the first table with players and points under a
+    /// "ranking" heading, else whatever the race reader finds.
+    static func yearEnd(_ year: Int) async throws -> [Entry] {
+        guard let url = CyclingService.wikiURL("\(year) ATP Tour") else { return [] }
+        let html = try await HTTP.shared.text(url, maxAge: 86_400)
+        if let r = html.range(of: #"id="[^"]*[Rr]ankings?[^"]*""#, options: .regularExpression) {
+            let found = parse(WikiHTML.tables(in: String(html[r.lowerBound...])))
+            if found.count >= 10 { return found }
+        }
+        return try await load(year: year).entries
+    }
+
     /// Title ("Race to Turin") and the race table.
     static func load(year: Int) async throws -> (title: String, entries: [Entry]) {
         guard let url = CyclingService.wikiURL("\(year) ATP Tour") else { return ("Race", []) }
@@ -570,21 +608,6 @@ enum ATPRace {
             let after = chunk.dropFirst(8).prefix(40)
             if let word = after.split(whereSeparator: { !$0.isLetter }).first { title = "Race to \(word)" }
         }
-        // The race table near "Race to …"; after the season the article only keeps the
-        // year-end ranking table, which then equals the final race.
-        // A table with "Player" and "Points" in one of its first rows (ranking tables often
-        // have a title row above the column headers). Returns the table from that header on.
-        func pick(_ tables: [WikiTable]) -> WikiTable? {
-            for t in tables {
-                for (h, row) in t.rows.prefix(3).enumerated() {
-                    let l = row.map { $0.lowercased() }
-                    if l.contains(where: { $0.contains("player") || $0 == "name" }) && l.contains(where: { $0.contains("point") || $0 == "pts" }) {
-                        return WikiTable(caption: t.caption, rows: Array(t.rows.dropFirst(h)))
-                    }
-                }
-            }
-            return nil
-        }
         var found = pick(WikiHTML.tables(in: chunk))
         if found == nil {
             if let r = lower.range(of: "ranking") {
@@ -594,6 +617,28 @@ enum ATPRace {
             found = found ?? pick(WikiHTML.tables(in: html))
         }
         guard let t = found else { return (title, []) }
+        return (title, rows(t))
+    }
+
+    /// The first table with "Player" and "Points" in one of its first rows, from that header on
+    /// (ranking tables often have a title row above the column headers).
+    private static func pick(_ tables: [WikiTable]) -> WikiTable? {
+        for t in tables {
+            for (h, row) in t.rows.prefix(3).enumerated() {
+                let l = row.map { $0.lowercased() }
+                if l.contains(where: { $0.contains("player") || $0 == "name" }) && l.contains(where: { $0.contains("point") || $0 == "pts" }) {
+                    return WikiTable(caption: t.caption, rows: Array(t.rows.dropFirst(h)))
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func parse(_ tables: [WikiTable]) -> [Entry] {
+        pick(tables).map(rows) ?? []
+    }
+
+    private static func rows(_ t: WikiTable) -> [Entry] {
         let nameCol = t.column("player") ?? t.column("name") ?? 1
         let ptsCol = t.column("point") ?? t.column("pts") ?? (t.rows.first?.count ?? 1) - 1
         let entries: [Entry] = t.rows.dropFirst().enumerated().compactMap { i, r in
@@ -611,6 +656,6 @@ enum ATPRace {
                 || r.contains("Q") || r.contains { $0.lowercased() == "qualified" }
             return Entry(rank: rank, name: clean, country: country, points: r[ptsCol], qualified: q)
         }
-        return (title, entries)
+        return entries
     }
 }
