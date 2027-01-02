@@ -200,6 +200,13 @@ enum DataChecks {
                          && !dcLeague("bbl").awayFirst && !dcLeague("prem").awayFirst, "which side is listed first")
             return Fmt.dayLong(d)
         }
+        add("Logic", "Refused connection") {
+            try dcExpect(HTTP.isRefusal(status: 403, host: "site.api.espn.com"), "ESPN's 403 not read as a refusal")
+            try dcExpect(HTTP.isRefusal(status: 403, host: "site.web.api.espn.com"), "ESPN's second address missed")
+            try dcExpect(!HTTP.isRefusal(status: 403, host: "en.wikipedia.org"), "another site read as ESPN")
+            try dcExpect(!HTTP.isRefusal(status: 500, host: "site.api.espn.com"), "a server error read as a refusal")
+            return "only ESPN's 403 pauses requests"
+        }
         add("Logic", "Table order") {
             func row(_ id: String, _ rank: Int, _ points: Int, _ scored: Int, _ against: Int) -> StandingRow {
                 StandingRow(id: id, name: id, short: id, abbr: id, logo: nil,

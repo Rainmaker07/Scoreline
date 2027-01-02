@@ -78,28 +78,32 @@ struct Loader<T, Content: View>: View {
     @State private var seenTick: Int?
     @State private var retries = 0
     @State private var staleSince: Date?
+    @State private var refused = false
 
     var body: some View {
         Group {
             if let value {
                 if showsAge {
                     VStack(spacing: 0) {
-                        if let staleSince { StaleLine(since: staleSince) }
+                        if let staleSince { StaleLine(since: staleSince, refused: refused) }
                         content(value)
                     }
                 } else {
+                    // On Home, saved scores carry no line of their own: Home says it once.
                     content(value)
+                        .transformPreference(HomeProgressKey.self) { p in if quiet && refused { p.refused += 1 } }
                 }
             } else if quiet {
                 Color.clear.frame(height: 0)
                     .preference(key: HomeProgressKey.self,
-                                value: failure == nil ? HomeProgress(loading: 1) : HomeProgress(failed: 1))
+                                value: failure == nil ? HomeProgress(loading: 1)
+                                    : HomeProgress(failed: 1, refused: refused ? 1 : 0))
             } else if let failure {
                 VStack(spacing: 8) {
                     MessageCard(text: failure, isError: true)
                     Button("Try now") {
                         self.failure = nil
-                        retries += 1
+                        Task { await HTTP.shared.allowAgain(); retries += 1 }
                     }
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.bordered)
@@ -113,7 +117,10 @@ struct Loader<T, Content: View>: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { wasAway = true }
-            if phase == .active && wasAway { wasAway = false; returns += 1 }
+            if phase == .active && wasAway {
+                wasAway = false
+                Task { await HTTP.shared.allowAgain(); returns += 1 }
+            }
         }
         .task(id: "\(id)#\(returns)#\(paused)#\(tick)#\(retries)") {
             var pulled = seenTick != nil && seenTick != tick
@@ -126,6 +133,7 @@ struct Loader<T, Content: View>: View {
                 value = LoaderMemory.get(id) as? T
                 failure = nil
                 staleSince = nil
+                refused = false
                 if value == nil && savedFirst,
                    let saved = try? await HTTP.$savedOnly.withValue(true, operation: { try await load() }) {
                     if Task.isCancelled { return }
@@ -138,6 +146,7 @@ struct Loader<T, Content: View>: View {
                     let v = try await HTTP.$staleNote.withValue(note, operation: { try await load() })
                     if Task.isCancelled { return }
                     staleSince = note.date
+                    refused = note.refused
                     value = v
                     LoaderMemory.set(id, v)
                     failure = nil
@@ -149,8 +158,11 @@ struct Loader<T, Content: View>: View {
                     try await Task.sleep(nanoseconds: UInt64(next * 1_000_000_000))
                 } catch {
                     if Task.isCancelled { return }
+                    if case FetchError.refused = error { refused = true }
                     if value == nil {
-                        if let e = error as? FetchError, case .status = e {
+                        if case FetchError.refused = error {
+                            failure = "ESPN refused this connection. A VPN can cause this."
+                        } else if let e = error as? FetchError, case .status = e {
                             failure = "Not available right now. Trying again shortly."
                         } else {
                             failure = error.localizedDescription
@@ -166,12 +178,16 @@ struct Loader<T, Content: View>: View {
     }
 }
 
-/// "Couldn’t update · from 09:06" above saved scores.
+/// "Couldn’t update · from 09:06" above saved scores, with the reason when ESPN refused.
 private struct StaleLine: View {
     let since: Date
+    var refused = false
     var body: some View {
         let when = Calendar.current.isDateInToday(since) ? Fmt.time(since) : "\(Fmt.day(since)) \(Fmt.time(since))"
-        Label("Couldn’t update · from \(when)", systemImage: "exclamationmark.triangle.fill")
+        let text = refused ? "ESPN refused this connection · from \(when)\nA VPN can cause this." : "Couldn’t update · from \(when)"
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .font(.caption.weight(.semibold))
             .foregroundStyle(.orange)
             .frame(maxWidth: .infinity)

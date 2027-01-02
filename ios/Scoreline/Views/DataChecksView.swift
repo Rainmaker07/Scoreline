@@ -71,6 +71,7 @@ struct DataChecksView: View {
         results = []
         export = nil
         copied = false
+        await HTTP.shared.allowAgain()
         let final = await DataChecks.runAll { r in results.append(r) }
         results = final
         export = writeReport()

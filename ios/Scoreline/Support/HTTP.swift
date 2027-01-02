@@ -4,11 +4,14 @@ import Foundation
 enum FetchError: LocalizedError {
     case status(Int)
     case parse(String)
+    /// ESPN answered 403: it turns some connections away altogether (a VPN's address, for one).
+    case refused
 
     var errorDescription: String? {
         switch self {
         case .status(let c): return "Server returned \(c)"
         case .parse(let m): return m
+        case .refused: return "ESPN refused this connection (403). A VPN can cause this."
         }
     }
 }
@@ -36,6 +39,8 @@ actor HTTP {
         let date: Date
         let data: Data
         var stale = false
+        /// The download failed because the server refused this connection.
+        var refused = false
     }
 
     /// Collects the age of saved copies used because a download failed, for "Couldn't update".
@@ -43,7 +48,11 @@ actor HTTP {
         private let lock = NSLock()
         private var oldest: Date?
         var date: Date? { lock.lock(); defer { lock.unlock() }; return oldest }
-        func add(_ d: Date) { lock.lock(); oldest = min(oldest ?? d, d); lock.unlock() }
+        private var turnedAway = false
+        var refused: Bool { lock.lock(); defer { lock.unlock() }; return turnedAway }
+        func add(_ d: Date, refused: Bool) {
+            lock.lock(); oldest = min(oldest ?? d, d); turnedAway = turnedAway || refused; lock.unlock()
+        }
     }
     @TaskLocal static var staleNote: StaleNote?
 
@@ -67,7 +76,20 @@ actor HTTP {
     /// Short-lived copies older than this are fetched again (set by pull-to-refresh).
     private var staleBefore = Date.distantPast
 
-    func requireFresh() { staleBefore = Date() }
+    func requireFresh() { staleBefore = Date(); allowAgain() }
+
+    /// A server that refused is left alone this long, unless the user asks again.
+    private let refusalPause: TimeInterval = 180
+    private var refusedUntil: [String: Date] = [:]
+
+    nonisolated static func isRefusal(status: Int, host: String) -> Bool {
+        status == 403 && host.hasSuffix(".api.espn.com")
+    }
+
+    func isRefused(_ host: String) -> Bool { (refusedUntil[host] ?? .distantPast) > Date() }
+
+    /// Pull to refresh, "Try now" or coming back to the app: the connection may have changed.
+    func allowAgain() { refusedUntil = [:] }
     #if os(watchOS) || WIDGET
     private let memoryLimit = 6 << 20
     private let parsedLimit = 1 << 20
@@ -195,7 +217,7 @@ actor HTTP {
     }
 
     private func noted(_ c: Copy) -> Copy {
-        if c.stale { HTTP.staleNote?.add(c.date) }
+        if c.stale { HTTP.staleNote?.add(c.date, refused: c.refused) }
         return c
     }
 
@@ -204,6 +226,8 @@ actor HTTP {
         await enter(host)
         defer { leave(host) }
         do {
+            // Refused a moment ago: don't ask again yet.
+            if isRefused(host) { throw FetchError.refused }
             var request = URLRequest(url: url)
             for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
             var (data, response) = try await session.data(for: request)
@@ -216,6 +240,10 @@ actor HTTP {
                 let asked = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? Double(attempt * 2)
                 try await Task.sleep(nanoseconds: UInt64(min(max(asked, 1), 6) * 1_000_000_000))
                 (data, response) = try await session.data(for: request)
+            }
+            if let http = response as? HTTPURLResponse, HTTP.isRefusal(status: http.statusCode, host: host) {
+                refusedUntil[host] = Date().addingTimeInterval(refusalPause)
+                throw FetchError.refused
             }
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw FetchError.status(http.statusCode)
@@ -232,7 +260,12 @@ actor HTTP {
             #if os(iOS) && !WIDGET
             if (error as? URLError) != nil, (error as? URLError)?.code != .cancelled { await NetStatus.shared.lost() }
             #endif
-            if let fallback, let old = await read(fallback.file) { return Copy(date: fallback.date, data: old, stale: true) } // offline fallback
+            var refused = false
+            if case FetchError.refused = error { refused = true }
+            // Offline fallback.
+            if let fallback, let old = await read(fallback.file) {
+                return Copy(date: fallback.date, data: old, stale: true, refused: refused)
+            }
             throw error
         }
     }

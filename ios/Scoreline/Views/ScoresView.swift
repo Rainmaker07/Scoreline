@@ -177,12 +177,16 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if progress.refused > 0 {
+                MessageCard(text: "ESPN refused this connection, so some scores may be old or missing. A VPN can cause this.",
+                            isError: true)
+            }
             if progress.shown == 0 && live.isEmpty {
                 if progress.loading > 0 {
                     ProgressView().tint(.white).frame(maxWidth: .infinity).padding(30)
-                } else if progress.failed > 0 {
+                } else if progress.failed > 0 && progress.refused == 0 {
                     MessageCard(text: "Couldn’t load today’s games. Trying again shortly.", isError: true)
-                } else if progress.empty > 0 {
+                } else if progress.empty > 0 && progress.refused == 0 {
                     MessageCard(text: "No games today in your leagues.")
                 }
             }
@@ -234,7 +238,7 @@ private struct LiveGamesKey: PreferenceKey {
 
 /// How many league sections on Home are loading, have failed, show games or have none.
 struct HomeProgress: Equatable {
-    var loading = 0, failed = 0, shown = 0, empty = 0
+    var loading = 0, failed = 0, shown = 0, empty = 0, refused = 0
 }
 
 struct HomeProgressKey: PreferenceKey {
@@ -245,6 +249,7 @@ struct HomeProgressKey: PreferenceKey {
         value.failed += n.failed
         value.shown += n.shown
         value.empty += n.empty
+        value.refused += n.refused
     }
 }
 

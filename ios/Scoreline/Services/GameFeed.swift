@@ -93,7 +93,10 @@ enum GameFeed {
             }
             return all.sorted { $0.date < $1.date }
         }
-        if result.isEmpty && failures == dates.count && !dates.isEmpty { throw FetchError.status(503) }
+        if result.isEmpty && failures == dates.count && !dates.isEmpty {
+            if league.provider == .espn, await HTTP.shared.isRefused("site.api.espn.com") { throw FetchError.refused }
+            throw FetchError.status(503)
+        }
         // From saved data: all days or nothing, so a half list isn't shown as the whole one.
         if failures > 0 && HTTP.savedOnly { throw FetchError.status(503) }
         return result
