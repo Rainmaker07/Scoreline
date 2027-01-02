@@ -1,6 +1,6 @@
 # Scoreline for iPhone
 
-**Version 2.8.3 (build 75)**. The installed version is shown under Settings → About.
+**Version 2.8.4 (build 76)**. The installed version is shown under Settings → About.
 
 A native SwiftUI score tracker styled after Apple Sports.
 
@@ -121,6 +121,7 @@ Every push to `main` builds the app on GitHub, then runs it on an iPhone 13 simu
 | 2.8.1 (73) | EuroLeague short names are whole words (Milano, Zvezda, Virtus, Valencia), no more initials. |
 | 2.8.2 (74) | Early January: Formula 1 shows last season's calendar and standings, and the ATP rankings show last season's final table, both labelled with the year. The tennis calendar lists upcoming tournaments again, before their draws are out. |
 | 2.8.3 (75) | Formula 1 team and driver pages: the season's race results are loaded first, so they are no longer left empty when Jolpica limits requests. |
+| 2.8.4 (76) | Settings → Check data sources: export the results as a text file, or copy them. |
 | 1.5.1 (7) | Fix: the Live Activity extension's bundle ID was ".widgets" instead of the app ID plus ".widgets", so Xcode couldn't register it |
 | 1.5 (6) | Data source checks (Settings → Check data sources, and on every GitHub build), iPhone 13 simulator screenshots on every build, faster loading: image cache, instant tab switching and back navigation, My Teams loads in parallel |
 | 1.4 (5) | Notifications and Live Activities for followed teams and competitions; version number in Settings |
